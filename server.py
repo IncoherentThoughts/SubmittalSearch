@@ -15,10 +15,13 @@ Routes
   /catalog.json          <parts_tool>/data/catalog.json, served after the parts tool's freshness check has run
   /api/health            {"app": "sd-browser"}
   /api/tags              GET: [{k, t:[...]}];  PUT {k, t:[...]}: set one entry (empty t deletes it)
+  /api/search            GET ?q=&scope=&job=&section=&sheet=&together=&limit=  (engine/search_api.py)
 """
 import email.utils, json, mimetypes, os, socket, subprocess, sys, threading, time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlsplit, unquote
+
+from engine import search_api
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 UI = os.path.join(HERE, 'ui')
@@ -192,6 +195,8 @@ class Handler(BaseHTTPRequestHandler):
         path = unquote(urlsplit(self.path).path)
         if path == '/api/health':
             return self.send_json({'app': 'sd-browser', 'parts_check': PARTS_NOTE.get('status')})
+        if path == '/api/search':
+            return self.send_json(*search_api.handle(CFG['data_dir'], urlsplit(self.path).query))
         if path == '/api/tags':
             with TAGS_LOCK:
                 return self.send_json(read_tags())
@@ -244,6 +249,7 @@ def main():
     CFG = load_config(cfg)
     os.makedirs(CFG['data_dir'], exist_ok=True)
     threading.Thread(target=parts_check, daemon=True).start()
+    search_api.warm(CFG['data_dir'])
     ThreadingHTTPServer.allow_reuse_address = False   # on Windows, reuse would let a second copy share the port
     if hasattr(socket, 'SO_EXCLUSIVEADDRUSE'):
         class Server(ThreadingHTTPServer):

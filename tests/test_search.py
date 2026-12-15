@@ -62,8 +62,17 @@ class Words(Base):
         order = [it['kind'] for it in sheet['items']]
         self.assertEqual(order, sorted(order, key=('exact', 'prefix', 'typo').index))
 
+    def test_typo_kinds(self):
+        for q in ('chillr', 'chiler', 'chilller', 'chilelr'):            # delete, insert, substitute, swap
+            self.assertEqual(kinds(self.q(q)).get('Chiller enable'), 'typo', q)
+        self.assertEqual(texts(self.q('chlilre')), [])                  # two edits
+
     def test_no_regex(self):
         self.assertEqual(texts(self.q('ch.*r')), [])
+
+    def test_no_or(self):
+        self.assertEqual(texts(self.q('zone OR relay')), [])           # OR is just a word to find
+        self.assertEqual(texts(self.q('zone | relay')), [])
 
 
 class Tags(Base):
@@ -106,6 +115,12 @@ class Quotes(Base):
 
 
 class Synonym(Base):
+    def test_empty_list_hook(self):
+        e = Engine(make_index(SPEC), Synonyms([]))
+        self.assertEqual(texts(e.search('HPC-2A')), ['HPC-2A'])
+        self.assertNotIn('HPC-2A', texts(e.search('heat pump chiller')))
+        self.assertEqual(Synonyms([]).expand(['hpc']), [['hpc']])
+
     def test_both_directions(self):
         self.assertIn('heat pump chiller interlock', texts(self.q('HPC')))
         self.assertIn('HPC-2A', texts(self.q('heat pump chiller')))
