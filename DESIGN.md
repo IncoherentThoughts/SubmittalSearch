@@ -55,6 +55,29 @@ at build time from sheets outside 01 Submittal, then fixed; a card action re-rol
 - Dangling / unresolved: show **"mate unknown"** plus the cable's stored `MateGridLocation` hint (e.g. `4.2, D2`).
   Never guess.
 
+**Look (#12, decided 2026-12-15)**: chosen from the UI prototype on branch `prototype/ui-12`
+(`ui/proto/`, three layouts plus a palette tweak bar). It replaces the Shape Finder look above; the tabs and features stay.
+- Layout: **Bento**: hard-cornered cells (6px corners) on a 16px gap ("Airiest" spacing), Airy density.
+- Colour roles, light / dark:
+
+| Role | Light | Dark | Used for |
+|---|---|---|---|
+| Page | `#e7e7e7` | `#1a1511` | background |
+| Panels | `#fefbf9` | `#342e29` | cells; text `#1f1d1e` / `#f0e8da` |
+| Accent | `#ad5130` | `#b85a36` | active tab, hit counts |
+| Card label | `#7d4c1f` | `#7d4c1f` | filled name area of job cards |
+| Headers | `#7d4c1f` | `#7d4c1f` | header cells |
+| Bands | `#ad5130` | `#b85a36` | highlight cells |
+| Mate | `#3e778e` | `#3d6888` | mate bar, mate highlight on the sheet |
+| Parts 1–5 | `#c47455` `#8b933e` `#0fa196` `#618dce` `#b273ac` | `#e19678` `#aab266` `#54bfb4` `#83adea` `#cf94c9` | search part chips and hit boxes |
+
+  Text on the accent, card label, header, band and mate colours is cream `#f7efe3`; on part colours `#1c1714`.
+- Thumbnails: light mode shows them dark (dark-theme panel colour, linework inverted to light); dark mode shows them
+  on light paper, dimmed. Full sheets in dark mode are dimmed, not inverted.
+- Logo and assets recoloured to the Steel blue pair (`#2f5f86` / `#86a9c4`; dark `#8db3d4` / `#4f80a8`).
+- Type: Switzer (Segoe UI fallback) + IBM Plex Mono; small labels in mono caps.
+- Outside hits on a sheet: dimmed at medium strength (50%). Shapes tab opens without the landing scene.
+
 **Guide (Q29)**: a `?` button by the search box (and the `?` key, and a header link) opens a terse reference in the
 right panel: search syntax with one example each, highlight colors, keyboard shortcuts, synonym review.
 
