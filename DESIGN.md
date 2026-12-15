@@ -109,7 +109,7 @@ right panel: search syntax with one example each, highlight colors, keyboard sho
   go to a review list; only approved pairs are used. No guessing from initials alone (HP = heat pump vs horsepower).
 
 **Highlighting (Q10, Q25)**
-- On the sheet everything else dims to ~30%. Each hit gets a thick bright box that pulses once; the current hit
+- On the sheet everything else dims under a 50% page-colour veil (medium strength, #12). Each hit gets a thick bright box that pulses once; the current hit
   gets a heavier box and the view zooms to it.
 - One color per `+` part, shown as matching chips in the search bar: peach, teal, mauve, then more.
   A plain search is peach.
