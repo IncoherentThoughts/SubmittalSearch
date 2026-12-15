@@ -77,7 +77,9 @@ class ProtoHandler(server.Handler):
         path, q = unquote(u.path), {k: v[0] for k, v in parse_qs(u.query).items()}
         if path in ('/proto', '/proto/'):
             return self.send_file(os.path.join(server.UI, 'proto', 'index.html'), head)
-        if path == '/proto/aurora':                  # the landing scene with its logo recolored
+        if path == '/proto/palette.js':              # the palette tweak bar
+            return self.send_file(os.path.join(server.UI, 'proto', 'palette.js'), head)
+        if path == '/proto/aurora':                 # the landing scene with its logo recolored
             b1, b2 = q.get('b1', ''), q.get('b2', '')
             if not all(len(b) == 6 and all(c in '0123456789abcdefABCDEF' for c in b) for b in (b1, b2)):
                 return self.send_error(400)
