@@ -15,6 +15,21 @@ import config, coverage  # noqa: E402
 
 MAX_VISIO = 2
 
+# A render that dies on a COM error can leave its invisible Visio behind (no popup guard watching it any more).
+# Kill only invisible automation Visios with no window title that no live popguard is watching; never the user's Visio.
+ORPHANS_PS = r'''
+$guarded = @(Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -match 'popguard\.py\s+(\d+)' } |
+  ForEach-Object { [int]([regex]::Match($_.CommandLine, 'popguard\.py\s+(\d+)').Groups[1].Value) })
+Get-CimInstance Win32_Process -Filter "Name='VISIO.EXE'" | Where-Object { $_.CommandLine -match '/Invisible' -and $guarded -notcontains [int]$_.ProcessId } |
+  ForEach-Object { $p = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue
+    if ($p -and -not $p.MainWindowTitle -and ((Get-Date) - $p.StartTime).TotalSeconds -gt 20) { Stop-Process -Id $p.Id -Force; "killed $($p.Id)" } }
+'''
+
+
+def kill_orphans():
+    r = subprocess.run(['powershell', '-NoProfile', '-Command', ORPHANS_PS], capture_output=True, text=True)
+    return r.stdout.split()
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -22,6 +37,7 @@ def main():
     ap.add_argument('--workers', type=int, default=MAX_VISIO)
     ap.add_argument('--limit', type=int, default=0)
     ap.add_argument('--timeout', type=int, default=600, help='seconds per drawing before run-hidden kills it')
+    ap.add_argument('--retries', type=int, default=1, help='times a failed drawing goes back in the queue')
     a = ap.parse_args()
     cfg = config.load()
     plan = coverage.Plan(cfg)
@@ -40,7 +56,7 @@ def main():
     render_py = os.path.join(cfg['sd_history'], 'render.py')
     q = queue.Queue()
     for t in sorted(todo, key=lambda t: -t[3]):          # biggest first, so the two workers finish together
-        q.put(t)
+        q.put((t, 0))
     lock = threading.Lock()
     done = [0]
 
@@ -54,7 +70,7 @@ def main():
         desk = f'sdbrowse{w}'
         while True:
             try:
-                job, f, names, n = q.get_nowait()
+                (job, f, names, n), tries = q.get_nowait()
             except queue.Empty:
                 return
             key = f'{job}__{f[:-5]}'.replace(' ', '_').replace('&', 'and')
@@ -72,6 +88,14 @@ def main():
                 done[0] += 1
                 k = done[0]
             status = 'ok' if ok else ('TIMEOUT' if 'TIMEOUT' in r.stdout else 'FAIL')
+            if not ok:
+                with lock:
+                    killed = kill_orphans()
+                if killed:
+                    out.append('orphan Visio cleanup: ' + ' '.join(killed))
+                if tries < a.retries:
+                    q.put(((job, f, names, n), tries + 1))
+                    status += ' (requeued)'
             log(f'[{k}/{len(todo)}] w{w} {status} {time.time() - t0:5.0f}s {n:3}p {job} / {f}' +
                 ('' if ok else ' :: ' + ' | '.join(out[-6:])))
 
