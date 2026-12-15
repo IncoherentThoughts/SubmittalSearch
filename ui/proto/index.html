@@ -85,6 +85,15 @@ body.nocaps .lab{text-transform:none;letter-spacing:0;font:600 12px/1 var(--sans
 .jrow .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .jrow span:not(.nm){font:12px var(--mono);color:var(--ink3);white-space:nowrap}
 
+/* light mode: white sheets print onto a warm paper tone instead of melting into white cards */
+:root{--thumb:#ebe5dc}
+:root:not(.dark) .jcard .th{background:var(--thumb)}
+:root:not(.dark) .jcard .th img{mix-blend-mode:multiply;opacity:1}
+.jcard .th{border-bottom:1px solid var(--line)}
+/* sort */
+.sortsel{border:1px solid var(--line2);background:transparent;border-radius:999px;padding:4px 8px;font-size:12.5px;color:var(--ink2);cursor:pointer;outline:0}
+.sortsel:hover{color:var(--ink);border-color:var(--ink3)}
+
 /* TOC */
 .toc{display:grid;gap:2px;padding:4px}
 .toc details>summary{list-style:none;display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:calc(var(--r)*.7);cursor:pointer;font-weight:600}
@@ -219,6 +228,8 @@ body.nocaps .lab{text-transform:none;letter-spacing:0;font:600 12px/1 var(--sans
 .A.sp-airy .jgrid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
 .A.sp-airy .jcard .meta{padding:14px 16px 16px;gap:5px}
 .A.sp-air .cell,.A.sp-airy .cell{box-shadow:0 0 0 1px var(--line)}
+.A.sp-air .cell.jobsgrid,.A.sp-airy .cell.jobsgrid{background:transparent;box-shadow:none}
+.A.sp-air .jgrid .jcard,.A.sp-airy .jgrid .jcard{box-shadow:0 0 0 1px var(--line2),0 8px 18px -14px var(--shc)}
 .A.sp-air .res .it,.A.sp-air .res .shh{padding-top:6px;padding-bottom:6px}
 .A.sp-airy .res .it,.A.sp-airy .res .shh{padding-top:8px;padding-bottom:8px}
 .A.sp-airy .res .sec{padding-top:16px}.A.sp-airy .ch{padding:14px 16px}.A.sp-airy .pad{padding:18px}
@@ -371,7 +382,7 @@ const S={tab:"jobs",job:null,sheet:null,view:"grid",jf:"",q:"",scope:null,togeth
   toc:true,side:"details",peek:false,glass:false,strip:false,mate:null,back:[],roll:{},
   stencil:null,sq:"",sdOnly:true,part:null,pq:"",pcat:"",fxType:null,fq:""};
 let JOBS=[],JBY={},MATES={},CAT=null,FX=null,SHAPES=false;
-const TW=Object.assign({radius:null,density:"cozy",accent:"rust",logo:"#2f5f86",page:"#eeeae5",font:"sans",dim:.5,caps:true,shadow:"soft",scene:true,theme:"system",fill:"balanced",sheet:"dim"},JSON.parse(localStorage.getItem("proto-tw")||"{}"));
+const TW=Object.assign({radius:null,density:"cozy",accent:"rust",logo:"#2f5f86",page:"#eeeae5",font:"sans",dim:.5,caps:true,shadow:"soft",scene:true,theme:"system",fill:"balanced",sheet:"dim",bsp:"airy"},JSON.parse(localStorage.getItem("proto-tw")||"{}"));
 const LOGOS=[["#2f5f86","#86a9c4","Steel","#8db3d4","#4f80a8"],["#2a5674","#7fa3b8","Harbor","#86afc6","#4a7894"],["#3d6a92","#9bb8cf","Denim","#9cbde0","#5a86b3"],["#44607a","#a3b6c6","Slate","#a9bccd","#6a8399"],["#25496b","#6f97b8","Navy","#7fa7cc","#3f6c96"]];
 const logoPair=()=>{const L=LOGOS.find(l=>l[0]===TW.logo)||LOGOS[0];return isDark()?[L[3],L[4],L[2]]:[L[0],L[1],L[2]]};
 const PAGES=[["#eeeae5","Warm"],["#f4f1ec","Paper"],["#e7e3dc","Linen"],["#ecedee","Cool"]];
@@ -439,13 +450,21 @@ function jcard(jb,big){const h=jobHits(jb.id);const n=jb.sections.reduce((a,s)=>
   <span class="roll" data-roll="${jb.id}" title="Another sheet" role="button">${I.roll}</span></button>`}
 function jrow(jb){const h=jobHits(jb.id);const n=jb.sections.reduce((a,s)=>a+s.sheets.length,0);
   return`<button class="jrow" type="button" data-job="${jb.id}"><span class="nm">${esc(jb.name)}</span><span>${esc(jb.number||"")}</span><span>${esc(jb.de||"")}</span><span>${esc(jobDate(jb.date))}</span><span>${h?`<b style="color:var(--accent)">${h.hits} hits</b>`:n+" sh"}</span></button>`}
-function visibleJobs(){let L=JOBS;if(S.res&&S.res.jobs&&!S.job){const ids=new Map(S.res.jobs.map((x,i)=>[x.id,i]));return L.filter(x=>ids.has(x.id)).sort((a,b)=>ids.get(a.id)-ids.get(b.id))}
-  const f=S.jf.trim().toLowerCase();if(f)L=L.filter(x=>[x.name,x.number,x.de,x.pm,x.date].join(" ").toLowerCase().includes(f));
-  return[...L].sort((a,b)=>(b.date||"").localeCompare(a.date||"")||a.name.localeCompare(b.name))}
+const nSh=x=>x.sections.reduce((a,s)=>a+s.sheets.length,0);
+function visibleJobs(){let L=JOBS,ids=null;
+  if(S.res&&S.res.jobs&&!S.job){ids=new Map(S.res.jobs.map((x,i)=>[x.id,i]));L=L.filter(x=>ids.has(x.id))}
+  else{const f=S.jf.trim().toLowerCase();if(f)L=L.filter(x=>[x.name,x.number,x.de,x.pm,x.date].join(" ").toLowerCase().includes(f))}
+  const k=S.sort||(ids?"hits":"new"),nm=(a,b)=>a.name.localeCompare(b.name);
+  const cmp={new:(a,b)=>(b.date||"").localeCompare(a.date||"")||nm(a,b),old:(a,b)=>(a.date||"9").localeCompare(b.date||"9")||nm(a,b),name:nm,
+    num:(a,b)=>(a.number||"~").localeCompare(b.number||"~",undefined,{numeric:true})||nm(a,b),sheets:(a,b)=>nSh(b)-nSh(a)||nm(a,b),
+    hits:ids?(a,b)=>ids.get(a.id)-ids.get(b.id):(a,b)=>0}[k];
+  return[...L].sort(cmp)}
 function jobsBody(cls="",lead=""){const L=visibleJobs();if(!L.length)return`<div class="muted" style="padding:20px">No jobs.</div>`;
   if(S.view==="list")return`<div class="jlist ${cls}">${L.map(jrow).join("")}</div>`;
-  return`<div class="jgrid ${cls}">${lead}${L.map((x,i)=>jcard(x,V==="A"&&i===0&&!S.jf&&!S.res)).join("")}</div>`}
-const viewToggle=()=>`<span class="pill"><button type="button" data-act="view" data-v="grid" aria-pressed="${S.view==="grid"}" title="Grid">${I.grid.replace("<svg",'<svg width="14" height="14"')}</button><button type="button" data-act="view" data-v="list" aria-pressed="${S.view==="list"}" title="List">${I.list.replace("<svg",'<svg width="14" height="14"')}</button></span>`;
+  return`<div class="jgrid ${cls}">${lead}${L.map((x,i)=>jcard(x,V==="A"&&i===0&&!S.jf&&!S.res&&(S.sort||"new")==="new")).join("")}</div>`}
+const SORTS=[["new","Newest"],["old","Oldest"],["name","Name"],["num","Job no."],["sheets","Most sheets"],["hits","Most hits"]];
+const sortSel=()=>`<select class="sortsel" data-act="sort" aria-label="Sort">${SORTS.filter(o=>o[0]!=="hits"||S.res).map(([k,l])=>`<option value="${k}"${(S.sort||(S.res?"hits":"new"))===k?" selected":""}>${l}</option>`).join("")}</select>`;
+const viewToggle=()=>sortSel()+`<span style="width:6px"></span><span class="pill"><button type="button" data-act="view" data-v="grid" aria-pressed="${S.view==="grid"}" title="Grid">${I.grid.replace("<svg",'<svg width="14" height="14"')}</button><button type="button" data-act="view" data-v="list" aria-pressed="${S.view==="list"}" title="List">${I.list.replace("<svg",'<svg width="14" height="14"')}</button></span>`;
 
 function tocHTML(wide){const jb=JBY[S.job];if(!jb)return"";const hc={};for(const h of S.hits)if(h.job===S.job)hc[h.key]=(hc[h.key]||0)+1;
   return`<div class="toc${wide?" tocwide":""}">${jb.sections.map(s=>{const on=s.sheets.some(x=>x.key===S.sheet);const sh=s.sheets.reduce((a,x)=>a+(hc[x.key]||0),0);
@@ -510,10 +529,10 @@ function statCardB(){if(S.view!=="grid")return"";const L=visibleJobs();const sh=
 
 /* ================= A · BENTO ================= */
 function shellA(){
-  const top=`<header class="top"><div class="cell brand">${logo()}</div><div class="cell">${tabs()}</div><div class="cell">${sbox()}</div><div class="cell" style="gap:2px">${ib("space","spacing","Spacing: "+({hair:"hairline",air:"airy",airy:"airiest"}[TW.bsp||"hair"]))}${S.tab==="jobs"&&!S.job?viewToggle():""}${S.job?ib("toc","toc","Sheets",`aria-pressed="${S.toc}"`):""}${themeBtn()}</div></header>`;
+  const top=`<header class="top"><div class="cell brand">${logo()}</div><div class="cell">${tabs()}</div><div class="cell">${sbox()}</div><div class="cell" style="gap:2px">${ib("space","spacing","Spacing: "+({hair:"hairline",air:"airy",airy:"airiest"}[TW.bsp||"airy"]))}${S.tab==="jobs"&&!S.job?viewToggle():""}${S.job?ib("toc","toc","Sheets",`aria-pressed="${S.toc}"`):""}${themeBtn()}</div></header>`;
   let body="";
   if(S.tab==="jobs"&&!S.job){const L=visibleJobs();const sh=JOBS.reduce((a,x)=>a+x.sections.reduce((b,s)=>b+s.sheets.length,0),0);
-    body=`<div class="body jobs"><div class="cell scroll">${jobsBody()}</div><div class="col" style="grid-template-rows:auto auto 1fr">
+    body=`<div class="body jobs"><div class="cell scroll jobsgrid">${jobsBody()}</div><div class="col" style="grid-template-rows:auto auto 1fr">
       <div class="cell rust pad"><div class="lab">${S.res?"Hits":"Jobs"}</div><div class="stat">${S.res?S.res.total:L.length}</div><div style="font-size:12.5px;opacity:.85">${S.res?L.length+" jobs":sh.toLocaleString()+" sheets"}</div></div>
       <div class="cell pad">${S.res?`<div class="lab" style="margin-bottom:8px">Search</div>${chips()||`<span class="chip" style="--c:var(--p0)">${esc(S.q)}</span>`}<div style="margin-top:10px"><button type="button" class="muted" data-act="clear" style="font-size:12.5px">Clear</button></div>`:`<div class="lab" style="margin-bottom:8px">Newest</div>${L.slice(0,4).map(x=>`<button type="button" data-job="${x.id}" style="display:block;text-align:left;padding:3px 0;font-size:13px">${esc(x.name)}</button>`).join("")}`}</div>
       <div class="cell pad scroll">${S.side==="guide"?guideHTML():`<div class="lab" style="margin-bottom:8px">Keys</div><div class="muted" style="font-size:12.5px;line-height:1.8"><span class="kbd">/</span> search · <span class="kbd">Enter</span> all sheets · <span class="kbd">?</span> guide</div>`}</div></div></div>`}
@@ -526,7 +545,7 @@ function shellA(){
   else if(S.tab==="shapes")body=`<div class="body" style="grid-template-columns:260px 1fr"><div class="cell scroll"><div class="ch"><span class="lab">Stencils</span><label style="margin-left:auto;font-size:12px" class="muted"><input type="checkbox" data-act="sdonly" ${S.sdOnly?"checked":""}> SystemDraw</label></div>${shapesNav()}</div><div class="cell scroll" style="${S.stencil||S.sq?"":"overflow:hidden"}">${S.stencil||S.sq?`<div class="ch"><b>${esc(S.sq?"Results":S.stencil.split(" › ").at(-1))}</b><span class="muted mono" style="font-size:11.5px">${esc(S.sq?"":S.stencil)}</span></div>`+shapeCards():shapesEmpty()}</div></div>`;
   else if(S.tab==="parts")body=`<div class="body" style="grid-template-columns:200px 1fr 320px"><div class="cell scroll">${partCats()}</div><div class="cell scroll">${partsList()}</div><div class="cell pop pad">${partDetail()}</div></div>`;
   else body=`<div class="body" style="grid-template-columns:320px 1fr"><div class="cell scroll">${fxList()}</div><div class="cell scroll pad">${fxDetail()}</div></div>`;
-  return`<div class="A sp-${TW.bsp||"hair"}">${top}${body}</div>`}
+  return`<div class="A sp-${TW.bsp||"airy"}">${top}${body}</div>`}
 
 /* ================= B · FLOATING ================= */
 function shellB(){
@@ -638,7 +657,7 @@ async function runSearch(){const q=S.q.trim();if(!q){clearSearch();return}
   r.by_part=r.jobs?r.jobs.reduce((a,jr)=>jr.by_part.map((c,i)=>(a[i]||0)+c),[]):[];
   S.res=r;S.hits=[];for(const jr of r.jobs||[])for(const sc of jr.sections)for(const sh of sc.sheets)for(const it of sh.items)S.hits.push({job:jr.id,key:sh.key,item:it});
   S.hit=-1;if(S.job){S.side=S.side==="guide"?"results":"results";S.glass=true}render();if(S.job&&S.hits.length)stepHit(1)}
-function clearSearch(){S.q="";S.res=null;S.hits=[];S.hit=-1;S.glass=false;render()}
+function clearSearch(){if(S.sort==="hits")S.sort=null;S.q="";S.res=null;S.hits=[];S.hit=-1;S.glass=false;render()}
 function stepHit(d){if(!S.hits.length)return;let i=S.hit+d;if(S.hit<0&&d>0){const k=S.hits.findIndex(h=>h.job===S.job&&h.key===S.sheet);i=k>=0?k:0}i=(i+S.hits.length)%S.hits.length;goHit(i)}
 function goHit(i){S.hit=i;const h=S.hits[i];S.mate=null;if(h.job!==S.job||h.key!==S.sheet){S.job=h.job;go(h.job,h.key);return}render();paintHits(true)}
 
@@ -696,10 +715,10 @@ document.addEventListener("click",async e=>{const t=e.target.closest("[data-act]
     case"glass":S.glass=!S.glass;render();break;
     case"strip":S.strip=!S.strip;render();break;
     case"sdonly":S.sdOnly=t.checked;render();break;
-    case"spacing":TW.bsp={hair:"air",air:"airy",airy:"hair"}[TW.bsp||"hair"];saveTw();break;
+    case"spacing":TW.bsp={hair:"air",air:"airy",airy:"hair"}[TW.bsp||"airy"];saveTw();break;
     case"theme":TW.theme=isDark()?"light":"dark";saveTw();break;
   }});
-document.addEventListener("change",e=>{const t=e.target;if(t.dataset.act==="scope"){S.scope=t.value;if(S.q)runSearch();else render()}if(t.dataset.act==="together"){S.together=t.value;if(S.q)runSearch()}});
+document.addEventListener("change",e=>{const t=e.target;if(t.dataset.act==="sort"){S.sort=t.value;render();return}if(t.dataset.act==="scope"){S.scope=t.value;if(S.q)runSearch();else render()}if(t.dataset.act==="together"){S.together=t.value;if(S.q)runSearch()}});
 document.addEventListener("input",e=>{if(e.target.id!=="q")return;const v=e.target.value;
   if(S.tab==="jobs"){if(!S.job&&!/[+"=]| - /.test(v)){S.jf=v;S.q=v;if(S.res&&!v){S.res=null;S.hits=[]}clearTimeout(qT);qT=setTimeout(render,60)}else{S.q=v;clearTimeout(qT);qT=setTimeout(()=>{const c=$(".chips");if(c||v.includes(" + "))render()},250)}}
   else if(S.tab==="shapes"){S.sq=v;clearTimeout(qT);qT=setTimeout(render,120)}
