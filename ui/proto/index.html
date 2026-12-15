@@ -207,7 +207,21 @@ body.nocaps .lab{text-transform:none;letter-spacing:0;font:600 12px/1 var(--sans
 .A .jgrid .jcard.big{grid-column:span 2;grid-row:span 2}
 .A .jgrid .jcard.big .th{aspect-ratio:auto;flex:1}
 .A .jgrid .jcard.big .nm{font-size:18px}
-.A .jgrid .jcard:hover{outline:2px solid var(--accent);outline-offset:-2px;z-index:1}
+.A .jgrid .jcard::after{content:"";position:absolute;inset:0;border:3px solid var(--accent);border-radius:inherit;opacity:0;pointer-events:none;z-index:3;transition:opacity .12s}
+.A .jgrid .jcard:hover::after,.A .jgrid .jcard:focus-visible::after{opacity:1}
+.A .jgrid .jcard:hover .meta{background:color-mix(in srgb,var(--accent) 10%,var(--panel))}
+.A .jgrid .jcard .roll{z-index:4}
+/* bento spacing: hairline / airy / airiest */
+.A.sp-air{--gap:8px;padding:8px}.A.sp-airy{--gap:16px;padding:16px}
+.A.sp-air,.A.sp-airy{background:var(--page)}
+.A.sp-air .jgrid,.A.sp-airy .jgrid,.A.sp-air .sgrid,.A.sp-airy .sgrid{background:transparent;padding:var(--gap)}
+.A.sp-air .jgrid .jcard,.A.sp-airy .jgrid .jcard,.A.sp-air .scard,.A.sp-airy .scard{border-radius:var(--r);box-shadow:0 0 0 1px var(--line)}
+.A.sp-airy .jgrid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.A.sp-airy .jcard .meta{padding:14px 16px 16px;gap:5px}
+.A.sp-air .cell,.A.sp-airy .cell{box-shadow:0 0 0 1px var(--line)}
+.A.sp-air .res .it,.A.sp-air .res .shh{padding-top:6px;padding-bottom:6px}
+.A.sp-airy .res .it,.A.sp-airy .res .shh{padding-top:8px;padding-bottom:8px}
+.A.sp-airy .res .sec{padding-top:16px}.A.sp-airy .ch{padding:14px 16px}.A.sp-airy .pad{padding:18px}
 .A .stagecell{display:grid;grid-template-rows:auto 1fr;overflow:hidden}
 .A .stagecell .stage{border-top:1px solid var(--line)}
 .A .sgrid{--sgap:var(--gap);background:var(--line2)}
@@ -397,6 +411,7 @@ const I={
   info:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6"/><path d="M8 7v4M8 5v.01"/></svg>',
   q:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.3a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1M8 11.3v.01"/></svg>',
   x:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m4 4 8 8M12 4l-8 8"/></svg>',
+  space:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="4.5" height="4.5" rx=".8"/><rect x="9.5" y="2" width="4.5" height="4.5" rx=".8"/><rect x="2" y="9.5" width="4.5" height="4.5" rx=".8"/><rect x="9.5" y="9.5" width="4.5" height="4.5" rx=".8"/></svg>',
   search:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>',
 };
 const ib=(ic,act,lab,extra="")=>`<button class="ico" type="button" data-act="${act}" aria-label="${lab}" title="${lab}" ${extra}>${I[ic]}</button>`;
@@ -495,7 +510,7 @@ function statCardB(){if(S.view!=="grid")return"";const L=visibleJobs();const sh=
 
 /* ================= A · BENTO ================= */
 function shellA(){
-  const top=`<header class="top"><div class="cell brand">${logo()}</div><div class="cell">${tabs()}</div><div class="cell">${sbox()}</div><div class="cell" style="gap:2px">${S.tab==="jobs"&&!S.job?viewToggle():""}${S.job?ib("toc","toc","Sheets",`aria-pressed="${S.toc}"`):""}${themeBtn()}</div></header>`;
+  const top=`<header class="top"><div class="cell brand">${logo()}</div><div class="cell">${tabs()}</div><div class="cell">${sbox()}</div><div class="cell" style="gap:2px">${ib("space","spacing","Spacing: "+({hair:"hairline",air:"airy",airy:"airiest"}[TW.bsp||"hair"]))}${S.tab==="jobs"&&!S.job?viewToggle():""}${S.job?ib("toc","toc","Sheets",`aria-pressed="${S.toc}"`):""}${themeBtn()}</div></header>`;
   let body="";
   if(S.tab==="jobs"&&!S.job){const L=visibleJobs();const sh=JOBS.reduce((a,x)=>a+x.sections.reduce((b,s)=>b+s.sheets.length,0),0);
     body=`<div class="body jobs"><div class="cell scroll">${jobsBody()}</div><div class="col" style="grid-template-rows:auto auto 1fr">
@@ -511,7 +526,7 @@ function shellA(){
   else if(S.tab==="shapes")body=`<div class="body" style="grid-template-columns:260px 1fr"><div class="cell scroll"><div class="ch"><span class="lab">Stencils</span><label style="margin-left:auto;font-size:12px" class="muted"><input type="checkbox" data-act="sdonly" ${S.sdOnly?"checked":""}> SystemDraw</label></div>${shapesNav()}</div><div class="cell scroll" style="${S.stencil||S.sq?"":"overflow:hidden"}">${S.stencil||S.sq?`<div class="ch"><b>${esc(S.sq?"Results":S.stencil.split(" › ").at(-1))}</b><span class="muted mono" style="font-size:11.5px">${esc(S.sq?"":S.stencil)}</span></div>`+shapeCards():shapesEmpty()}</div></div>`;
   else if(S.tab==="parts")body=`<div class="body" style="grid-template-columns:200px 1fr 320px"><div class="cell scroll">${partCats()}</div><div class="cell scroll">${partsList()}</div><div class="cell pop pad">${partDetail()}</div></div>`;
   else body=`<div class="body" style="grid-template-columns:320px 1fr"><div class="cell scroll">${fxList()}</div><div class="cell scroll pad">${fxDetail()}</div></div>`;
-  return`<div class="A">${top}${body}</div>`}
+  return`<div class="A sp-${TW.bsp||"hair"}">${top}${body}</div>`}
 
 /* ================= B · FLOATING ================= */
 function shellB(){
@@ -681,6 +696,7 @@ document.addEventListener("click",async e=>{const t=e.target.closest("[data-act]
     case"glass":S.glass=!S.glass;render();break;
     case"strip":S.strip=!S.strip;render();break;
     case"sdonly":S.sdOnly=t.checked;render();break;
+    case"spacing":TW.bsp={hair:"air",air:"airy",airy:"hair"}[TW.bsp||"hair"];saveTw();break;
     case"theme":TW.theme=isDark()?"light":"dark";saveTw();break;
   }});
 document.addEventListener("change",e=>{const t=e.target;if(t.dataset.act==="scope"){S.scope=t.value;if(S.q)runSearch();else render()}if(t.dataset.act==="together"){S.together=t.value;if(S.q)runSearch()}});
@@ -726,6 +742,7 @@ function tweaks(){const defR={A:3,B:18,C:10}[V];$("#tw").innerHTML=`
 <div class="row"><span>Type</span><div class="opts">${opt("font","sans","Switzer / Segoe")}${opt("font","bahn","Bahnschrift")}${opt("font","system","System")}</div></div>
 <div class="row"><span>Labels</span><div class="opts">${opt("caps",true,"MONO CAPS")}${opt("caps",false,"Plain")}</div></div>
 <div class="row"><span>Dim outside hits</span><div class="opts">${opt("dim",.45,"Light")}${opt("dim",.5,"Medium")}${opt("dim",.8,"Strong")}</div></div>
+${V==="A"?`<div class="row"><span>Spacing</span><div class="opts">${opt("bsp","hair","Hairline")}${opt("bsp","air","Airy")}${opt("bsp","airy","Airiest")}</div></div>`:""}
 ${V==="B"?`<div class="row"><span>Shadow</span><div class="opts">${opt("shadow","soft","Soft")}${opt("shadow","lifted","Lifted")}</div></div>`:""}
 <div class="row"><span>Shapes landing</span><div class="opts">${opt("scene",true,"Aurora scene")}${opt("scene",false,"None")}</div></div>
 <div class="row"><span></span><div class="k">[ ] layout · ← → sheet · n N hit · M mate · / search · ? guide</div></div>`}
