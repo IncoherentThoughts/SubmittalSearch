@@ -175,7 +175,7 @@ const PAL = (() => {
       head: mk(I("#7d4c1f"), cream, true),
       band: mk(T("#ad5130", "#b85a36"), cream, true),
       mate: mk(T("#3e778e", "#80536c"), cream, true),
-      thumb: mk(T("#e7e3dc", "#171610"), T(DEEP_INK, INK.dark), false),
+      thumb: mk(I("#e7e3dc"), I(DEEP_INK), false),
       p0: fromBg(T("#c47455", "#e19678"), true), p1: fromBg(T("#8b933e", "#aab266"), true), p2: fromBg(T("#0fa196", "#54bfb4"), true),
       p3: fromBg(T("#618dce", "#83adea"), true), p4: fromBg(T("#b273ac", "#cf94c9"), true),
     },
@@ -327,10 +327,12 @@ const PAL = (() => {
     }
     s.setProperty("--accent", R.accent.bg); s.setProperty("--on-accent", R.accent.ink);
     for (const r of ["card", "head", "band", "mate"]) { s.setProperty(`--${r}-bg`, R[r].bg); s.setProperty(`--${r}-ink`, R[r].ink); }
-    const thumb = R.thumb.bg === R.page.bg || R.thumb.mirror === "page" ? page : R.thumb.bg;
+    // Thumbnails keep light paper in both themes (dark mode dims them in CSS).
+    // "Thumb paper = page" uses the light page; in light mode that is the page as shown, tint included.
+    const L = resolve("light"), matchPage = R.thumb.mirror === "page" || L.thumb.bg === L.page.bg;
+    let thumb = matchPage ? (mode === "light" ? page : L.page.bg) : R.thumb.bg;
+    if (mode === "dark" && hexToOklch(thumb)[0] < 0.6) thumb = L.thumb.bg;
     s.setProperty("--thumb", thumb);
-    // light linework on dark paper: invert the (white) thumbnail and screen it onto the paper
-    document.documentElement.classList.toggle("thumb-dark", hexToOklch(thumb)[0] < 0.6);
     for (let k = 0; k < 5; k++) s.setProperty("--p" + k, R["p" + k].bg);
     const app = document.getElementById("app");
     if (app) app.style.filter = CVD === "none" ? "" : `url(#pt-cvd-${CVD})`;
@@ -495,7 +497,7 @@ ${IMG.src ? `<div class="pt-img"><img src="${esc(IMG.src)}" alt=""><div><p class
     host.querySelector(".pt-tools").innerHTML = btn("undo", "↶ Undo", { dis: H.at <= 0, title: "Ctrl+Z" }) + btn("redo", "↷ Redo", { dis: H.at >= H.list.length - 1, title: "Ctrl+Shift+Z" }) + `<span class="pt-sep"></span>` +
       Object.entries(TOOLS).map(([k, l]) => btn("tool", l + ((k === "adjust" && !isZeroG(P.g)) || (k === "blind" && CVD !== "none") ? " •" : ""), { on: TOOL === k && !ED, v: k })).join("");
     const tp = host.querySelector("[data-pathumb]");
-    if (tp) tp.innerHTML = btn("thumbpage", "Thumb paper = page", { on: CUR.R.thumb.mirror === "page" || CUR.R.thumb.bg === CUR.R.page.bg, title: "Thumbnails sit flush with the page, both themes" });
+    if (tp) tp.innerHTML = btn("thumbpage", "Thumb paper = page", { on: P.cfg.thumb.mirror === "page" || resolve("light").thumb.bg === resolve("light").page.bg, title: "Thumbnails sit flush with the page, both themes" });
     const h = held();
     host.querySelector(".pt-name").textContent = `Global #${P.pal} — ${PALETTES[P.pal].name}${h ? ` · ${h} held` : ""}`;
   }
