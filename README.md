@@ -9,16 +9,51 @@ Nothing opens Visio when you use it: every sheet is pre-rendered.
 - Work plan: the repo's issues, labelled by phase.
 
 ## Status
-Design settled; Phase 1 (port to a local server) not started.
+Phase 1 (port): the Shape Finder (Shapes, Parts, Field examples tabs) runs from a local server with local data.
+Next: the UI prototype (#12), then the job browser.
 
-## Start / refresh
-To be written in Phase 1 (start) and Phase 4 (refresh).
+## Start
+Double-click the **SubmittalSearch** shortcut (Desktop or Start menu). It opens `http://localhost:8790/`,
+starting the server in the background first if it isn't running. From a terminal:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File start.ps1
+```
+
+The server keeps running in the background (`pythonw`); it logs to `server.log` here. To stop it, end the
+`pythonw.exe` process whose command line is `server.py`. Run it in a console instead with `python -I server.py`.
+
+## Setup (once per machine)
+Requires Python 3.10+ (standard library only).
+
+1. Copy `config.example.json` to `config.local.json` (git-ignored) and set:
+   - `data_dir`: the job library folder (see Data below).
+   - `parts_tool`: the parts tool folder. Its `data/catalog.json` is served as-is, after the tool's
+     `catalog.py check` has run (once per server start).
+   - `port` (default 8790); `python` (optional; defaults to the interpreter running the server).
+2. Fill the data folder. The first time, split a saved copy of the old hosted page into it:
+   `python -I tools/import_page.py <saved index.html> <data_dir>/shapefinder`
+3. Create the shortcuts: `powershell -NoProfile -ExecutionPolicy Bypass -File tools/make_shortcuts.ps1`
 
 ## Data
-This repo holds code only. Job data (rendered sheets, thumbnails, search index), tags and machine paths stay
-local and are git-ignored; paths go in `config.local.json`.
+This repo holds code only. Everything below lives in `data_dir` and is never committed:
+
+| Path | What |
+|---|---|
+| `shapefinder/data.js` | Shape catalog (`DATA`, `IMGS`), from `tools/import_page.py` |
+| `shapefinder/site.js` | Organization wording shown by the page (`SITE`): logo alt text, guide rows, etc. |
+| `shapefinder/logo.svg` | Header logo |
+| `shapefinder/*-scene.html` | Landing-page animations |
+| `fx/data.json`, `fx/svg/` | Field examples index and sheet renders |
+| `fonts/fonts.css` (+ font files) | Optional. Without it the page uses system fonts (Georgia, Consolas, Arial). |
+| `tags.json` | Your tags, written by the app |
+| `search/`, `mates/`, `synonyms/` | Search index, cable mates and synonym list, built by `engine/` |
 
 ## Search engine
 `engine/` builds the search index, cable mates and synonym list from the rendered sheets, and answers queries
 (no UI, no Visio). Build steps, data formats and the query language: [engine/README.md](engine/README.md).
 Tests: `python -I -m unittest discover -s tests`.
+
+## Security
+The server binds `127.0.0.1` only, answers only `Host: localhost|127.0.0.1:<port>`, refuses cross-origin
+writes, and never serves files outside the configured folders.
