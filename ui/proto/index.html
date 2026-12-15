@@ -90,6 +90,9 @@ body.nocaps .lab{text-transform:none;letter-spacing:0;font:600 12px/1 var(--sans
 :root{--thumb:#ebe5dc}
 .jcard .th{background:var(--thumb)}
 .jcard .th img{mix-blend-mode:multiply;opacity:1}
+/* light mode, "Thumbs: Dark": dark-theme panel colour, the white sheet inverted and screened on so its lines go light */
+:root:not(.dark) body.thumbsdk .jcard .th{background:var(--thumb-dk)}
+:root:not(.dark) body.thumbsdk .jcard .th img{filter:invert(1) hue-rotate(180deg) brightness(.92);mix-blend-mode:screen}
 /* dark mode: thumbnails stay on light paper, dimmed */
 :root.dark .jcard .th{filter:brightness(.72)}
 .jcard .th{border-bottom:1px solid var(--line)}
@@ -446,7 +449,7 @@ body.hasB .pbar,body.hasC .pbar{bottom:auto;top:auto}
 <div id="app"></div>
 <div class="tw" id="tw"></div>
 <div class="pbar" id="pbar"></div>
-<script src="/proto/palette.js?v=3"></script>
+<script src="/proto/palette.js?v=4"></script>
 <script>
 "use strict";
 /* ================= data + state ================= */
@@ -460,7 +463,7 @@ const S={tab:"jobs",job:null,sheet:null,view:"grid",jf:"",q:"",scope:null,togeth
   toc:true,side:"details",peek:false,glass:false,strip:false,mate:null,back:[],roll:{},
   stencil:null,sq:"",sdOnly:true,part:null,pq:"",pcat:"",fxType:null,fq:""};
 let JOBS=[],JBY={},MATES={},CAT=null,FX=null,SHAPES=false;
-const TW=Object.assign({radius:null,density:"cozy",accent:"rust",logo:"#2f5f86",page:"#eeeae5",font:"sans",dim:.5,caps:true,shadow:"soft",scene:true,theme:"system",fill:"balanced",sheet:"dim",bsp:"airy",thumb:"#ebe5dc",cardfill:true,gap:null,tint:false},JSON.parse(localStorage.getItem("proto-tw")||"{}"));
+const TW=Object.assign({radius:null,density:"cozy",accent:"rust",logo:"#2f5f86",page:"#eeeae5",font:"sans",dim:.5,caps:true,shadow:"soft",scene:true,theme:"system",fill:"balanced",sheet:"dim",bsp:"airy",thumb:"#ebe5dc",cardfill:true,gap:null,tint:false,thumbdk:true},JSON.parse(localStorage.getItem("proto-tw")||"{}"));
 const LOGOS=[["#2f5f86","#86a9c4","Steel","#8db3d4","#4f80a8"],["#2a5674","#7fa3b8","Harbor","#86afc6","#4a7894"],["#3d6a92","#9bb8cf","Denim","#9cbde0","#5a86b3"],["#44607a","#a3b6c6","Slate","#a9bccd","#6a8399"],["#25496b","#6f97b8","Navy","#7fa7cc","#3f6c96"]];
 const logoPair=()=>{const L=LOGOS.find(l=>l[0]===TW.logo)||LOGOS[0];return isDark()?[L[3],L[4],L[2]]:[L[0],L[1],L[2]]};
 const THUMBS=[["#ffffff","White"],["#f7f3ec","Cream"],["#efe9e0","Light paper"],["#ebe5dc","Paper"],["#e2dbcf","Kraft"],["#e5e7ea","Cool grey"]];
@@ -833,6 +836,7 @@ function tweaks(){const defR={A:3,B:18,C:10}[V];$("#tw").innerHTML=`<div id="pal
 <div class="row"><span>Colour</span><div class="opts">${opt("fill","quiet","Quiet")}${opt("fill","balanced","Balanced")}${opt("fill","full","Full")}<span class="k" style="align-self:center;margin-left:6px">Floating</span></div></div>
 <div class="row"><span>Sheet in dark</span><div class="opts">${opt("sheet","bright","Bright")}${opt("sheet","dim","Dimmed")}${opt("sheet","invert","Inverted")}</div></div>
 <div class="row"><span>Logo blue</span><div class="opts">${LOGOS.map(l=>opt("logo",l[0],l[2],`background:linear-gradient(135deg,${l[0]} 60%,${l[1]} 60%)`)).join("")}<span class="k" style="align-self:center;margin-left:6px">${(LOGOS.find(l=>l[0]===TW.logo)||LOGOS[0])[2]}</span></div></div>
+<div class="row"><span>Thumbs in light</span><div class="opts">${opt("thumbdk",false,"Paper")}${opt("thumbdk",true,"Dark")}</div></div>
 <div class="row"><span>Card label</span><div class="opts">${opt("cardfill",true,"Accent")}${opt("cardfill",false,"Panel")}</div></div>
 <div class="row"><span>Type</span><div class="opts">${opt("font","sans","Switzer / Segoe")}${opt("font","bahn","Bahnschrift")}${opt("font","system","System")}</div></div>
 <div class="row"><span>Labels</span><div class="opts">${opt("caps",true,"MONO CAPS")}${opt("caps",false,"Plain")}</div></div>
@@ -850,7 +854,7 @@ function applyTw(){const r=document.documentElement.style,b=document.body;
   r.setProperty("--sheetf",{bright:"none",dim:"brightness(.86) contrast(1.05)",invert:"invert(.88) hue-rotate(180deg) brightness(1.05)"}[TW.sheet]);
   PAL.apply();
   r.setProperty("--sans",{sans:'"Switzer","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif',bahn:'Bahnschrift,"Segoe UI",sans-serif',system:'system-ui,sans-serif'}[TW.font]);
-  r.setProperty("--dim",TW.dim);b.classList.toggle("nocaps",!TW.caps);b.classList.toggle("cardfill",!!TW.cardfill);
+  r.setProperty("--dim",TW.dim);b.classList.toggle("nocaps",!TW.caps);b.classList.toggle("cardfill",!!TW.cardfill);b.classList.toggle("thumbsdk",!!TW.thumbdk);
   b.style.fontSize={compact:"13px",cozy:"14px",airy:"15px"}[TW.density];r.setProperty("--gap",{compact:"1px",cozy:"1px",airy:"6px"}[TW.density]);
   if(TW.gap!=null)r.setProperty("--bgap",TW.gap+"px");else r.removeProperty("--bgap");
   layoutVars();

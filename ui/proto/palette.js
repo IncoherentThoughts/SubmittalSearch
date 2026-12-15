@@ -333,6 +333,8 @@ const PAL = (() => {
     let thumb = matchPage ? (mode === "light" ? page : L.page.bg) : R.thumb.bg;
     if (mode === "dark" && hexToOklch(thumb)[0] < 0.6) thumb = L.thumb.bg;
     s.setProperty("--thumb", thumb);
+    // "Thumbs in light: Dark" puts them on the dark theme's panel colour
+    s.setProperty("--thumb-dk", resolve("dark").panel.bg);
     for (let k = 0; k < 5; k++) s.setProperty("--p" + k, R["p" + k].bg);
     const app = document.getElementById("app");
     if (app) app.style.filter = CVD === "none" ? "" : `url(#pt-cvd-${CVD})`;
