@@ -1,0 +1,6 @@
+{
+  "port": 8790,
+  "data_dir": "C:/path/to/job-library",
+  "parts_tool": "C:/path/to/sd-parts",
+  "python": ""
+}
