@@ -1,0 +1,80 @@
+# engine
+
+Search index, matching, synonyms and cable mates: everything the Jobs and Search UI need, with no UI and no Visio.
+Pure Python 3 standard library. Paths come from the git-ignored `config.local.json` at the repo root
+(`engine` section, falling back to `pipeline`; see `config.example.json`).
+
+## Build steps
+
+Run from the repo root, after the render pipeline has produced (or updated) sheets:
+
+```
+python -I engine/build_index.py      # <library>/search/index.json + report.md
+python -I engine/build_mates.py      # <library>/mates/<job id>.json + report.md / report.json
+python -I engine/build_synonyms.py   # <library>/synonyms/synonyms.json (seed) + candidates.json (needs the index)
+python -I -m unittest discover -s tests
+```
+
+Try a query: `python -I engine/search.py "\"HPC\" + RIB" --scope all --together job`.
+
+## Which sheets
+
+`engine/sheets.py` reads the job library (`<library>/jobs/index.json` + `<id>/manifest.json`) and falls back to the
+render pipeline's folders for jobs the library does not hold yet, with the same coverage rules. Keys are the
+library's: job id `sha1("job|<name>")[:10]`, sheet key `sha1("<job>|<file>|<page id>")[:10]`. Rebuild the index
+when the library grows; nothing else changes.
+
+## Text and boxes
+
+Text comes from the **raw** Visio SVG renders (`engine/svgtext.py`): what the sheet shows, foreground page only
+(title-block text repeats on every sheet). Per text-bearing shape the index keeps:
+
+| field | meaning |
+|---|---|
+| text | shape text as drawn, lines joined with a space |
+| el | the shape group's SVG id (`shape12-34`); the slimmed SVG keeps it, so the viewer can find the `<text>` and measure it exactly (`getBBox`) |
+| mid / top | Visio shape ID / its top-level shape's ID (`data-m` / `data-s` in the slimmed SVG) |
+| box | `[x, y, w, h]` in viewBox units (72 per inch, y down): the shape's text block (`v:textRect`) through every transform above it |
+
+Why this box source: the textRect is in the same coordinates the viewer draws, covers grouped and rotated shapes,
+and needs no Visio or .vsdx geometry. It is the text *block*, which can be wider than the words; the viewer can
+tighten it with `el`. Shapes with no textRect get a box estimated from the text position and font size.
+
+Per sheet the index also counts picture shapes (`foreignObject`: embedded EMF or bitmaps) whose text cannot be
+searched, for the "N picture shapes aren't searchable" note.
+
+## Query language (DESIGN.md › Search)
+
+| query | matches |
+|---|---|
+| `zone sensor` | both words inside one shape, any order; each word as a prefix (2+ letters); 5+ letter words with one typo |
+| `HPC` | also tag heads: `HPC-1`, `HPC-2A`, `HPC1` |
+| `HPC-1` | tag boundary: `HPC-1`, `HPC-1/2`, `HPC1`; not `HPC-10` |
+| `"heat pump"` | exact phrase, in order, no prefix, no typo; synonyms still apply |
+| `="S/S"` | literal, case-insensitive substring; no synonyms |
+| `"HPC" + "RIB"` | every part somewhere in the same container (together in job / section / sheet) |
+| `... - "VFD"` | drop containers that contain VFD |
+
+Rank: exact > prefix > typo. No OR, no regex. Scopes: `all`, `job:<id>`, `section:<id>/<file>`,
+`page:<id>/<sheet key>` (or a dict `{level, job, section, sheet}`). The container is the narrower of the scope and
+the together-in level.
+
+`Engine.search()` returns `{total, truncated, ms, parts, scope, together, effective_together, jobs: [{id, name, hits,
+by_part, best, sections: [{file, label, hits, by_part, sheets: [{key, page_id, label, pictures, hits, by_part,
+items: [{part, kind, el, mid, top, box, snippet, marks}]}]}]}]}`. Jobs are ranked (best kind, then hit count);
+sections and sheets keep TOC order; items within a sheet: by kind, then top-to-bottom. `by_part[i]` counts part i,
+which drives the per-part highlight colors. `marks` are character ranges in `snippet`.
+
+## Synonyms
+
+`<library>/synonyms/synonyms.json`: `{"groups": [{"forms": ["HPC", "heat pump chiller"], "source": ..., "approved":
+true}]}`. Only approved groups are used. A part expands by swapping any run of its words that equals one form for
+each other form. `build_synonyms.py` only adds glossary seeds that are not there yet, never rewrites the file, and
+writes mined pairs to `candidates.json` with `status: pending` for the review screen.
+
+## Cable mates
+
+`<library>/mates/<job id>.json`: `{"job", "id", "counts", "sheets": {<sheet key>: {<top-level shape id>: record}}}`.
+Record: `status` (`same-page`, `cross-page`, `stale-cross-file`, `dangling`, `no-mate-id`), the cable's own hints
+(`tag`, `grid`, `mate_grid`, `mate_device`, `mate_terminal`), and only for same-page / cross-page a jump target
+`mate: {sheet, page_id, shape, in_library}`. Nothing is guessed.
