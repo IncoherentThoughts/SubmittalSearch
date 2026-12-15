@@ -33,7 +33,7 @@
   --edge:rgba(0,0,0,.45); --shc:rgba(0,0,0,.6); --glass:rgba(42,41,44,.9);
   color-scheme:dark;
 }
-:root.dark .pz>svg:not(.ov),:root.dark .jcard .th img,:root.dark .scard .pic{filter:var(--sheetf)}
+:root.dark .pz>svg:not(.ov),:root.dark:not(.thumb-dark) .jcard .th img,:root.dark .scard .pic{filter:var(--sheetf)}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{background:var(--page);color:var(--ink);font:14px/1.45 var(--sans);overflow:hidden}
@@ -89,7 +89,9 @@ body.nocaps .lab{text-transform:none;letter-spacing:0;font:600 12px/1 var(--sans
 /* light mode: white sheets print onto a warm paper tone instead of melting into white cards */
 :root{--thumb:#ebe5dc}
 .jcard .th{background:var(--thumb)}
-:root:not(.dark) .jcard .th img{mix-blend-mode:multiply;opacity:1}
+.jcard .th img{mix-blend-mode:multiply;opacity:1}
+/* dark paper: the white thumbnail is inverted and screened on, so its background becomes the paper and its lines go light */
+:root.thumb-dark .jcard .th img{filter:invert(1) hue-rotate(180deg) brightness(.9);mix-blend-mode:screen}
 .jcard .th{border-bottom:1px solid var(--line)}
 /* card label filled with the accent (tweak: Card label) */
 body.cardfill .jcard .meta{background:var(--card-bg);color:var(--card-ink)}
@@ -444,7 +446,7 @@ body.hasB .pbar,body.hasC .pbar{bottom:auto;top:auto}
 <div id="app"></div>
 <div class="tw" id="tw"></div>
 <div class="pbar" id="pbar"></div>
-<script src="/proto/palette.js"></script>
+<script src="/proto/palette.js?v=2"></script>
 <script>
 "use strict";
 /* ================= data + state ================= */

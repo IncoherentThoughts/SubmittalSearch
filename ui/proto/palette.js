@@ -162,7 +162,25 @@ const PAL = (() => {
     });
     PALETTES.push({ name: `${base.name} · ${sc.name} · ${cov.name} · ${ch.name} · ${tone}`, hue: base.h, sw });
   }
-  const N = PALETTES.length;
+  /* The owner's picks (exported Dec 15 2026), appended last so every palette number keeps its
+     colours. Shown when the URL names no ?palette= ; ?palette=0 is still the original colours.
+     Thumb paper = the page, so thumbnails sit flush with the background in both themes. */
+  const I = n => T(n, n);
+  PALETTES.push({
+    name: "Default — the owner’s picks (Dec 15 2026)", hue: 62, sw: {
+      page: mk(T("#e7e3dc", "#171610"), T(DEEP_INK, INK.dark), false),
+      panel: mk(T("#fdfcf3", "#303029"), INK, false),
+      accent: mk(T("#ad5130", "#b85a36"), cream, true),
+      card: mk(I("#7d4c1f"), cream, true),
+      head: mk(I("#7d4c1f"), cream, true),
+      band: mk(T("#ad5130", "#b85a36"), cream, true),
+      mate: mk(T("#3e778e", "#80536c"), cream, true),
+      thumb: mk(T("#e7e3dc", "#171610"), T(DEEP_INK, INK.dark), false),
+      p0: fromBg(T("#c47455", "#e19678"), true), p1: fromBg(T("#8b933e", "#aab266"), true), p2: fromBg(T("#0fa196", "#54bfb4"), true),
+      p3: fromBg(T("#618dce", "#83adea"), true), p4: fromBg(T("#b273ac", "#cf94c9"), true),
+    },
+  });
+  const N = PALETTES.length, DEFAULT = N - 1;
 
   /* deep colours: darker, quieter, cream ink; ordered hue → lightness → chroma */
   const DEEP = [24, 40, 52, 62, 80, 106, 140, 175, 200, 222, 245, 270, 300, 330, 350]
@@ -219,14 +237,14 @@ const PAL = (() => {
   const serG = g => (isZeroG(g) ? "" : `h${g.h}s${g.s}b${g.b}t${g.t}`);
 
   const KEY = "proto-pal";
-  let P = { pal: 0, cfg: fresh(), g: { ...ZERO_G } };
+  let P = { pal: DEFAULT, cfg: fresh(), g: { ...ZERO_G } };
   function fromQ(q) {
     const p = new URLSearchParams(q);
-    return { pal: wrap(parseInt(p.get("palette") || "0", 10) || 0, N), cfg: parseCfg(p.get("roles")), g: parseG(p.get("gadj")) };
+    return { pal: p.get("palette") == null ? DEFAULT : wrap(parseInt(p.get("palette"), 10) || 0, N), cfg: parseCfg(p.get("roles")), g: parseG(p.get("gadj")) };
   }
   function qstr(p = P) {
     const o = new URLSearchParams();
-    if (p.pal) o.set("palette", String(p.pal));
+    if (p.pal !== DEFAULT) o.set("palette", String(p.pal));
     const r = serCfg(p.cfg); if (r) o.set("roles", r);
     const g = serG(p.g); if (g) o.set("gadj", g);
     return o.toString();
@@ -309,7 +327,10 @@ const PAL = (() => {
     }
     s.setProperty("--accent", R.accent.bg); s.setProperty("--on-accent", R.accent.ink);
     for (const r of ["card", "head", "band", "mate"]) { s.setProperty(`--${r}-bg`, R[r].bg); s.setProperty(`--${r}-ink`, R[r].ink); }
-    s.setProperty("--thumb", R.thumb.bg);
+    const thumb = R.thumb.bg === R.page.bg || R.thumb.mirror === "page" ? page : R.thumb.bg;
+    s.setProperty("--thumb", thumb);
+    // light linework on dark paper: invert the (white) thumbnail and screen it onto the paper
+    document.documentElement.classList.toggle("thumb-dark", hexToOklch(thumb)[0] < 0.6);
     for (let k = 0; k < 5; k++) s.setProperty("--p" + k, R["p" + k].bg);
     const app = document.getElementById("app");
     if (app) app.style.filter = CVD === "none" ? "" : `url(#pt-cvd-${CVD})`;
@@ -473,6 +494,8 @@ ${IMG.src ? `<div class="pt-img"><img src="${esc(IMG.src)}" alt=""><div><p class
     host.querySelector(".pt-strip").innerHTML = ROLES.map(col).join("");
     host.querySelector(".pt-tools").innerHTML = btn("undo", "↶ Undo", { dis: H.at <= 0, title: "Ctrl+Z" }) + btn("redo", "↷ Redo", { dis: H.at >= H.list.length - 1, title: "Ctrl+Shift+Z" }) + `<span class="pt-sep"></span>` +
       Object.entries(TOOLS).map(([k, l]) => btn("tool", l + ((k === "adjust" && !isZeroG(P.g)) || (k === "blind" && CVD !== "none") ? " •" : ""), { on: TOOL === k && !ED, v: k })).join("");
+    const tp = host.querySelector("[data-pathumb]");
+    if (tp) tp.innerHTML = btn("thumbpage", "Thumb paper = page", { on: CUR.R.thumb.mirror === "page" || CUR.R.thumb.bg === CUR.R.page.bg, title: "Thumbnails sit flush with the page, both themes" });
     const h = held();
     host.querySelector(".pt-name").textContent = `Global #${P.pal} — ${PALETTES[P.pal].name}${h ? ` · ${h} held` : ""}`;
   }
@@ -498,7 +521,7 @@ ${btn("theme", `Theme: ${CUR.mode} ⇄`)}`;
     host = el;
     ensureFilters();
     el.innerHTML = `<div class="pt-strip"></div><div class="pt-tools"></div><div class="pt-panel"></div><div class="pt-name"></div>
-<div class="pt-acts">${btn("lockall", "Lock all")}${btn("unlockall", "Unlock all")}${btn("today", "Reset to today’s colours")}</div><div class="pt-lay"></div>
+<div class="pt-acts">${btn("lockall", "Lock all")}${btn("unlockall", "Unlock all")}${btn("default", "Reset to default")}${btn("today", "Original colours")}<span class="pt-sep"></span><span data-pathumb></span></div><div class="pt-lay"></div>
 <div class="k pt-keys">, . palette (held roles stay) · Space random · 1–9 lock a role · Ctrl+Z / Ctrl+Shift+Z · T tweaks · click a hex to edit · drag a swatch onto another to swap</div>`;
     drawStrip(); drawPanel(); drawLay();
   }
@@ -545,6 +568,8 @@ ${btn("theme", `Theme: ${CUR.mode} ⇄`)}`;
       case "lockall": ROLES.forEach(k => { if (!isHeld(P.cfg[k])) P.cfg[k] = { ...P.cfg[k], src: P.pal }; }); return commit();
       case "unlockall": P.cfg = fresh(); return commit();
       case "today": P = { pal: 0, cfg: fresh(), g: { ...ZERO_G } }; return commit();
+      case "default": P = { pal: DEFAULT, cfg: fresh(), g: { ...ZERO_G } }; return commit();
+      case "thumbpage": return setCfg("thumb", { ...FREE(), mirror: P.cfg.thumb.mirror === "page" ? null : "page" });
       case "theme": TW.theme = CUR.mode === "dark" ? "light" : "dark"; return saveTw();
       case "gapreset": TW.gap = null; return saveTw();
       case "radreset": TW.radius = null; return saveTw();
