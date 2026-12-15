@@ -17,3 +17,8 @@ To be written in Phase 1 (start) and Phase 4 (refresh).
 ## Data
 This repo holds code only. Job data (rendered sheets, thumbnails, search index), tags and machine paths stay
 local and are git-ignored; paths go in `config.local.json`.
+
+## Search engine
+`engine/` builds the search index, cable mates and synonym list from the rendered sheets, and answers queries
+(no UI, no Visio). Build steps, data formats and the query language: [engine/README.md](engine/README.md).
+Tests: `python -I -m unittest discover -s tests`.
