@@ -2,5 +2,13 @@
   "port": 8790,
   "data_dir": "C:/path/to/job-library",
   "parts_tool": "C:/path/to/sd-parts",
-  "python": ""
+  "python": "",
+  "pipeline": {
+    "sd_history": "C:\\path\\to\\tools\\sd-history",
+    "sd_markup": "C:\\path\\to\\tools\\sd-markup",
+    "library": "C:\\path\\to\\job-library"
+  },
+  "engine": {
+    "glossary": "C:\\path\\to\\GLOSSARY.md"
+  }
 }

@@ -47,6 +47,12 @@ This repo holds code only. Everything below lives in `data_dir` and is never com
 | `fx/data.json`, `fx/svg/` | Field examples index and sheet renders |
 | `fonts/fonts.css` (+ font files) | Optional. Without it the page uses system fonts (Georgia, Consolas, Arial). |
 | `tags.json` | Your tags, written by the app |
+| `search/`, `mates/`, `synonyms/` | Search index, cable mates and synonym list, built by `engine/` |
+
+## Search engine
+`engine/` builds the search index, cable mates and synonym list from the rendered sheets, and answers queries
+(no UI, no Visio). Build steps, data formats and the query language: [engine/README.md](engine/README.md).
+Tests: `python -I -m unittest discover -s tests`.
 
 ## Security
 The server binds `127.0.0.1` only, answers only `Host: localhost|127.0.0.1:<port>`, refuses cross-origin
