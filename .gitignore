@@ -25,3 +25,7 @@ __pycache__/
 
 # server log
 server.log
+
+# Claude Code worktrees and local notes
+.claude/worktrees/
+CLAUDE.local.md
