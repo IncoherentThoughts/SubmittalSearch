@@ -17,3 +17,6 @@ To be written in Phase 1 (start) and Phase 4 (refresh).
 ## Data
 This repo holds code only. Job data (rendered sheets, thumbnails, search index), tags and machine paths stay
 local and are git-ignored; paths go in `config.local.json`.
+
+## Job library pipeline
+Render the remaining sheets and build the job library: see [pipeline/README.md](pipeline/README.md).
