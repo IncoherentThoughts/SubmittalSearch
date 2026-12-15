@@ -162,20 +162,19 @@ const PAL = (() => {
     });
     PALETTES.push({ name: `${base.name} · ${sc.name} · ${cov.name} · ${ch.name} · ${tone}`, hue: base.h, sw });
   }
-  /* The owner's picks (exported Dec 15 2026), appended last so every palette number keeps its
-     colours. Shown when the URL names no ?palette= ; ?palette=0 is still the original colours.
-     Thumb paper = the page, so thumbnails sit flush with the background in both themes. */
+  /* DECIDED (Dec 15 2026): Bento + this palette. Appended last so every palette number keeps its
+     colours; shown when the URL names no ?palette= (?palette=0 is still the original colours). */
   const I = n => T(n, n);
   PALETTES.push({
-    name: "Default — the owner’s picks (Dec 15 2026)", hue: 62, sw: {
-      page: mk(T("#e7e3dc", "#171610"), T(DEEP_INK, INK.dark), false),
-      panel: mk(T("#fdfcf3", "#303029"), INK, false),
+    name: "Default — decided (Dec 15 2026)", hue: 40, sw: {
+      page: mk(T("#e7e7e7", "#1a1511"), T(DEEP_INK, INK.dark), false),
+      panel: mk(T("#fefbf9", "#342e29"), INK, false),
       accent: mk(T("#ad5130", "#b85a36"), cream, true),
       card: mk(I("#7d4c1f"), cream, true),
       head: mk(I("#7d4c1f"), cream, true),
       band: mk(T("#ad5130", "#b85a36"), cream, true),
-      mate: mk(T("#3e778e", "#80536c"), cream, true),
-      thumb: mk(I("#e7e3dc"), I(DEEP_INK), false),
+      mate: mk(T("#3e778e", "#3d6888"), cream, true),
+      thumb: mk(T("#ebe5dc", "#ffffff"), I(INK.light), false),
       p0: fromBg(T("#c47455", "#e19678"), true), p1: fromBg(T("#8b933e", "#aab266"), true), p2: fromBg(T("#0fa196", "#54bfb4"), true),
       p3: fromBg(T("#618dce", "#83adea"), true), p4: fromBg(T("#b273ac", "#cf94c9"), true),
     },

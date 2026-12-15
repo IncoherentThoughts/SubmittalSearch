@@ -449,7 +449,7 @@ body.hasB .pbar,body.hasC .pbar{bottom:auto;top:auto}
 <div id="app"></div>
 <div class="tw" id="tw"></div>
 <div class="pbar" id="pbar"></div>
-<script src="/proto/palette.js?v=4"></script>
+<script src="/proto/palette.js?v=5"></script>
 <script>
 "use strict";
 /* ================= data + state ================= */
@@ -458,12 +458,12 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const VARIANTS=[["A","Bento"],["B","Floating"],["C","Layered"]];
 const PC=["var(--p0)","var(--p1)","var(--p2)","var(--p3)","var(--p4)"];
 const params=new URLSearchParams(location.search);
-let V=(params.get("variant")||"B").toUpperCase(); if(!VARIANTS.some(v=>v[0]===V))V="A";
+let V=(params.get("variant")||"A").toUpperCase(); if(!VARIANTS.some(v=>v[0]===V))V="A";
 const S={tab:"jobs",job:null,sheet:null,view:"grid",jf:"",q:"",scope:null,together:"job",res:null,hits:[],hit:-1,
   toc:true,side:"details",peek:false,glass:false,strip:false,mate:null,back:[],roll:{},
   stencil:null,sq:"",sdOnly:true,part:null,pq:"",pcat:"",fxType:null,fq:""};
 let JOBS=[],JBY={},MATES={},CAT=null,FX=null,SHAPES=false;
-const TW=Object.assign({radius:null,density:"cozy",accent:"rust",logo:"#2f5f86",page:"#eeeae5",font:"sans",dim:.5,caps:true,shadow:"soft",scene:true,theme:"system",fill:"balanced",sheet:"dim",bsp:"airy",thumb:"#ebe5dc",cardfill:true,gap:null,tint:false,thumbdk:true},JSON.parse(localStorage.getItem("proto-tw")||"{}"));
+const TW=Object.assign({radius:6,density:"airy",accent:"rust",logo:"#2f5f86",page:"#eeeae5",font:"sans",dim:.5,caps:true,shadow:"soft",scene:false,theme:"system",fill:"full",sheet:"dim",bsp:"airy",thumb:"#ebe5dc",cardfill:true,gap:16,tint:false,thumbdk:true},JSON.parse(localStorage.getItem("proto-tw")||"{}"));
 const LOGOS=[["#2f5f86","#86a9c4","Steel","#8db3d4","#4f80a8"],["#2a5674","#7fa3b8","Harbor","#86afc6","#4a7894"],["#3d6a92","#9bb8cf","Denim","#9cbde0","#5a86b3"],["#44607a","#a3b6c6","Slate","#a9bccd","#6a8399"],["#25496b","#6f97b8","Navy","#7fa7cc","#3f6c96"]];
 const logoPair=()=>{const L=LOGOS.find(l=>l[0]===TW.logo)||LOGOS[0];return isDark()?[L[3],L[4],L[2]]:[L[0],L[1],L[2]]};
 const THUMBS=[["#ffffff","White"],["#f7f3ec","Cream"],["#efe9e0","Light paper"],["#ebe5dc","Paper"],["#e2dbcf","Kraft"],["#e5e7ea","Cool grey"]];
