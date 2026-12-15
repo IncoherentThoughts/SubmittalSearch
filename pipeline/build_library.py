@@ -11,6 +11,7 @@ Sheet keys are sha1("job|file|page id")[:10], the same keys the field examples u
 Rebuilds are incremental: a slimmed SVG is redone only when its render is newer.
 """
 import argparse, datetime as dt, hashlib, json, os, random, re, sys, zipfile
+import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config, coverage  # noqa: E402
@@ -53,13 +54,22 @@ def last_saved(path):
     return dt.date.fromtimestamp(os.path.getmtime(path)).isoformat() if os.path.exists(path) else ''
 
 
-def is_blank(svg_text):
-    """no foreground shape and no text on the foreground page"""
-    m = re.search(r'<g[^>]*class="[^"]*\bfg\b[^"]*"[^>]*>(.*?)</g>\s*(?:<g[^>]*class="[^"]*\bbg\b|</svg>)', svg_text, re.S)
-    if not m:
-        return 'data-s="' not in svg_text
-    body = m.group(1)
-    return 'data-s="' not in body and not re.search(r'<text[^>]*>[^<]*\w', body)
+def is_blank(svg_path):
+    """no foreground shape and no foreground text (the background border / title block doesn't count)"""
+    root = ET.parse(svg_path).getroot()
+    fgs = [g for g in root.iter(SVG_NS + 'g') if 'fg' in (g.get('class') or '').split()]
+    if not fgs:
+        return not any(e.get('data-s') for e in root.iter())
+    for fg in fgs:
+        for e in fg.iter():
+            if e is not fg and (e.get('data-s') or (e.tag == SVG_NS + 'text' and ''.join(e.itertext()).strip())):
+                return False
+    return True
+
+
+def no_shapes(pg):
+    s = pg.get('shapes')
+    return s == 0 or s == []
 
 
 def main():
@@ -111,9 +121,9 @@ def main():
                 if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src):
                     svgslim.slim(src, dst)
                     counts['slimmed'] += 1
-                body = open(dst, encoding='utf-8').read()
-                if pg.get('shapes') == 0 or is_blank(body):
-                    report['skipped_pages'].append(dict(job=job, file=f, page=pg['name'], reason='blank'))
+                if no_shapes(pg) or is_blank(dst):
+                    why = 'blank' if no_shapes(pg) else f"rendered empty ({len(pg['shapes'])} shapes in the index: check in Visio)"
+                    report['skipped_pages'].append(dict(job=job, file=f, page=pg['name'], reason=why))
                     counts['skipped_blank'] += 1
                     os.remove(dst)
                     continue
@@ -171,9 +181,18 @@ def main():
 
     json.dump(sorted(index.values(), key=lambda j: j['first_issued'] or '', reverse=True),
               open(idx_path, 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
-    report['counts'] = counts
     lib = cfg['library']
-    json.dump(report, open(os.path.join(lib, 'report.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
+    rp = os.path.join(lib, 'report.json')
+    if a.job and os.path.exists(rp):     # partial build: keep the other jobs' rows from the last report
+        old = json.load(open(rp, encoding='utf-8'))
+        for k in ('skipped_files', 'skipped_pages', 'failures', 'thumb_missing'):
+            report[k] = [r for r in old.get(k, []) if r.get('job') not in a.job] + report[k]
+        counts = dict(old.get('counts', counts), jobs=len(index), sheets=sum(j['sheets'] for j in index.values()),
+                      skipped_template=sum(1 for r in report['skipped_pages'] if r['reason'].startswith('submittal')),
+                      skipped_blank=sum(1 for r in report['skipped_pages'] if not r['reason'].startswith('submittal')),
+                      missing_render=len(report['failures']), slimmed=counts['slimmed'])
+    report['counts'] = counts
+    json.dump(report, open(rp, 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
     md = [f"# Job library build {report['built']}", '', '| count | n |', '|---|---|'] + \
          [f'| {k} | {v} |' for k, v in counts.items()] + ['']
     for sect, rows, cols in (('Render failures', report['failures'], ('job', 'file', 'page', 'reason')),
