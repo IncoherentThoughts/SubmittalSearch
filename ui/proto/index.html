@@ -56,7 +56,8 @@ body.nocaps .lab{text-transform:none;letter-spacing:0;font:600 12px/1 var(--sans
 .tab[aria-selected=true]:hover{background:var(--accent);filter:brightness(1.06)}
 .sbox{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
 .sbox .qwrap{position:relative;flex:1;min-width:0;display:flex;align-items:center}
-.sbox input[type=search]{width:100%;border:0;background:transparent;outline:0;padding:8px 2px;font-size:14px}
+.sbox input[type=search]{width:100%;border:0;background:transparent;outline:0;padding:10px 8px;font-size:14px}
+.sbox{gap:8px}
 .sbox select{border:0;background:transparent;color:var(--ink2);font-size:12.5px;padding:4px 2px;cursor:pointer;outline:0}
 .chips{display:flex;gap:4px;flex:none}
 .chip{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:999px;font:500 11.5px/1.2 var(--mono);background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--ink);border:1px solid color-mix(in srgb,var(--c) 55%,transparent)}
@@ -101,10 +102,11 @@ body.nocaps .lab{text-transform:none;letter-spacing:0;font:600 12px/1 var(--sans
 .tocwide details{break-inside:avoid;margin-bottom:10px}
 
 /* stage */
-.stage{position:relative;overflow:hidden;background:#fff;cursor:grab;min-height:0;min-width:0;touch-action:none}
+.stage{position:relative;overflow:hidden;background:var(--page);cursor:grab;min-height:0;min-width:0;touch-action:none}
 .stage.drag{cursor:grabbing}
 .pz{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
 .pz>svg{display:block}.pz>svg:not(.ov){background:#fff}
+.stage .frame{position:absolute;pointer-events:none;border:1.5px solid var(--ink3);border-radius:1px;box-shadow:0 0 0 4px color-mix(in srgb,var(--page) 70%,transparent),0 14px 36px -18px var(--shc)}
 .pz .ov{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
 .ov .hit{fill:none;stroke-width:2.2;animation:pulse .9s ease-out 1}
 .ov .hit.cur{stroke-width:4}
@@ -121,7 +123,7 @@ body.nocaps .lab{text-transform:none;letter-spacing:0;font:600 12px/1 var(--sans
 .matebar .go:hover{filter:brightness(1.1)}
 
 /* results */
-.res{display:grid;gap:2px;padding:4px}
+.res{display:grid;gap:2px;padding:4px 8px 10px}
 .res .jh{font-weight:700;padding:8px 8px 2px}
 .res .sec{font:500 10.5px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);padding:10px 8px 4px}
 .res .shh{display:flex;gap:8px;align-items:baseline;padding:4px 8px;font-weight:600;font-size:13px;width:100%;text-align:left;border-radius:calc(var(--r)*.7)}
@@ -134,6 +136,7 @@ body.nocaps .lab{text-transform:none;letter-spacing:0;font:600 12px/1 var(--sans
 .res .it.typo i{background:transparent;box-shadow:inset 0 0 0 1.5px var(--c)}
 .res mark{background:color-mix(in srgb,var(--c) 28%,transparent);color:inherit;border-radius:2px;padding:0 1px}
 .res .sum{display:flex;align-items:center;gap:8px;padding:6px 8px;font-size:12.5px;color:var(--ink3)}
+.sum{display:flex;align-items:center;gap:8px;padding:12px 16px;font-size:12.5px;color:var(--ink3);line-height:1.5}
 
 /* details */
 .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13px;align-items:baseline}
@@ -223,7 +226,7 @@ body.nocaps .lab{text-transform:none;letter-spacing:0;font:600 12px/1 var(--sans
 .B .ftools .ico{border-radius:999px}
 .B .canvas{position:absolute;inset:0}
 .B .canvas .stage{position:absolute;inset:0;background:var(--page)}
-.B .canvas .pz>svg:not(.ov){box-shadow:0 30px 60px -30px var(--shc),0 0 0 1px var(--edge)}
+.B .canvas .pz>svg:not(.ov){}
 .B .ftoc{left:16px;top:76px;bottom:84px;width:270px;display:flex;flex-direction:column;overflow:hidden;transition:transform .25s,opacity .25s}
 .B .ftoc.off{transform:translateX(-300px);opacity:0;pointer-events:none}
 .B .fside{right:16px;top:76px;max-height:calc(100% - 160px);width:320px;display:flex;flex-direction:column;overflow:hidden}
@@ -561,12 +564,14 @@ const SHELLS={A:shellA,B:shellB,C:shellC};
 
 /* ================= sheet stage (persistent) ================= */
 const ST={el:null,pz:null,svg:null,ov:null,key:null,vw:0,vh:0,s:1,x:0,y:0,fitS:1,loading:null};
-function stageEl(){if(ST.el)return ST.el;const el=document.createElement("div");el.className="stage";el.innerHTML='<div class="pz"></div>';ST.el=el;ST.pz=el.firstChild;wireStage(el);return el}
-function apply(){ST.pz.style.transform=`translate(${ST.x}px,${ST.y}px) scale(${ST.s})`}
+function stageEl(){if(ST.el)return ST.el;const el=document.createElement("div");el.className="stage";el.innerHTML='<div class="pz"></div><div class="frame" hidden></div>';ST.el=el;ST.pz=el.firstChild;ST.fr=el.lastChild;wireStage(el);return el}
+function apply(){ST.pz.style.transform=`translate(${ST.x}px,${ST.y}px) scale(${ST.s})`;frame()}
+function frame(){const f=ST.fr;if(!f)return;f.hidden=!ST.vw;if(!ST.vw)return;const g=3;/* sits 3px outside the sheet, never on its grid numbers */
+  Object.assign(f.style,{left:ST.x-g-1.5+"px",top:ST.y-g-1.5+"px",width:ST.vw*ST.s+2*g+3+"px",height:ST.vh*ST.s+2*g+3+"px"})}
 function fit(){const r=ST.el.getBoundingClientRect();if(!ST.vw||!r.width)return;const padL=V==="B"&&S.toc?300:0,padR=V==="B"&&S.side!=="none"?340:0,padT=V==="B"?70:0,padB=V==="B"?80:0;
   const W=r.width-padL-padR,H=r.height-padT-padB;ST.fitS=ST.s=Math.min(W/ST.vw,H/ST.vh)*.96;ST.x=padL+(W-ST.vw*ST.s)/2;ST.y=padT+(H-ST.vh*ST.s)/2;apply()}
 function zoomTo(b,f=.32){const r=ST.el.getBoundingClientRect();const[x,y,w,h]=b;const s=Math.min(Math.max(Math.min(r.width*f/Math.max(w,90),r.height*f/Math.max(h,60)),ST.fitS),ST.fitS*6);
-  ST.s=s;ST.x=r.width/2-(x+w/2)*s;ST.y=r.height/2-(y+h/2)*s;ST.pz.style.transition="transform .35s ease";apply();setTimeout(()=>ST.pz.style.transition="",380)}
+  ST.s=s;ST.x=r.width/2-(x+w/2)*s;ST.y=r.height/2-(y+h/2)*s;ST.pz.style.transition="transform .35s ease";ST.fr.style.transition="all .35s ease";apply();setTimeout(()=>{ST.pz.style.transition="";ST.fr.style.transition=""},380)}
 function wireStage(el){let d=null;
   el.addEventListener("wheel",e=>{e.preventDefault();const r=el.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,k=Math.exp(-e.deltaY*.0015),ns=Math.min(Math.max(ST.s*k,ST.fitS*.5),ST.fitS*20);
     ST.x=mx-(mx-ST.x)*ns/ST.s;ST.y=my-(my-ST.y)*ns/ST.s;ST.s=ns;apply()},{passive:false});
@@ -576,7 +581,7 @@ function wireStage(el){let d=null;
   el.addEventListener("dblclick",fit);
   new ResizeObserver(()=>{if(ST.s===ST.fitS)fit()}).observe(el)}
 async function loadSheet(){const el=stageEl();if(!S.sheet)return;if(ST.key===S.job+"/"+S.sheet){if(!ST.vw)return;paintHits();return}
-  const key=S.job+"/"+S.sheet;ST.key=key;ST.pz.innerHTML="";ST.vw=0;el.querySelector(".empty")?.remove();el.insertAdjacentHTML("beforeend",'<div class="empty">Loading…</div>');
+  const key=S.job+"/"+S.sheet;ST.key=key;ST.pz.innerHTML="";ST.vw=0;frame();el.querySelector(".empty")?.remove();el.insertAdjacentHTML("beforeend",'<div class="empty">Loading…</div>');
   const txt=await fetch(`/api/proto/sheet?job=${S.job}&key=${S.sheet}`).then(r=>r.ok?r.text():"").catch(()=>"");if(ST.key!==key)return;
   el.querySelector(".empty")?.remove();if(!txt){el.insertAdjacentHTML("beforeend",'<div class="empty">Not rendered yet.</div>');return}
   const doc=new DOMParser().parseFromString(txt,"image/svg+xml");const svg=document.importNode(doc.documentElement,true);
