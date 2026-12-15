@@ -1,0 +1,129 @@
+# SubmittalSearch: design
+
+A local, read-only browser for past SystemDraw (Visio) submittal jobs: find a shape, open any job's sheets
+instantly, follow cables to their mates, and search every label and text box with clear highlighting.
+It replaces a hosted web page (now frozen) with a program that reads only local storage.
+
+Decisions below were settled in a design interview on 2026-12-15. Numbers (Q1…Q29) refer to that interview.
+
+## Runtime and layout
+
+| Decision | Choice |
+|---|---|
+| How it runs (Q1, Q22) | Small Python server on `localhost:8790`, opened as a browser tab. A desktop / Start-menu shortcut starts it, or just opens the tab if it is already running. No auto-start at login. |
+| Hosted page (Q2) | Frozen: no more publishing. This app is the only copy that gets updated. |
+| Code vs data (Q3) | This repo holds code and docs only. Generated job data (sheet SVGs, thumbnails, search index) lives outside the repo, in a folder set in `config.local.json` (git-ignored). Shape catalog and parts catalog are read in place from the tools that build them (Q21). |
+| Tags (Q12) | Stored in a local JSON file the app reads and writes. One-time import from the hosted page's database. |
+| External dependencies | None at runtime: fonts bundled, no CDN, no hosted runtime. |
+| Writes | Never to SharePoint or the job drawings. The app is read-only apart from its own tags / synonyms files. |
+
+## Page coverage (Q4, Q13)
+
+- Every **foreground** page of every drawing file in a job is rendered (backgrounds and title-block pages are not
+  separate sheets).
+- Excluded: duplicate files (`000N_` copies, template stubs) listed in the QC exclude list, and pages blank after rendering.
+- From `01 - Submittal Drawing` only the **Cover** and the **BOM** (Summary Bill of Material, or Bill of Material)
+  are kept. Template pages (Table of Contents, Symbol Legend, Wire Specifications 1–3, Sample Graphics) are skipped
+  entirely: not in the TOC, not in search. An 01 page whose name is not on that template list is kept, not dropped.
+- Sheet label = sheet number from the page's `PageNumberBlock` shape + page name (e.g. `9.0 EFH Control`);
+  page name alone when there is no number block (~15% of pages).
+
+## UI
+
+The existing Shape Finder UI (Shapes, Parts, Field examples tabs, theme, tag chips) is kept as is, plus a **Jobs** tab (Q5).
+
+**Job list (Q7, Q14)**: searchable list of jobs (name, job number, design engineer, PM, first-issued date),
+newest first, filters as you type. Grid / list toggle. Grid cards show one thumbnail per job, picked at random
+at build time from sheets outside 01 Submittal, then fixed; a card action re-rolls it.
+
+**Job viewer (Q6)**
+- Opening a job shows the full-width TOC: sections = drawing files (01 Submittal, 02 Schedules, …), each
+  collapsed to its sheets.
+- Clicking a sheet loads **only that sheet**; the TOC docks to a collapsible left panel with the current sheet
+  highlighted. Center: the sheet with pan / zoom (fullscreen available). Right panel: job details and search results.
+- ← / → (keys and buttons) go to the previous / next sheet, crossing section boundaries.
+- Details panel: click-to-copy (no toast) for the source drawing path and the sheet name, to open it in Visio by hand (Q20).
+  No "open in Visio" button.
+- Field examples open in this viewer at the right sheet, with their highlight boxes.
+
+**Jump to mate (Q11)**
+- Clicking a cable end highlights it and shows `→ mate: sheet X`. Clicking that (or `M`) loads the mate's sheet,
+  zooms to the mate and flashes it. Back (`Alt+←` or a button) returns.
+- Mates resolve through the cable's `User.ShapeMateID` → the mate's UniqueID, within the same drawing file.
+- Survey of the current index (5,507 cables): 28% mate on the same page, 43% on another page of the same file,
+  28% dangling (the GUID exists nowhere: page copied in SystemDraw), ~1.5% only match a stale copy in another file.
+- Dangling / unresolved: show **"mate unknown"** plus the cable's stored `MateGridLocation` hint (e.g. `4.2, D2`).
+  Never guess.
+
+**Guide (Q29)**: a `?` button by the search box (and the `?` key, and a header link) opens a terse reference in the
+right panel: search syntax with one example each, highlight colors, keyboard shortcuts, synonym review.
+
+## Search
+
+**Scopes (Q8)**: Page, Section, Job, All jobs. Default: Job when a job is open, All jobs on the job list.
+
+**Matching within one part (Q9, Q15, Q17)**
+- Case-insensitive. All words of a part must appear, in any order, **inside one shape's text**, so the hit can be boxed.
+- Each word matches as a prefix (`chill` → `chiller`); words of 5+ letters also tolerate one typo.
+- Rank: exact > prefix > typo. Typo hits get a lighter box.
+- Equipment tags match on tag boundaries: `HPC` finds `HPC-1`, `HPC-2A`; `HPC-1` does not find `HPC-10`.
+- Quotes (Q26): `"heat pump"` = exact phrase, words in order, no typo tolerance, **synonyms still apply**.
+  `="HPC"` = strictly literal (no synonyms).
+- No regex.
+
+**Compound searches (Q23, Q24)**
+- `"HPC" + "RIB"`: every part must appear somewhere in the same container, not necessarily on one sheet.
+- **Together in**: Job (default) / Section / Sheet, a control next to the search box.
+- `- "VFD"` excludes containers that contain the part.
+- No OR in v1.
+- Results are always listed job › section › sheet so every hit of every part can be stepped through.
+  In All-jobs scope, matching jobs show as cards (grid) with hit counts.
+
+**Synonyms (Q16)**
+- `synonyms.json`, editable, also from the UI.
+- Seeded from the team glossary.
+- Candidate pairs mined from the jobs (e.g. `HPC (Heat Pump Chiller)`, or tag `HPC-1` labeled "Heat Pump Chiller")
+  go to a review list; only approved pairs are used. No guessing from initials alone (HP = heat pump vs horsepower).
+
+**Highlighting (Q10, Q25)**
+- On the sheet everything else dims to ~30%. Each hit gets a thick bright box that pulses once; the current hit
+  gets a heavier box and the view zooms to it.
+- One color per `+` part, shown as matching chips in the search bar: peach, teal, mauve, then more.
+  A plain search is peach.
+- Enter / Shift+Enter (or `n` / `N`) step through hits, crossing sheets when the scope is wider than one page.
+- Right panel: results grouped section › sheet, with counts and text snippets; clicking one jumps there.
+
+**Picture shapes (Q18)**: ~2,600 shapes on ~900 sheets are exported as embedded pictures (EMF), so their text is not
+searchable. The sheet shows a quiet note: "N picture shapes on this sheet aren't searchable". OCR is staged for later.
+
+## Keeping it current (Q19)
+
+A `refresh` command (and a Refresh button) compares source drawing dates with the local copies, then re-copies,
+re-indexes and re-renders **only the drawings that changed**, in a background (hidden) Visio, and picks up new jobs.
+In-progress jobs are included and show the drawing's last-saved date. It never runs on its own.
+
+## Build order (Q27)
+
+Each phase is usable on its own.
+
+1. **Port**: today's Shape Finder runs locally (local tags, bundled fonts, catalogs read in place). Hosted page frozen.
+2. **Jobs**: render the remaining sheets (and 01 Cover / BOM), Jobs tab, TOC viewer, prev / next, thumbnails,
+   jump to mate. Field examples open in the viewer.
+3. **Search**: index, scopes, matching, `+` / `-`, highlighting, synonyms and review, guide page.
+4. **Refresh**: update command and button.
+
+## Staged for later
+
+- OCR of picture shapes (Q18), if searches miss text inside them.
+- OR operator in compound searches (Q24).
+
+## Facts this design rests on (survey, 2026-12-15)
+
+- 118 jobs indexed; 2,233 foreground pages (3,521 incl. backgrounds); 1,288 already rendered. Render cost ≈ 8 s / page
+  per hidden-Visio worker.
+- Rendered SVGs keep shape text as real `<text>` / `<tspan>` and keep Visio shape IDs (`v:mID`, slimmed to `data-s` /
+  `data-m`), so hits and mates can be boxed and zoomed to.
+- `01 - Submittal Drawing` pages repeat no other file's pages: cover, TOC, legend, wire specs, BOM.
+- Only the current copy of each drawing exists in a job folder; there are no revision files.
+- A render skip-list bug (`'02 - Schedules'` did not match `2 - Schedules.vsdx` / `0002_2.0 Schedules`) rendered some
+  schedules anyway; the Phase 2 render pass replaces that skip list.

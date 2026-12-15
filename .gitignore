@@ -1,0 +1,24 @@
+# machine-specific paths (job library, source folders, catalogs)
+config.local.json
+
+# generated job data and caches never go in the repo
+data/
+library/
+render/
+cache/
+*.svg
+*.png
+*.webp
+*.vsdx
+*.vsdm
+*.db
+*.xlsx
+*.pdf
+
+# user data
+tags.json
+synonyms.local.json
+
+__pycache__/
+*.pyc
+.venv/
