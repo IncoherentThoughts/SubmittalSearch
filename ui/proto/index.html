@@ -75,7 +75,7 @@ body.nocaps .lab{text-transform:none;letter-spacing:0;font:600 12px/1 var(--sans
 .jcard .th img{width:100%;height:100%;object-fit:cover;object-position:center;display:block;opacity:.92}
 .jcard .meta{padding:10px 12px 12px;display:grid;gap:3px}
 .jcard .nm{font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.jcard .sub{font:500 11.5px/1.3 var(--mono);color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jcard .sub{font:11.5px/1.3 var(--mono);color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .jcard .roll{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:999px;background:var(--glass);display:grid;place-items:center;opacity:0;transition:opacity .15s;color:var(--ink2)}
 .jcard:hover .roll{opacity:1}
 .jcard .hits{position:absolute;left:8px;top:8px;background:var(--accent);color:var(--on-accent);font:600 11.5px/1 var(--mono);padding:5px 7px;border-radius:999px}
@@ -90,6 +90,13 @@ body.nocaps .lab{text-transform:none;letter-spacing:0;font:600 12px/1 var(--sans
 :root:not(.dark) .jcard .th{background:var(--thumb)}
 :root:not(.dark) .jcard .th img{mix-blend-mode:multiply;opacity:1}
 .jcard .th{border-bottom:1px solid var(--line)}
+/* card label filled with the accent (tweak: Card label) */
+body.cardfill .jcard .meta{background:var(--accent);color:var(--on-accent)}
+body.cardfill .jcard .sub{color:color-mix(in srgb,var(--on-accent) 78%,transparent)}
+body.cardfill .jcard .bp span{background:color-mix(in srgb,var(--on-accent) 22%,transparent);color:var(--on-accent)}
+body.cardfill .A .jgrid .jcard:hover .meta,body.cardfill .A .jgrid .jcard .meta:hover{background:color-mix(in srgb,var(--accent) 86%,#000)}
+body.cardfill .A .jgrid .jcard::after{border-color:var(--ink)}
+body.cardfill .B.fill-full .jgrid .jcard .meta{background:var(--accent)}
 /* sort */
 .sortsel{border:1px solid var(--line2);background:transparent;border-radius:999px;padding:4px 8px;font-size:12.5px;color:var(--ink2);cursor:pointer;outline:0}
 .sortsel:hover{color:var(--ink);border-color:var(--ink3)}
@@ -219,6 +226,7 @@ body.nocaps .lab{text-transform:none;letter-spacing:0;font:600 12px/1 var(--sans
 .A .jgrid .jcard::after{content:"";position:absolute;inset:0;border:3px solid var(--accent);border-radius:inherit;opacity:0;pointer-events:none;z-index:3;transition:opacity .12s}
 .A .jgrid .jcard:hover::after,.A .jgrid .jcard:focus-visible::after{opacity:1}
 .A .jgrid .jcard:hover .meta{background:color-mix(in srgb,var(--accent) 10%,var(--panel))}
+body.cardfill .A .jgrid .jcard:hover .meta{background:color-mix(in srgb,var(--accent) 84%,#000)}
 .A .jgrid .jcard .roll{z-index:4}
 /* bento spacing: hairline / airy / airiest */
 .A.sp-air{--gap:8px;padding:8px}.A.sp-airy{--gap:16px;padding:16px}
@@ -382,7 +390,7 @@ const S={tab:"jobs",job:null,sheet:null,view:"grid",jf:"",q:"",scope:null,togeth
   toc:true,side:"details",peek:false,glass:false,strip:false,mate:null,back:[],roll:{},
   stencil:null,sq:"",sdOnly:true,part:null,pq:"",pcat:"",fxType:null,fq:""};
 let JOBS=[],JBY={},MATES={},CAT=null,FX=null,SHAPES=false;
-const TW=Object.assign({radius:null,density:"cozy",accent:"rust",logo:"#2f5f86",page:"#eeeae5",font:"sans",dim:.5,caps:true,shadow:"soft",scene:true,theme:"system",fill:"balanced",sheet:"dim",bsp:"airy",thumb:"#ebe5dc"},JSON.parse(localStorage.getItem("proto-tw")||"{}"));
+const TW=Object.assign({radius:null,density:"cozy",accent:"rust",logo:"#2f5f86",page:"#eeeae5",font:"sans",dim:.5,caps:true,shadow:"soft",scene:true,theme:"system",fill:"balanced",sheet:"dim",bsp:"airy",thumb:"#ebe5dc",cardfill:true},JSON.parse(localStorage.getItem("proto-tw")||"{}"));
 const LOGOS=[["#2f5f86","#86a9c4","Steel","#8db3d4","#4f80a8"],["#2a5674","#7fa3b8","Harbor","#86afc6","#4a7894"],["#3d6a92","#9bb8cf","Denim","#9cbde0","#5a86b3"],["#44607a","#a3b6c6","Slate","#a9bccd","#6a8399"],["#25496b","#6f97b8","Navy","#7fa7cc","#3f6c96"]];
 const logoPair=()=>{const L=LOGOS.find(l=>l[0]===TW.logo)||LOGOS[0];return isDark()?[L[3],L[4],L[2]]:[L[0],L[1],L[2]]};
 const THUMBS=[["#ffffff","White"],["#f7f3ec","Cream"],["#efe9e0","Light paper"],["#ebe5dc","Paper"],["#e2dbcf","Kraft"],["#e5e7ea","Cool grey"]];
@@ -758,6 +766,7 @@ function tweaks(){const defR={A:3,B:18,C:10}[V];$("#tw").innerHTML=`
 <div class="row"><span>Sheet in dark</span><div class="opts">${opt("sheet","bright","Bright")}${opt("sheet","dim","Dimmed")}${opt("sheet","invert","Inverted")}</div></div>
 <div class="row"><span>Accent</span><div class="opts">${opt("accent","rust","Rust","background:#ad5130")}${opt("accent","umber","Umber","background:#7d4c1f")}${opt("accent","blue","Logo blue","background:"+TW.logo)}</div></div>
 <div class="row"><span>Logo blue</span><div class="opts">${LOGOS.map(l=>opt("logo",l[0],l[2],`background:linear-gradient(135deg,${l[0]} 60%,${l[1]} 60%)`)).join("")}<span class="k" style="align-self:center;margin-left:6px">${(LOGOS.find(l=>l[0]===TW.logo)||LOGOS[0])[2]}</span></div></div>
+<div class="row"><span>Card label</span><div class="opts">${opt("cardfill",true,"Accent")}${opt("cardfill",false,"Panel")}</div></div>
 <div class="row"><span>Thumbnail paper</span><div class="opts">${THUMBS.map(t=>opt("thumb",t[0],t[1],"background:"+t[0])).join("")}<input type="color" data-twc="thumb" value="${TW.thumb}" title="Custom" style="width:26px;height:22px;padding:0;border:0;background:none;cursor:pointer"><span class="k" style="align-self:center;margin-left:6px">${TW.thumb} · page ${TW.page}</span></div></div>
 <div class="row"><span>Page</span><div class="opts">${PAGES.map(p=>opt("page",p[0],p[1],"background:"+p[0])).join("")}</div></div>
 <div class="row"><span>Type</span><div class="opts">${opt("font","sans","Switzer / Segoe")}${opt("font","bahn","Bahnschrift")}${opt("font","system","System")}</div></div>
@@ -779,7 +788,7 @@ function applyTw(){const r=document.documentElement.style,b=document.body;
   r.setProperty("--sheetf",{bright:"none",dim:"brightness(.86) contrast(1.05)",invert:"invert(.88) hue-rotate(180deg) brightness(1.05)"}[TW.sheet]);
   const ac={rust:[dk?"#b85a36":"#ad5130","#f7efe3"],umber:[dk?"#9a6230":"#7d4c1f","#f7efe3"],blue:[logoPair()[dk?1:0],"#fff"]}[TW.accent];r.setProperty("--accent",ac[0]);r.setProperty("--on-accent",ac[1]);
   r.setProperty("--sans",{sans:'"Switzer","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif',bahn:'Bahnschrift,"Segoe UI",sans-serif',system:'system-ui,sans-serif'}[TW.font]);
-  r.setProperty("--dim",TW.dim);r.setProperty("--thumb",TW.thumb);b.classList.toggle("nocaps",!TW.caps);
+  r.setProperty("--dim",TW.dim);r.setProperty("--thumb",TW.thumb);b.classList.toggle("nocaps",!TW.caps);b.classList.toggle("cardfill",!!TW.cardfill);
   b.style.fontSize={compact:"13px",cozy:"14px",airy:"15px"}[TW.density];r.setProperty("--gap",{compact:"1px",cozy:"1px",airy:"6px"}[TW.density]);
   if(TW.radius!=null)$$(".A,.B,.C").forEach(e=>e.style.setProperty("--r",TW.radius+"px"));
   paintLogo()}
