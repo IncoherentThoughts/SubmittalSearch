@@ -14,6 +14,7 @@ Routes
   /<name>-scene.html     <data_dir>/shapefinder/<name>-scene.html
   /fonts/<file>          <data_dir>/fonts/...       (fonts.css is empty when absent: the page falls back to system fonts)
   /catalog.json          <parts_tool>/data/catalog.json, served after the parts tool's freshness check has run
+  /standard_parts.json   <data_dir>/standard_parts.json (the company standard parts list; 404 when absent: the Parts tab hides its filter)
   /api/health            {"app": "sd-browser"}
   /api/tags              GET: [{k, t:[...]}];  PUT {k, t:[...]}: set one entry (empty t deletes it)
   /jobs/                 ui/jobs/ (Jobs tab: job list, TOC, sheet viewer)
@@ -205,6 +206,8 @@ class Handler(BaseHTTPRequestHandler):
             return JOBS.data_file(path[11:])
         if path.startswith('/fonts/'):
             return inside(os.path.join(d, 'fonts'), path[7:])
+        if path == '/standard_parts.json':
+            return os.path.join(d, 'standard_parts.json')
         if path == '/catalog.json':
             PARTS_READY.wait(200)
             return os.path.join(CFG['parts_tool'], 'data', 'catalog.json')

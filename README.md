@@ -50,6 +50,7 @@ This repo holds code only. Everything below lives in `data_dir` and is never com
 | `fx/data.json`, `fx/svg/` | Field examples index and sheet renders |
 | `fonts/fonts.css` (+ font files) | Optional. Without it the page uses system fonts (Georgia, Consolas, Arial). |
 | `tags.json` | Your tags, written by the app |
+| `standard_parts.json` | Optional. The company standard parts list (`{meta, parts:[{PartNumber, Manufacturer, Description, Category, Subcategory, Distributor, Range, Signal, <Distributor>Price…, Notes, Tags, Link, Preferred}]}`), copied from the standard parts site. Parts tab: mate-coloured tag and the "Standard only" box; matched to the catalog by part number. Without it the box is hidden. |
 | `jobs/` | Job library: per-job manifest, sheet SVGs, thumbnail; `index.json`. Built by `pipeline/` |
 | `report.md`, `_render/` | Library build report; render logs |
 | `search/`, `mates/`, `synonyms/` | Search index, cable mates and synonym list, built by `engine/` |

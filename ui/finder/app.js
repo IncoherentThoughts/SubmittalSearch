@@ -21,7 +21,8 @@
   $("#app").innerHTML = Shell.header({
     tab: "Shapes", home: { href: "#", label: "Shapes home" },
     search: `<input id="q" type="search" aria-label="${PH.shapes[0]}" placeholder="${esc(PH.shapes[1])}" autocomplete="off">`,
-    tools: Shell.ib("toc", "nav", "Side panel", 'id="navBtn" aria-controls="nav" aria-pressed="true"') + `<label class="toggle" id="sdToggle"><input type="checkbox" id="sdOnly" checked> SystemDraw only</label>`,
+    tools: Shell.ib("toc", "nav", "Side panel", 'id="navBtn" aria-controls="nav" aria-pressed="true"') + `<label class="toggle" id="sdToggle"><input type="checkbox" id="sdOnly" checked> SystemDraw only</label>`
+      + `<label class="toggle" id="stdToggle" hidden title="Only parts on the company standard parts list"><input type="checkbox" id="stdOnly"> Standard only</label>`,
   }) + `<div class="body finder" id="finder">
       <aside class="cell side">
         <nav id="nav" class="scroll" aria-label="More Shapes menu"></nav></aside>
@@ -35,7 +36,7 @@
     App.tab = t;
     $$(".top .tab").forEach(a => a.textContent === LABEL[t] ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
     App.q.setAttribute("aria-label", PH[t][0]); App.q.placeholder = PH[t][1];
-    $("#sdToggle").hidden = t !== "shapes"; $("#navBtn").hidden = t === "fx";
+    $("#sdToggle").hidden = t !== "shapes"; $("#stdToggle").hidden = t !== "parts" || !Catalog.std.list; $("#navBtn").hidden = t === "fx";
     document.title = `SubmittalSearch · ${LABEL[t]}`;
     $("#finder").hidden = t === "fx"; $("#fx").hidden = t !== "fx";
   }
