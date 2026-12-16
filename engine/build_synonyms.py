@@ -131,9 +131,9 @@ class Found(dict):
     """(ACR, expansion) -> dict(kinds, jobs, docs, n, examples)"""
 
     def add(self, acr, exp, kind, where, txt, doc=False):
-        exp = re.sub(r'\s+', ' ', exp).strip().lower()
+        exp = re.sub(r'[\s-]+', ' ', exp).strip().lower()          # 'air-handling unit' = 'air handling unit'
         acr = acr.upper()
-        if len(acr) < 2 or not exp or exp == acr.lower() or len(exp.split()) < 2 and len(exp) <= len(acr) + 1:
+        if len(acr) < 2 or len(exp.split()) < 2:
             return
         r = self.get((acr, exp))
         if r is None:
@@ -277,7 +277,8 @@ def merge_plurals(found):
 
 
 def acronym_jobs(idx):
-    """acronym -> number of jobs whose sheets show it as a word or a tag head; and caps words with no lower use"""
+    """-> (acronym -> jobs whose sheets show it as a word or a tag head, caps word -> jobs for the no-guess cards,
+    plain words: 3+ letters written in lower / title case 3+ times)"""
     jobs = collections.defaultdict(set)
     caps = collections.defaultdict(set)
     lower = collections.Counter()
@@ -295,8 +296,9 @@ def acronym_jobs(idx):
                     lower[w.lower()] += 1
             for m in _TAG.finditer(t):
                 caps[m.group(1)].add(ji)
+    words = {w for w, n in lower.items() if n >= 3 and len(w) >= 3}      # 'net', 'red', 'high': words, not acronyms
     return ({k: len(v) for k, v in jobs.items()},
-            {k: len(v) for k, v in caps.items() if lower[k.lower()] < 3 and k not in STOP})
+            {k: len(v) for k, v in caps.items() if k.lower() not in words and k not in STOP}, words)
 
 
 def merge_seed(existing, seed):
@@ -315,14 +317,14 @@ def plain_words(exp, caps):
     return all(w in SMALL or (len(w) >= 3 and w.upper() not in caps) for w in exp.split())
 
 
-def cards(found, seen, caps, known, old):
+def cards(found, seen, caps, known, old, words=frozenset()):
     """review cards: one per (acronym, meaning) for acronyms on the sheets, then frequent acronyms with no guess.
     known: acronyms (lower) already in an approved group, for the no-guess list. old: id -> earlier card."""
     out = []
     have = set()
     for (acr, exp), r in found.items():
         n = seen.get(acr.lower(), 0)
-        if not n or not plain_words(exp, caps):
+        if not n or acr.lower() in words or not plain_words(exp, caps):
             continue
         have.add(acr)
         cid = f'{acr}|{exp}'
@@ -452,11 +454,11 @@ def main(argv=None):
             rep.append('- documents: engine.doc_dirs not set')
 
     merge_plurals(found)
-    seen, caps = acronym_jobs(idx)
+    seen, caps, words = acronym_jobs(idx)
     known = {f.lower() for g in syn['groups'] if g.get('approved', True) for f in g.get('forms', [])
              if _ACR.match(f)}
     cp = os.path.join(d, 'candidates.json')
-    out = cards(found, seen, caps, known, read_old(cp))
+    out = cards(found, seen, caps, known, read_old(cp), words)
     json.dump(dict(_about='Review cards: status pending / approved / unknown; meaning = the meaning typed in review. The review '
                           'screen rewrites the "review" groups of synonyms.json from these.', version=2,
                    candidates=out), open(cp, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
