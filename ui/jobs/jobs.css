@@ -10,6 +10,9 @@
 /* ---------- job list ---------- */
 .jobsgrid{background:transparent;box-shadow:none}
 .jgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));grid-auto-flow:dense;gap:var(--gap);padding:2px 2px var(--gap)}
+.jcard .jlink{display:flex;flex-direction:column;flex:1;min-height:0;color:inherit;text-decoration:none}
+.jcard .jlink:focus-visible{outline:0}
+.jcard:has(>.jlink:focus-visible)::after{opacity:1}
 .jcard .roll{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:999px;background:var(--glass);color:var(--ink2);display:grid;place-items:center;opacity:0;transition:opacity .15s;z-index:4}
 .jcard:hover .roll,.jcard .roll:focus-visible{opacity:1}
 .jcard .roll svg{width:14px;height:14px}
@@ -43,6 +46,9 @@
 .toc .sh.on{background:var(--sel);color:var(--ink);font-weight:600;box-shadow:inset 3px 0 0 var(--accent)}
 .toc .sh .n{font:11.5px/1.6 var(--mono);color:var(--ink3)}
 .toc .sh.fx::after{content:"";grid-column:2;width:6px;height:6px;border-radius:2px;background:var(--accent);margin-top:-2px}
+/* docked TOC: drawing names and the job name wrap (two lines for the job) instead of cutting off in a narrow panel */
+.toc:not(.tocwide) summary .ell{white-space:normal;overflow-wrap:anywhere}
+.toccell .ch b.ell{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25}
 .tocwide{display:block;columns:3 280px;column-gap:28px;padding:10px 12px}
 .tocwide details{break-inside:avoid;margin-bottom:12px}
 
@@ -76,6 +82,14 @@
 @media (max-width:1100px){
   .body.sheet{grid-template-columns:var(--tocw,230px) minmax(0,1fr) 260px}
   .body.list,.body.contents{grid-template-columns:1fr 260px}
+  /* the docked TOC drops the drawing's saved date (the details panel still shows the open drawing's) */
+  .toc:not(.tocwide) summary .sv{display:none}
+  .toc:not(.tocwide) summary .c{margin-left:auto}
+}
+@media (max-width:900px){
+  .body.sheet{grid-template-columns:var(--tocw,200px) minmax(0,1fr) 230px}
+  .body.sheet.notoc{grid-template-columns:minmax(0,1fr) 230px}
+  .body.list,.body.contents{grid-template-columns:1fr 230px}
 }
 /* ---------- right column order (#40): job details, field example, wiring (biggest, takes the rest). Nothing may push the
    column past the window (body hides overflow, so a pushed page could scroll away and never come back). ---------- */
