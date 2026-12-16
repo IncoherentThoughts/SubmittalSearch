@@ -10,7 +10,7 @@ sys.path.insert(0, ROOT)
 import server  # noqa: E402
 
 UI = os.path.join(ROOT, 'ui', 'jobs')
-KEYED = ('app.js', 'search.js', 'mates.js', 'guide.js')   # every file with a keydown handler
+KEYED = ('app.js', 'search.js', 'mates.js', 'guide.js', 'review.js')   # every file with a keydown handler
 # keys bound only to activate a focused click-to-copy / re-roll control, like a button (not a shortcut)
 NOT_SHORTCUTS = {' '}
 SHOWN = {'ArrowLeft': '←', 'ArrowRight': '→', 'Escape': 'Esc', '-': '−'}

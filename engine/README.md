@@ -11,7 +11,7 @@ Run from the repo root, after the render pipeline has produced (or updated) shee
 ```
 python -I engine/build_index.py      # <library>/search/index.json + report.md
 python -I engine/build_mates.py      # <library>/mates/<job id>.json + report.md / report.json
-python -I engine/build_synonyms.py   # <library>/synonyms/synonyms.json (seed) + candidates.json (needs the index)
+python -I engine/build_synonyms.py   # <library>/synonyms/: seed, review cards, report.md (needs the index)
 python -I -m unittest discover -s tests
 ```
 
@@ -78,7 +78,8 @@ the together-in level.
 `Engine.search(q, scope, together, max_items, soo=False)` returns `{total, truncated, ms, parts, scope, together,
 effective_together, soo, soo_hits, jobs: [{id, name, hits,
 by_part, best, sections: [{file, label, hits, by_part, sheets: [{key, page_id, label, pictures, hits, by_part,
-items: [{part, kind, el, mid, top, box, snippet, marks}]}]}]}]}`. Jobs are ranked (best kind, then hit count);
+items: [{part, kind, el, mid, top, box, snippet, marks, means?}]}]}]}]}`. `means`: on a hit found only through
+a synonym, the form it matched (so `HP` hits for heat pump and for horsepower stay apart). Jobs are ranked (best kind, then hit count);
 sections and sheets keep TOC order; items within a sheet: by kind, then top-to-bottom. `by_part[i]` counts part i,
 which drives the per-part highlight colors. `marks` are character ranges in `snippet`.
 
@@ -94,9 +95,22 @@ itself when `index.json` or `synonyms.json` changes.
 ## Synonyms
 
 `<library>/synonyms/synonyms.json`: `{"groups": [{"forms": ["HPC", "heat pump chiller"], "source": ..., "approved":
-true}]}`. Only approved groups are used. A part expands by swapping any run of its words that equals one form for
-each other form. `build_synonyms.py` only adds glossary seeds that are not there yet, never rewrites the file, and
-writes mined pairs to `candidates.json` with `status: pending` for the review screen.
+true}]}`. Only approved groups are used; one acronym may sit in several groups (several meanings). A part expands by
+swapping any run of its words that equals one form for each other form. `build_synonyms.py` only adds glossary
+seeds that are not there yet; groups with `source: "review"` belong to the review screen.
+
+`build_synonyms.py` mines review cards into `candidates.json` from: the sheet text (paren form, tag + name in one
+shape, a tag beside or under its spelled-out name, schedule rows), labels written both ways across jobs
+(`OA Damper` / `Outside Air Damper`), SystemDraw point names and part descriptions in the raw renders, the parts
+catalog, and abbreviation tables in the documents under `engine.doc_dirs` (`.xlsx`/`.xlsm` read with the standard
+library; PDFs through `pdftotext` when found, `engine.pdftotext` to point at it; text cached in
+`synonyms/doccache/`). A pair needs both forms written together or side by side; the meaning's words must spell the
+acronym (initials, or the first 2-3 letters of a word: CHW = CHilled Water). Only acronyms that appear on the sheets
+get cards; frequent ones with no pair (3+ jobs) get a card with no guess. `--no-docs`, `--no-props` skip sources.
+Earlier decisions are kept across runs.
+
+`synreview.py` serves the review screen (`GET` / `PUT /api/synonyms`): approve, type the meaning, I don't know,
+or undo; after each answer the `review` groups of `synonyms.json` are rebuilt from every card's decision.
 
 ## Cable mates
 

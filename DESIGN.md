@@ -115,6 +115,29 @@ shows "+N in SOO text", which turns it on.
 - Candidate pairs mined from the jobs (e.g. `HPC (Heat Pump Chiller)`, or tag `HPC-1` labeled "Heat Pump Chiller")
   go to a review list; only approved pairs are used. No guessing from initials alone (HP = heat pump vs horsepower).
 
+**Synonym sources and review (#5, decided 2026-12-16)**
+- Sources, all read locally; results only in the git-ignored `<library>/synonyms/`:
+  1. **Job text**: `HPC (Heat Pump Chiller)` in one shape; a tag next to its spelled-out name in one shape or in a
+     nearby shape on the sheet; **aligned variants**: the same label written both ways across the jobs
+     (`OA Damper` / `Outside Air Damper`), including SystemDraw point names and part descriptions on the shapes.
+  2. **Schedules and BOMs**: a tag or acronym cell next to its description cell (nearby shapes, same row).
+  3. **Parts catalog** descriptions (sd-parts `catalog.json`).
+  4. **Team glossary** (seeds approved groups, as before).
+  5. **Estimates, scopes and specs**: PDFs and workbooks under the folders in `engine.doc_dirs`; abbreviation
+     tables (`AHU   Air Handling Unit`, `AHU - …`, `AHU = …`) and the paren form. Extracted text is cached per file.
+  Initials only check a pair, they never make one: both forms must be written down together (or side by side). The
+  meaning's words spell the acronym by initials or by a word's first 2-3 letters (CHW = CHilled Water), and are not
+  acronyms themselves. Only acronyms that appear on the sheets get cards; frequent ones (3+ jobs) with no candidate
+  get a card with no guess.
+- **Review** (Jobs › Guide › Review synonyms, `/jobs/synonyms.html`): one card at a time, most jobs first. A card shows
+  the acronym, the proposed meaning, where it came from, how many jobs, one or two examples. Choices:
+  **Approve**; **type what it means** (approves your meaning, rejects the guess); **I don't know** (kept out of search,
+  comes back at the end of the queue); **Skip**; **Back**. The owner reviews every card; nothing is auto-approved.
+- **Several meanings** per acronym are allowed (HP = heat pump, HP = horsepower). A hit found through a synonym is
+  labelled with the meaning it matched.
+- Decisions live in `candidates.json`; the review screen rewrites the `source: "review"` groups of `synonyms.json`
+  from them, so Back can change any earlier answer. Glossary and hand-made groups are never touched.
+
 **Highlighting (Q10, Q25)**
 - On the sheet everything else dims under a 50% page-colour veil (medium strength, #12). Each hit gets a thin outline (constant in screen pixels at any zoom; the shape itself is never restyled) that pulses once; the current hit
   gets a heavier outline and the view zooms to it. The TOC shows a hit count per sheet and a total per drawing.
