@@ -17,6 +17,15 @@
 .finder .prow:hover{background:var(--hover)}
 .finder .prow:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 .finder .prow[aria-selected="true"]{background:var(--sel);box-shadow:inset 3px 0 0 var(--accent)}
+/* standard parts: the mate colour (DESIGN.md › colour roles), an edge and a light wash so they stand apart */
+.finder .prow.std{background:color-mix(in srgb,var(--mate) 9%,transparent);box-shadow:inset 3px 0 0 var(--mate)}
+.finder .prow.std:hover{background:color-mix(in srgb,var(--mate) 16%,transparent)}
+.finder .prow.std[aria-selected="true"]{background:var(--sel);box-shadow:inset 3px 0 0 var(--accent),inset 6px 0 0 var(--mate)}
+.finder .tag.std{background:var(--mate);color:var(--cream)}
+.finder .pv .pstd,.finder .pv .pstdband{background:var(--mate);color:var(--cream)}
+.finder .pv .pstd .lab,.finder .pv .pstd dt{color:var(--cream);opacity:.8}
+.finder .pv .pstd .kv{margin-top:8px;font-size:12.5px}
+.finder .pv .pstd a{color:var(--cream)}
 .finder .prow .mk{font-size:13.5px;font-weight:600;overflow-wrap:anywhere}
 .finder .prow .ds{grid-column:2}
 .finder .prow .tag,.finder .prow .utag{margin-left:6px}
