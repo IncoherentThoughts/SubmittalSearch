@@ -1,16 +1,17 @@
 /* Field examples tab (#26, Jobs look #29): the past-jobs index (/fx/data.json, built by tools\sd-history) as a grid of shape-type
- * cards in the centre (Jobs card style) and the selected type's details in the right column (summary, tags, examples, wiring, parts, jobs).
+ * cards in the centre (Jobs card style) and the selected type's details in the right column (summary, tags, examples, typical parts, every job).
  *   Fx.init()          build the tab's frame in #fx, plus its header bits (count by the search box, "With drawings only" in the tools)
  *   Fx.show(slug)      open the tab (route "#fx" or "#fx/<slug>"), opening that type's details
  *   Fx.query(q)        search box changed while on this tab
- * Opening a type sets #fx/<slug> (replaceState); an example's sheet opens in Jobs at /jobs/#fx/<type>/<n>, which shows this tab and
- * comes back to #fx/<slug>. The search is kept for the browser tab (sessionStorage) so it is still there on the way back. */
+ * Opening a type sets #fx/<slug> (replaceState); an example's sheet opens in Jobs at /jobs/#fx/<type>/<n> with its wiring (#40), and
+ * any sheet in Every job at /jobs/#fx/<type>/c<job>.<sheet> with the type's shapes boxed. Jobs shows this tab and comes back to
+ * #fx/<slug>. The search is kept for the browser tab (sessionStorage) so it is still there on the way back. */
 (function () {
   "use strict";
   const { $, $$, esc, ib, cp } = Shell;
   const QK = "sf-fxq";
   let q0 = ""; try { q0 = sessionStorage.getItem(QK) || ""; } catch (e) {}
-  let D = null, ERR = "", cur = null, exI = 0, loading = null, want = "", shown = 0;
+  let D = null, ERR = "", cur = null, loading = null, want = "", shown = 0;
   const on = () => App.tab === "fx";
   const tk = m => Tags.shapeKey(m);
   const asset = u => /^(data:|\/|https?:)/.test(u) ? u : "/fx/" + u;   // data.json paths are relative to /fx/
@@ -56,7 +57,7 @@
     if (!cur) {
       a.innerHTML = `<div class="cell band pad"><div class="lab">Shape types</div><div class="stat">${D ? D.types.length : "…"}</div>
         <div class="bsub">${D ? `${esc(D.jobs)} SystemDraw jobs · ${D.rendered.length} with drawings` : esc(ERR || "Loading…")}</div></div>
-        <div class="cell pad hint"><div class="lab">Field examples</div><p>Pick a card for its examples, wiring and typical parts.</p></div>`;
+        <div class="cell pad hint"><div class="lab">Field examples</div><p>Pick a card for its examples and typical parts. An example opens its sheet in Jobs, with the wiring.</p></div>`;
       return;
     }
     const t = cur, tr = t.traced || {}, tot = t.n, wired = (tr.glue || 0) + (tr.inferred || 0) + (tr.linked || 0);
@@ -70,28 +71,28 @@
           ${row("Labels", esc((t.al || []).join(", ")))}${row("Stencil", esc(t.where || ""))}</dl></div>
       <div class="cell grow scroll fxbody">
         <div class="ch"><b>Examples</b><span class="muted">${t.ex.length || ""}</span></div>
-        ${t.ex.length ? `<div class="exs">${t.ex.map((e, i) => `<div class="ex${i === exI ? " sel" : ""}" data-i="${i}">
-          <button type="button" class="zm" data-i="${i}" aria-label="Open the sheet in Jobs" title="Open the sheet in Jobs">${e.th ? `<img src="${esc(asset(e.th))}" alt="">` : ""}</button>
+        ${t.ex.length ? `<div class="exs">${t.ex.map((e, i) => `<div class="ex" data-i="${i}" title="Open the sheet in Jobs, with its wiring">
+          <button type="button" class="zm" data-i="${i}" aria-label="Open the sheet in Jobs">${e.th ? `<img src="${esc(asset(e.th))}" alt="">` : ""}</button>
           <div class="em"><b>${esc(e.tag || "untagged")} · ${esc(e.page)}</b><span>${esc(e.job)} · ${esc(e.date)} · ${esc(e.by)}</span>
           ${cp(e.path, short(e.path))}</div></div>`).join("")}</div>`
           : `<p class="note">No drawing yet; see every job below.</p>`}
-        <div id="fxtr"></div>
-        <div class="ch"><b>Typical parts</b></div>
-        ${t.parts.length ? `<div class="tw"><table><thead><tr><th>Part</th><th>Description</th><th class="n">Jobs</th><th class="n">Last</th></tr></thead><tbody>
-          ${t.parts.map(p => `<tr><td><code>${esc(p[0])}</code><br><span class="mfr">${esc(p[5])}</span>${p[6] ? "" : ' <span class="gone" title="Not in the current parts export">not in catalog</span>'}</td><td>${esc(p[4])}</td><td class="n">${p[1]}</td><td class="n">${esc(p[3])}</td></tr>`).join("")}
-          </tbody></table></div>` : ""}
+        <div class="ch"><b>Typical parts</b><span class="muted">${t.parts.length || ""}</span></div>
+        ${t.parts.length ? `<ul class="pl">${t.parts.map(p => `<li><div class="r1"><code>${esc(p[0])}</code><span class="cnt">${plural(p[1], "job")} · ${esc(p[3])}</span></div>
+          ${p[4] ? `<div class="pd">${esc(p[4])}</div>` : ""}<div class="pm">${esc(p[5])}${p[6] ? "" : ' <span class="gone" title="Not in the current parts export">not in catalog</span>'}</div></li>`).join("")}</ul>` : ""}
         <p class="note">${noPart ? noPart + " " : ""}Checked against ${esc(D.parts_source)}.</p>
         <div class="ch"><b>Every job</b><span class="muted">${t.cites.length}</span></div>
-        <details class="all"><summary>${plural(t.cites.length, "job")}, newest first</summary>
-          ${t.cites.map(c => `<div class="cite"><b>${esc(c.job)}</b> <span>${esc(c.date)} · ${esc(c.by)}</span><ul>${c.sheets.map(s => `<li>${esc(s.file.replace(".vsdx", ""))} › ${esc(s.page)}${s.n > 1 ? ` (${s.n})` : ""}</li>`).join("")}</ul></div>`).join("")}
+        <details class="all"${t.cites.length <= 6 ? " open" : ""}><summary>${plural(t.cites.length, "job")}, newest first</summary>
+          ${t.cites.map((c, ci) => `<div class="cite"><div class="cj"><b>${esc(c.job)}</b> <span>${esc(c.date)} · ${esc(c.by)}</span></div>${c.sheets.map((s, si) => {
+            const lab = `${esc(s.file.replace(".vsdx", ""))} › <b>${esc(s.page)}</b>${s.n > 1 ? ` <i>×${s.n}</i>` : ""}`;
+            return s.key ? `<a class="cs" href="/jobs/#fx/${encodeURIComponent(t.m)}/c${ci}.${si}" title="Open this sheet in Jobs, ${esc(t.m)} boxed">${lab}</a>` : `<span class="cs off" title="Not in the job library">${lab}</span>`;
+          }).join("")}</div>`).join("")}
         </details></div>`;
-    showTrace();
   }
 
   function short(p) { const a = p.split("\\"); return "…\\" + a.slice(-2).join("\\"); }
   function openType(m, fromHash) {
     const t = D.types.find(t => t.m === m); if (!t) return;
-    cur = t; exI = 0;
+    cur = t;
     if (!fromHash) history.replaceState(null, "", "#fx/" + slug(m));
     pressed(); side(); $("#fx").classList.add("open");
     const b = $(".fxbody"); if (b) b.scrollTop = 0;
@@ -102,25 +103,6 @@
     pressed(); side();
   }
   function pressed() { $$("#fxgrid .fcard").forEach(c => c.setAttribute("aria-pressed", String(!!cur && c.dataset.m === cur.m))); }
-  function showTrace() {
-    const e = cur.ex[exI], box = $("#fxtr"); if (!e) { box.innerHTML = ""; return; }
-    const ps = e.paths || (e.steps && e.steps.length ? [{ pt: "", io: "", steps: e.steps }] : []);
-    const INF = "From the cable's own tags, not a drawn connection";
-    const arrow = s => {
-      const tip = s.k === "link" ? (s.s || "Linked by a note") : [s.k === "cable" ? "Cable" : "Wire", s.s].filter(Boolean).join(": ") + (s.inf ? " · " + INF : "");
-      return `<span class="a${s.inf ? " inf" : ""}" title="${esc(tip)}" role="img" aria-label="${esc("to, " + tip)}"></span>`;
-    };
-    const node = s => {
-      const tip = [s.s, s.page && s.page !== e.page ? "Sheet: " + s.page : "", s.inf ? INF : ""].filter(Boolean).join("\n");
-      return `<span class="n ${s.k}${s.inf ? " inf" : ""}"${tip ? ` title="${esc(tip)}"` : ""}><b>${esc(s.t)}${s.n > 1 ? ` <i>×${s.n}</i>` : ""}</b>${s.s ? `<small>${esc(s.s)}</small>` : ""}</span>`;
-    };
-    const segs = st => { const o = [`<li>${node(st[0])}</li>`]; for (let i = 1; i + 1 < st.length; i += 2) o.push(`<li>${arrow(st[i])}${node(st[i + 1])}</li>`); return o.join(""); };
-    box.innerHTML = `<div class="ch"><b>Wiring</b><span class="muted ell">${esc(e.tag || "untagged")}</span></div>${ps.length ? `<div class="trace">${ps.map(p => `<div>
-      ${p.pt || ps.length > 1 ? `<p class="pt"><b>${esc(p.pt || "Point")}</b>${p.io ? ` <code>${esc(p.io)}</code>` : ""}</p>` : ""}
-      <ol>${segs(p.steps)}</ol></div>`).join("")}</div>`
-      : `<p class="note">Not wired to a controller here (often mechanical or power).</p>`}`;
-  }
-  function sel() { $$("#fxside .ex").forEach(x => x.classList.toggle("sel", +x.dataset.i === exI)); showTrace(); }
   // the Jobs tab's viewer opens the example at its sheet, boxes drawn (#3)
   function openSheet(m, i) { location.href = "/jobs/#fx/" + encodeURIComponent(m) + "/" + i; }
 
@@ -151,8 +133,7 @@
     $("#fxside").addEventListener("click", e => {
       if (e.target.closest("[data-copy],.utags")) return;   // copy is the shell's, tags are Tags'
       if (e.target.closest("[data-act=fxclose]")) { closePanel(); return; }
-      const z = e.target.closest(".zm"); if (z) { exI = +z.dataset.i; sel(); openSheet(cur.m, exI); return; }
-      const x = e.target.closest(".ex"); if (x) { exI = +x.dataset.i; sel(); }
+      const x = e.target.closest(".ex"); if (x) openSheet(cur.m, +x.dataset.i);
     });
     document.addEventListener("keydown", e => { if (e.key === "Escape" && cur && on()) closePanel(); });
     Tags.onChange(() => { if (D) render(); });

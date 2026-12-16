@@ -22,7 +22,12 @@ MANIFEST = {
 FX = {'types': [{'m': 'Zone Sensor', 'ex': [
     {'job': 'Job A', 'tag': 'ZS-1', 'page': 'Plant', 'file': '02 - Plant.vsdx', 'path': 'x',
      'views': [{'key': 'aaaa000002', 'page': 'Plant', 'hl': [{'id': '7', 'k': 'dev', 'b': [1, 2, 3, 4]}],
-                'focus': [0, 0, 10, 10]}]}]}]}
+                'focus': [0, 0, 10, 10]}],
+     'paths': [{'pt': 'Temp', 'io': 'AI-1', 'steps': [{'k': 'dev', 't': 'Zone Sensor'}]}]}],
+    'cites': [{'job': 'Job A', 'date': '2025-01', 'by': 'XX', 'sheets': [
+        {'file': '02 - Plant.vsdx', 'page': 'Pumps', 'n': 2, 'key': 'aaaa000003',
+         'hl': [{'id': '4', 'b': [10, 20, 5, 5]}, {'id': '9', 'b': [30, 10, 5, 5]}]},
+        {'file': '02 - Plant.vsdx', 'page': 'Gone', 'n': 1}]}]}]}
 
 
 def write(path, obj):
@@ -80,11 +85,26 @@ class JobsApiTest(unittest.TestCase):
         self.assertEqual(e['views'][0]['key'], 'aaaa000002')
         self.assertEqual(e['views'][0]['hl'][0]['b'], [1, 2, 3, 4])
         self.assertNotIn('path', e)
+        self.assertEqual(e['paths'][0]['io'], 'AI-1')
+        self.assertEqual(e['kind'], 'example')
+        self.assertEqual(e['cites'][0]['sheets'][0]['open'], True)
+        self.assertEqual(e['cites'][0]['sheets'][1]['open'], False)
+
+    def test_fx_cite(self):
+        e = self.j.fx_example('Zone Sensor', 'c0.0')
+        self.assertEqual((e['kind'], e['job_id'], e['page']), ('cite', JID, 'Pumps'))
+        v = e['views'][0]
+        self.assertEqual(v['key'], 'aaaa000003')
+        self.assertEqual([h['id'] for h in v['hl']], ['4', '9'])
+        self.assertEqual(v['focus'], [10, 10, 25, 15])
+        self.assertEqual(e['paths'], [])
 
     def test_fx_unknown(self):
         self.assertIsNone(self.j.fx_example('Nope', 0))
         self.assertIsNone(self.j.fx_example('Zone Sensor', 5))
         self.assertIsNone(self.j.fx_example('Zone Sensor', 'x'))
+        self.assertIsNone(self.j.fx_example('Zone Sensor', 'c0.1'))   # sheet without a key
+        self.assertIsNone(self.j.fx_example('Zone Sensor', 'c3.0'))
 
 
 if __name__ == '__main__':

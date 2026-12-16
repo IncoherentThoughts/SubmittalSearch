@@ -80,19 +80,44 @@ class Jobs:
 
     # ---- field examples ----
     def fx_example(self, m, ex):
-        """Example number ex of shape type m, with each traced sheet's boxes; None if either is unknown."""
+        """Example ex of shape type m with each traced sheet's boxes, its wiring paths and the type's other sheets; None if
+        unknown. ex is an example's index ("0") or a citation's sheet, c<job>.<sheet> ("c2.0"): that sheet with every
+        placement of the type boxed (only when the index gave the sheet a key)."""
         d = _load(os.path.join(self.data_dir, 'fx', 'data.json'))
         if not isinstance(d, dict):
             return None
         t = next((t for t in d.get('types', []) if t.get('m') == m), None)
+        if not t:
+            return None
+        ex = str(ex)
+        cm = re.match(r'^c(\d+)\.(\d+)$', ex)
         try:
-            e = t['ex'][int(ex)] if t else None
-        except (ValueError, IndexError, TypeError):
+            if cm:
+                c = t['cites'][int(cm.group(1))]
+                s = c['sheets'][int(cm.group(2))]
+                if not s.get('key'):
+                    return None
+                hl = [dict(id=h.get('id'), k='dev', inf=0, b=h.get('b')) for h in s.get('hl', [])]
+                bs = [h['b'] for h in hl if h.get('b')]
+                focus = [min(b[0] for b in bs), min(b[1] for b in bs),
+                         max(b[0] + b[2] for b in bs) - min(b[0] for b in bs),
+                         max(b[1] + b[3] for b in bs) - min(b[1] for b in bs)] if bs else None
+                e = dict(job=c.get('job', ''), file=s.get('file', ''), page=s.get('page', ''), tag='',
+                         views=[dict(key=s['key'], page=s.get('page', ''), hl=hl, focus=focus)])
+            else:
+                e = t['ex'][int(ex)]
+        except (ValueError, IndexError, TypeError, KeyError):
             e = None
         if not e:
             return None
         by_name = {j.get('name'): j.get('id') for j in self.index()}
-        return dict(m=m, tag=e.get('tag', ''), page=e.get('page', ''), job=e.get('job', ''),
-                    job_id=by_name.get(e.get('job')), file=e.get('file', ''),
+        paths = e.get('paths') or ([dict(pt='', io='', steps=e['steps'])] if e.get('steps') else [])
+        return dict(m=m, ex=ex, kind='cite' if cm else 'example', tag=e.get('tag', ''), page=e.get('page', ''),
+                    job=e.get('job', ''), job_id=by_name.get(e.get('job')), file=e.get('file', ''), paths=paths,
                     views=[dict(key=v.get('key'), page=v.get('page', ''), hl=v.get('hl', []), focus=v.get('focus'))
-                           for v in e.get('views', [])])
+                           for v in e.get('views', [])],
+                    examples=[dict(job=x.get('job', ''), tag=x.get('tag', ''), page=x.get('page', ''))
+                              for x in t.get('ex', [])],
+                    cites=[dict(job=c.get('job', ''), date=c.get('date', ''), by=c.get('by', ''), sheets=[
+                        dict(file=s.get('file', ''), page=s.get('page', ''), n=s.get('n', 1), open=bool(s.get('key')))
+                        for s in c.get('sheets', [])]) for c in t.get('cites', [])])

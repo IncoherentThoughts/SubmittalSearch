@@ -34,53 +34,44 @@ html.dark .fx .th i{color:#6f6a69}
 .fx .fxbody .ch{min-height:44px;padding:10px 16px;border-top:1px solid var(--line)}
 .fx .fxbody>.ch:first-child{border-top:0}
 .fx .fxbody .ch .muted{font:12px var(--mono)}
-.fx .note{font-size:12.5px;color:var(--ink3);margin:10px 16px 0}
+.fx .note{font-size:12.5px;line-height:1.45;color:var(--ink3);margin:0;padding:8px 16px 16px}
 
-/* examples: thumbnail opens the sheet in Jobs, the row picks the wiring shown */
+/* examples: the row opens the sheet in Jobs, with the wiring (#40) */
 .fx .exs{display:grid;gap:2px;padding:8px}
 .fx .ex{display:grid;grid-template-columns:116px minmax(0,1fr);gap:10px;padding:8px;border-radius:4px;cursor:pointer}
 .fx .ex:hover{background:var(--hover)}
-.fx .ex.sel{background:var(--sel);box-shadow:inset 3px 0 0 var(--accent)}
-.fx .zm{aspect-ratio:17/11;overflow:hidden;border-radius:3px;background:var(--thumb-dk);cursor:zoom-in;box-shadow:0 0 0 1px var(--line)}
+.fx .ex:hover .em b{color:var(--accent)}
+.fx .zm{aspect-ratio:17/11;overflow:hidden;border-radius:3px;background:var(--thumb-dk);cursor:pointer;box-shadow:0 0 0 1px var(--line)}
 .fx .em{font-size:12.5px;min-width:0;display:grid;gap:2px;align-content:start}
 .fx .em b{font-weight:600;font-size:13.5px;color:var(--ink);overflow-wrap:anywhere}
 .fx .em span:not(.cp){color:var(--ink3)}
 .fx .em [data-copy]{font:11.5px var(--mono);color:var(--ink3);overflow-wrap:anywhere;justify-self:start}
 
-/* wiring trace */
-.fx .trace{display:grid;gap:12px;padding:12px 16px 4px}
-.fx .trace .pt{font-size:12.5px;color:var(--ink3);margin:0 0 4px}
-.fx .trace .pt b{font-weight:600;color:var(--ink)}
-.fx .trace .pt code{font:12px var(--mono)}
-.fx .trace ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;align-items:flex-start;row-gap:6px}
-.fx .trace ol li{display:flex;align-items:flex-start}
-.fx .trace .n{display:flex;flex-direction:column;padding:2px 8px 3px;border:1px solid var(--line2);border-radius:4px;background:var(--panel);line-height:1.3}
-.fx .trace .n b{font-weight:600;color:var(--ink);font-size:13px;white-space:nowrap}
-.fx .trace .n b i{font-style:normal;font-weight:400;color:var(--ink3)}
-.fx .trace .n small{font:11px/1.3 var(--mono);color:var(--ink3);max-width:14em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fx .trace .n.dev{box-shadow:inset 3px 0 0 var(--accent)}
-.fx .trace .n.ctrl{background:var(--sel);border-color:var(--accent)}
-.fx .trace .a{position:relative;flex:none;width:22px;height:2px;margin-top:11px;cursor:help}
-.fx .trace .a::before{content:"";position:absolute;left:3px;right:5px;top:0;border-top:1.5px solid var(--ink3)}
-.fx .trace .a::after{content:"";position:absolute;right:2px;top:-3px;border-left:5px solid var(--ink3);border-top:3.5px solid transparent;border-bottom:3.5px solid transparent}
-.fx .trace .inf{opacity:.62}
-.fx .trace .a.inf::before{border-top-style:dotted;border-top-width:2px}
+/* typical parts: one row each, part number and use on the first line, description and maker under it */
+.fx .pl{list-style:none;margin:0;padding:4px 16px 0}
+.fx .pl li{padding:9px 0;border-bottom:1px solid var(--line);display:grid;gap:3px}
+.fx .pl li:last-child{border-bottom:0}
+.fx .pl .r1{display:flex;align-items:baseline;gap:10px}
+.fx .pl code{font:600 12.5px var(--mono);color:var(--accent);overflow-wrap:anywhere;flex:1;min-width:0}
+.fx .pl .cnt{font:11.5px var(--mono);color:var(--ink3);white-space:nowrap;font-variant-numeric:tabular-nums}
+.fx .pl .pd{font-size:13px;line-height:1.4;color:var(--ink)}
+.fx .pl .pm{font-size:12px;color:var(--ink3)}
+.fx .gone{font-size:11px;color:var(--ink3);border:1px solid var(--line2);border-radius:3px;padding:0 5px;margin-left:4px;white-space:nowrap}
 
-/* typical parts, every job */
-.fx .tw{overflow-x:auto;padding:4px 16px 0}
-.fx table{border-collapse:collapse;width:100%;font-size:12.5px}
-.fx th,.fx td{text-align:left;padding:6px 6px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
-.fx th{font:500 10.5px/1.2 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--ink3)}
-.fx td.n,.fx th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-.fx td code{font:12px var(--mono);color:var(--accent);overflow-wrap:anywhere}
-.fx .mfr{color:var(--ink3);font-size:11.5px}
-.fx .gone{font-size:11px;color:var(--ink3);border:1px solid var(--line2);border-radius:3px;padding:0 5px;white-space:nowrap}
-.fx details.all{padding:8px 16px 0}
-.fx details.all summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:13px;padding:4px 0}
-.fx .cite{padding:6px 0;border-bottom:1px solid var(--line);font-size:12.5px}
-.fx .cite b{color:var(--ink);font-weight:600}
-.fx .cite span{color:var(--ink3)}
-.fx .cite ul{margin:3px 0 0;padding-left:16px;color:var(--ink3)}
+/* every job: each sheet opens in Jobs with the type boxed */
+.fx details.all{padding:6px 8px 0}
+.fx details.all summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:13px;padding:4px 8px}
+.fx .cite{padding:8px 0 6px}
+.fx .cite+.cite{border-top:1px solid var(--line)}
+.fx .cj{padding:0 8px 3px;font-size:12.5px}
+.fx .cj b{color:var(--ink);font-weight:600}
+.fx .cj span{color:var(--ink3)}
+.fx .cs{display:block;padding:4px 8px;border-radius:4px;font-size:12.5px;color:var(--ink3);text-decoration:none;overflow-wrap:anywhere}
+.fx .cs b{font-weight:500;color:var(--ink2)}
+.fx .cs i{font:11px var(--mono);font-style:normal}
+.fx a.cs:hover{background:var(--hover)}
+.fx a.cs:hover b{color:var(--accent)}
+.fx .cs.off{opacity:.55}
 
 @media (max-width:1100px){.fx{grid-template-columns:minmax(0,1fr) 320px}}
 @media (max-width:760px){

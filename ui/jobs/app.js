@@ -1,8 +1,9 @@
 /* Jobs tab: job list → full-width TOC → one sheet at a time (SheetView), details on the right.
  * Deep links: #<job>                    the job's TOC
  *             #<job>/<section>/<sheet>  a sheet (section = the drawing's number, e.g. 03; the sheet key decides)
- *             …/fx/<shape type>/<n>     the same, with field example n's highlight boxes
+ *             …/fx/<shape type>/<n>     the same, with field example n's highlight boxes and wiring
  *             #fx/<shape type>/<n>      a field example, resolved to its job and first sheet
+ *             <n> = c<job>.<sheet>      instead of an example: that sheet of the type's Every job list, every placement boxed
  * While a field example is open the header shows the Field examples tab, and going up (Esc, back) returns to it.
  * Data: /api/jobs (index), /api/jobs/<id> (manifest), /api/jobs/fx, /jobs-data/<id>/… (SVGs, thumbnails). */
 (function () {
@@ -127,24 +128,37 @@
       ${x ? `<span class="sep"></span>${row("Drawing", cp(x.sec.source || x.sec.file, x.sec.file))}${row("Sheet", esc(x.name || x.label))}${row("Number", esc(x.number || ""))}${row("Saved", esc(x.sec.saved || ""))}` : ""}
       </dl>${x && !x.sec.source ? '<p class="muted" style="font-size:12px;margin:12px 0 0">Set <span class="mono">source_root</span> in the config to copy the full drawing path.</p>' : ""}</div>`;
   }
+  // a field example (#3) or one sheet of the type's Every job list (#40): the band, then its wiring and the type's other sheets
   function fxHTML() {
     const f = S.fx && S.fx.data; if (!f || f.job_id !== S.id) return "";
-    return `<div class="cell band pad"><div style="display:flex;align-items:center;gap:6px"><span class="lab" style="flex:1">Field example</span>${ib("x", "fxclose", "Close the example")}</div>
-      <div style="font-weight:650;font-size:16px;margin:4px 0 2px">${esc(f.m)}</div><div style="font-size:13px;opacity:.9">${esc(f.tag || "untagged")} · ${esc(f.page)}</div>
-      <div class="fxl">${f.views.map((v, i) => `<button type="button" class="${v.key === S.key ? "on" : ""}" data-href="${sheetHash(S.id, v.key, S.fx)}"><i>${i + 1}</i><span>${esc(v.page)}</span></button>`).join("")}</div></div>`;
+    const cite = f.kind === "cite", cur = f.views.find(v => v.key === S.key);
+    const vhref = pg => { const v = f.views.find(v => v.page === pg); return v ? sheetHash(S.id, v.key, S.fx) : ""; };
+    const fxh = ex => "#fx/" + encodeURIComponent(f.m) + "/" + ex;
+    const band = `<div class="cell band pad fxband"><div style="display:flex;align-items:center;gap:6px"><span class="lab" style="flex:1">${cite ? "Field examples · every job" : "Field example"}</span>${ib("x", "fxclose", "Close the example")}</div>
+      <div style="font-weight:650;font-size:16px;margin:4px 0 2px">${esc(f.m)}</div><div style="font-size:13px;opacity:.9">${cite ? esc(f.page) : esc(f.tag || "untagged") + " · " + esc(f.page)}</div>
+      ${f.views.length > 1 ? `<div class="fxl">${f.views.map((v, i) => `<button type="button" class="${v.key === S.key ? "on" : ""}" data-href="${sheetHash(S.id, v.key, S.fx)}"><i>${i + 1}</i><span>${esc(v.page)}</span></button>`).join("")}</div>` : ""}</div>`;
+    const wiring = cite ? `<p class="fxnote">Every ${esc(f.m)} on this sheet is boxed.${(f.examples || []).length ? " The traced examples are listed below." : ""}</p>`
+      : `<div class="ch"><b>Wiring</b><span class="muted ell">${esc(f.tag || "untagged")}</span></div><div class="fxtr">${Trace.html(f.paths, { page: cur ? cur.page : f.page, href: vhref })}</div>`;
+    const exs = (f.examples || []).length ? `<div class="ch"><b>Examples</b><span class="muted">${f.examples.length}</span></div>
+      <div class="fxjobs">${f.examples.map((x, i) => `<button type="button" class="fxs${!cite && String(i) === String(f.ex) ? " on" : ""}" data-href="${fxh(i)}"><b>${esc(x.tag || "untagged")} · ${esc(x.page)}</b><span>${esc(x.job)}</span></button>`).join("")}</div>` : "";
+    const jobs = (f.cites || []).length ? `<div class="ch"><b>Every job</b><span class="muted">${f.cites.length}</span></div>
+      <div class="fxjobs">${f.cites.map((c, ci) => `<div class="fxc"><div class="fxcj"><b>${esc(c.job)}</b> <span>${esc(c.date)} · ${esc(c.by)}</span></div>
+        ${c.sheets.map((s, si) => s.open ? `<button type="button" class="fxs${cite && f.ex === `c${ci}.${si}` ? " on" : ""}" data-href="${fxh(`c${ci}.${si}`)}"><span>${esc(s.file.replace(".vsdx", ""))} › <b>${esc(s.page)}</b>${s.n > 1 ? ` <i>×${s.n}</i>` : ""}</span></button>`
+          : `<span class="fxs off" title="Not in the job library"><span>${esc(s.file.replace(".vsdx", ""))} › ${esc(s.page)}</span></span>`).join("")}</div>`).join("")}</div>` : "";
+    return band + `<div class="cell grow scroll fxcell">${wiring}${exs}${jobs}</div>`;
   }
   function tocBody(m) {
     return `<main class="body contents"><div class="cell scroll"><div class="ch">${ib("back", "home", "All jobs (Esc)")}<b class="ell">${esc(m.name)}</b><span class="muted mono" style="font-size:12px">${esc(m.number || "")}</span><span style="flex:1"></span><span class="muted" style="font-size:12.5px">${m.sections.length} drawings · ${flat(m).length} sheets</span></div>${tocHTML(m, true)}</div>
       <aside class="col">${Guide.cell() ?? Refresh.cell() ?? detailsHTML(m, null) + Search.panel()}</aside></main>`;
   }
   function sheetBody(m) {
-    const L = flat(m), i = L.findIndex(x => x.key === S.key), x = L[i];
+    const L = flat(m), i = L.findIndex(x => x.key === S.key), x = L[i], fh = fxHTML();
     return `<main class="body sheet${S.toc ? "" : " notoc"}">
       <nav class="cell scroll toccell" aria-label="Sheets"><div class="ch">${ib("back", "jobtoc", "Contents (Esc)")}<b class="ell">${esc(m.name)}</b></div>${tocHTML(m, false)}</nav>
       <section class="cell stagecell"><div class="ch">${ib("prev", "prev", "Previous sheet (←)", i <= 0 ? "disabled" : "")}${ib("next", "next", "Next sheet (→)", i >= L.length - 1 ? "disabled" : "")}
         <div class="t"><b class="ell">${esc(x ? x.label : "Sheet not found")}</b><span class="muted ell" style="font-size:12.5px">${x ? esc(x.sec.label) + ` · ${i + 1} / ${L.length}` : ""}</span></div>
         ${ib("minus", "zout", "Zoom out (−)")}${ib("plus", "zin", "Zoom in (+)")}${ib("fit", "fit", "Fit (0)")}${ib("full", "full", "Fullscreen (F)")}</div><div class="slot" id="slot"></div></section>
-      <aside class="col">${Guide.cell() ?? Refresh.cell() ?? detailsHTML(m, x) + fxHTML() + Search.panel()}</aside></main>`;
+      <aside class="col">${Guide.cell() ?? Refresh.cell() ?? (fh ? fh + Search.panel() + detailsHTML(m, x) : detailsHTML(m, x) + Search.panel())}</aside></main>`;
   }
 
   /* ---------------- render ---------------- */
@@ -157,6 +171,9 @@
     $("#app").innerHTML = header() + body;
     document.title = `SubmittalSearch · ${S.fx && S.view === "sheet" ? "Field examples" : "Jobs"}`;
     Search.rendered();
+    // a long Every job list: bring the open sheet into view, once per example (not on every re-render)
+    const fc = $(".fxcell"), fo = fc && $(".fxs.on", fc), sig = S.fx ? S.fx.m + "/" + S.fx.ex : "";
+    if (fo && S.fxScrolled !== sig) { S.fxScrolled = sig; fc.scrollTop += fo.getBoundingClientRect().top - fc.getBoundingClientRect().top - fc.clientHeight / 3; }
     const slot = $("#slot");
     if (slot && m) { slot.append(view.el); showSheet(m); }
     const on = $(".toc .sh.on"); if (on) on.scrollIntoView({ block: "center" });
@@ -180,8 +197,12 @@
     if (!f || f.job_id !== S.id || !view.svg) return;
     const v = f.views.find(v => v.key === S.key); if (!v) return;
     const col = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
-    view.boxes(v.hl.map(h => ({ b: h.b || view.shapeBox(h.id), color: col, pad: h.k === "dev" ? 5 : 3, dash: !!h.inf })).filter(x => x.b), "fx");   // outlines only
-    if (v.focus) view.zoomTo(v.focus, 0.5);
+    const bx = v.hl.map(h => ({ b: h.b || view.shapeBox(h.id), color: col, pad: h.k === "dev" ? 5 : 3, dash: !!h.inf })).filter(x => x.b);
+    view.boxes(bx, "fx");   // outlines only
+    // an Every job sheet carries shape ids only: focus on what they box
+    const fo = v.focus || (bx.length ? (() => { const x0 = Math.min(...bx.map(x => x.b[0])), y0 = Math.min(...bx.map(x => x.b[1]));
+      return [x0, y0, Math.max(...bx.map(x => x.b[0] + x.b[2])) - x0, Math.max(...bx.map(x => x.b[1] + x.b[3])) - y0]; })() : null);
+    if (fo) view.zoomTo(fo, 0.5);
   }
 
   /* ---------------- routing ---------------- */
@@ -192,7 +213,7 @@
       try {
         const d = await getJSON(`/api/jobs/fx?m=${encodeURIComponent(p[1])}&ex=${encodeURIComponent(p[2] || 0)}`);
         if (!d.job_id || !d.views.length) throw new Error("This example's job is not in the library.");
-        S.fx = { m: d.m, ex: +(p[2] || 0), data: d };
+        S.fx = { m: d.m, ex: p[2] || "0", data: d };
         await manifest(d.job_id);
         history.replaceState(null, "", sheetHash(d.job_id, d.views[0].key, S.fx));
         return route();
@@ -206,10 +227,10 @@
     if (S.id !== p[0]) { S.tf = ""; view.url = null; }
     S.id = p[0]; S.key = p[2] || null; S.view = S.key ? "sheet" : "toc";
     if (p[3] === "fx" && p[4]) {
-      const ex = +(p[5] || 0);
+      const ex = p[5] || "0";
       if (!S.fx || S.fx.m !== p[4] || S.fx.ex !== ex) {
         S.fx = { m: p[4], ex, data: null };
-        getJSON(`/api/jobs/fx?m=${encodeURIComponent(p[4])}&ex=${ex}`).then(d => { if (S.fx && S.fx.m === p[4] && S.fx.ex === ex) { S.fx.data = d; render(); } }, () => { S.fx = null; });
+        getJSON(`/api/jobs/fx?m=${encodeURIComponent(p[4])}&ex=${encodeURIComponent(ex)}`).then(d => { if (S.fx && S.fx.m === p[4] && S.fx.ex === ex) { S.fx.data = d; render(); } }, () => { S.fx = null; });
       }
     } else S.fx = null;
     if (!man()) {

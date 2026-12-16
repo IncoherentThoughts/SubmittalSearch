@@ -45,7 +45,7 @@ class Features(unittest.TestCase):
 
     def test_kept(self):
         for code in ('function hit(', 'ABBR', '"#fx/" + slug(m)', '"/jobs/#fx/"', 'Tags.row(', 'Tags.mini(', 'Tags.onChange(',
-                     'e.key === "Escape"', 'function showTrace(', '"/fx/data.json"', 'cp(e.path'):
+                     'e.key === "Escape"', '"/fx/data.json"', 'cp(e.path'):
             self.assertIn(code, self.js, code)
 
     def test_copy_is_the_shells(self):
