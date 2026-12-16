@@ -124,7 +124,7 @@ input,select{font:inherit;color:inherit}
 .keys .ks{display:flex;gap:4px}
 
 /* ---------- TOC ---------- */
-.toc{display:grid;gap:2px;padding:6px}
+.toc{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding:6px}
 .toc details>summary{list-style:none;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:4px;cursor:pointer;font-weight:600}
 .toc details>summary::-webkit-details-marker{display:none}
 .toc details>summary::before{content:"";width:6px;height:6px;border-right:1.5px solid var(--ink3);border-bottom:1.5px solid var(--ink3);transform:rotate(-45deg);transition:transform .15s;flex:none}
@@ -168,10 +168,10 @@ input,select{font:inherit;color:inherit}
 .sv-msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink3);font-size:13px}
 .sv-msg[hidden]{display:none}
 .sv-veil{fill:var(--page)}
-.sv-box{fill:none;stroke:var(--c,var(--accent));stroke-width:2;animation:sv-pulse .9s ease-out 1}
-.sv-box.fill{fill:var(--c,var(--accent));fill-opacity:.12;stroke-width:2.4}
-.sv-box.dash{stroke-dasharray:4 3;stroke-opacity:.6}
-@keyframes sv-pulse{0%{stroke-width:9;stroke-opacity:.2}60%{stroke-opacity:1}}
+/* outlines only (the drawing is never restyled), in screen pixels at any zoom: SheetView sets --zs = 1 / scale */
+.sv-box{fill:none;stroke:var(--c,var(--accent));stroke-width:calc(var(--zs,1) * 1.5px);animation:sv-pulse .9s ease-out 1}
+.sv-box.dash{stroke-dasharray:calc(var(--zs,1) * 4px) calc(var(--zs,1) * 3px);stroke-opacity:.7}
+@keyframes sv-pulse{0%{stroke-width:calc(var(--zs,1) * 7px);stroke-opacity:.2}60%{stroke-opacity:1}}
 .sv-stage:fullscreen{background:var(--page)}
 
 @media (max-width:1100px){

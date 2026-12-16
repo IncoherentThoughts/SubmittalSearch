@@ -14,6 +14,7 @@
 .mate-bar .mb-unk{font-weight:600}
 .mate-bar .mb-hint{font:500 12px/1 var(--mono);opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mate-bar .mb-x{font-size:16px;line-height:1;padding:3px 8px}
-.sv-box.mate-sel{stroke-width:1.6;stroke-dasharray:4 2}
-.sv-box.mate-flash{animation:mate-flash .65s ease-out 4}
-@keyframes mate-flash{0%{stroke-width:12;stroke-opacity:.15;fill-opacity:.35}70%{stroke-opacity:1;fill-opacity:.12}100%{stroke-width:2.4;fill-opacity:.12}}
+/* outline only, in screen pixels (--zs = 1 / scale): the cable itself keeps its own look */
+.sv-box.mate-sel{stroke-width:calc(var(--zs,1) * 1.75px);stroke-dasharray:calc(var(--zs,1) * 5px) calc(var(--zs,1) * 3px)}
+.sv-box.mate-flash{stroke-width:calc(var(--zs,1) * 2px);animation:mate-flash .65s ease-out 4}
+@keyframes mate-flash{0%{stroke-width:calc(var(--zs,1) * 9px);stroke-opacity:.15}70%{stroke-opacity:1}100%{stroke-width:calc(var(--zs,1) * 2px)}}

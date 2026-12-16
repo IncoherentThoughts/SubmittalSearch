@@ -14,7 +14,7 @@
  *   Search.listJobs()         job grid / rows for an All-jobs result, else null
  *   Search.listBand()         list aside band for an All-jobs result, else null
  *   Search.panel()            results cell for the job / sheet aside ("" without a search)
- *   Search.tocBadge(key)      hit count badge for a sheet in the TOC
+ *   Search.tocBadge(k)        TOC hit badge: k = a sheet key (count + part dots) or a manifest section (total)
  *   Search.paint()            after a sheet is shown: veil, hit boxes, zoom to the current hit, picture note
  *   Search.typing(v)          input on the box: true = search mode, skip the filter
  *   Search.qKey(e)            keydown in the box: true = handled (Enter / Shift+Enter / Esc)
@@ -232,10 +232,18 @@
       ${r && r.hits !== 0 ? `<div style="font-size:12.5px;opacity:.85;margin-top:10px">Open a job, then <span class="kbd sr-kbd">n</span> steps through its hits.</div>` : ""}</div>`;
   }
 
-  function tocBadge(key) {
+  function tocBadge(x) {   // a sheet key: its hit count (+ a dot per part on it); a manifest section: its total
     if (!R.res || !A.S.id) return "";
-    const sh = R.sheets[A.S.id + "/" + key];
-    return sh ? `<span class="sr-tc" title="${sh.hits} hits">${sh.hits}</span>` : "";
+    const rec = k => R.sheets[A.S.id + "/" + k];
+    const plural = n => `${n.toLocaleString()} hit${n === 1 ? "" : "s"}`;
+    if (typeof x === "object") {
+      const n = x.sheets.reduce((a, s) => a + ((rec(s.key) || {}).hits || 0), 0);
+      return n ? `<span class="sr-tc sec" title="${plural(n)} in this drawing">${n.toLocaleString()}</span>` : "";
+    }
+    const sh = rec(x); if (!sh) return "";
+    const multi = parts(R.q).filter(p => p.sign === "+").length > 1;
+    const dots = multi ? sh.by_part.map((c, k) => (c ? `<i style="--c:${pc(k)}" title="part ${k + 1}: ${c}"></i>` : "")).join("") : "";
+    return `<span class="sr-tc" title="${plural(sh.hits)}">${dots}<b>${sh.hits.toLocaleString()}</b></span>`;
   }
 
   /* ---------- on the sheet ---------- */

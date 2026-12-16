@@ -57,5 +57,29 @@ class SearchUi(unittest.TestCase):
         self.assertIn('var(--p${i % NPART})', read('search.js'))
 
 
+class Highlights(unittest.TestCase):
+    """Highlights are outlines only, kept fine at any zoom; the TOC shows where the hits are."""
+
+    def test_no_highlight_restyles_the_drawing(self):
+        for name in ('sheetview.js', 'mates.js', 'search.js', 'app.js'):
+            js = read(name)
+            self.assertNotIn('strokeShape', js, name)
+            self.assertNotRegex(js, r'\.style\.stroke', name)
+
+    def test_outline_widths_and_dashes_are_screen_pixels(self):
+        for name in ('jobs.css', 'mates.css', 'search.css'):
+            for line in read(name).splitlines():   # overlay rules and their keyframes are one line each
+                if '.sv-box' not in line and '@keyframes' not in line:
+                    continue
+                for prop in re.findall(r'stroke-(?:width|dasharray):([^;}]*)', line):
+                    self.assertIn('var(--zs', prop, '%s: %s' % (name, line))
+        self.assertIn('var(--zs,1)', read('sheetview.js'))   # box padding and corners too
+
+    def test_toc_badges_for_sheets_and_sections(self):
+        app = read('app.js')
+        self.assertIn('Search.tocBadge(s)', app)
+        self.assertIn('Search.tocBadge(x.key)', app)
+
+
 if __name__ == '__main__':
     unittest.main()
