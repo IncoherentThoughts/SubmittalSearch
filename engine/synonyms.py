@@ -27,7 +27,8 @@ class Synonyms:
         p = os.path.join(library, 'synonyms', 'synonyms.json')
         if not os.path.exists(p):
             return cls([])
-        return cls(json.load(open(p, encoding='utf-8')).get('groups', []))
+        with open(p, encoding='utf-8') as f:
+            return cls(json.load(f).get('groups', []))
 
     def _once(self, words):
         out = []

@@ -137,7 +137,8 @@ class Engine:
 
     @classmethod
     def load(cls, library):
-        idx = json.load(open(os.path.join(library, 'search', 'index.json'), encoding='utf-8'))
+        with open(os.path.join(library, 'search', 'index.json'), encoding='utf-8') as f:
+            idx = json.load(f)
         return cls(idx, Synonyms.load(library))
 
     # ---- one word -> {term: kind} ----
