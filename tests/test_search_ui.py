@@ -56,6 +56,18 @@ class SearchUi(unittest.TestCase):
             self.assertEqual(got, want[name])
         self.assertIn('var(--p${i % NPART})', read('search.js'))
 
+    def test_hit_sheet_line_on_cards_and_rows(self):
+        js, css = read('search.js'), read('search.css')
+        self.assertIn('function whereHTML(j)', js)
+        self.assertIn('${whereHTML(j)}</a>', js)          # list rows
+        self.assertIn('$1${whereHTML(j)}$2', js)          # grid cards, under the subtitle
+        rule = re.search(r'\.sr-where\{(.*?)\}', css, re.S).group(1)
+        self.assertIn('background:var(--panel)', rule)    # the Newest / Keys cell colour role, light and dark
+        self.assertIn('white-space:nowrap', rule)
+        self.assertRegex(rule, r'font:11\.5px')
+        block = css[css.index('.sr-where{'):css.index('.band .sr-kbd')]
+        self.assertNotRegex(block, r'#[0-9a-fA-F]{3,6}\b')   # colours only through the roles
+
 
 class Highlights(unittest.TestCase):
     """Highlights are outlines only, kept fine at any zoom; the TOC shows where the hits are."""

@@ -31,6 +31,7 @@
   const LEVEL = [["page", "Sheet"], ["section", "Section"], ["job", "Job"], ["all", "All jobs"]];
   const TOGETHER = [["job", "Together in job"], ["section", "in section"], ["sheet", "on one sheet"]];
   const PER_SHEET = 8;      // result items listed per sheet before "+N more" (the current sheet lists all)
+  const TOP_SHEETS = 3;     // sheets named on an All-jobs result's "where" line before "+N more"
 
   let A = null;             // app context
   const R = {
@@ -213,6 +214,19 @@
     return `<div class="cell sr-res">${headHTML()}<div class="scroll sr-list" id="srlist">${body}</div></div>`;
   }
 
+  // where a job's hits are: its sheets with the most hits (ties in document order), "+N more" for the rest
+  function topSheets(j) {
+    const all = [];
+    for (const s of j.sections) for (const sh of s.sheets) all.push(sh);
+    return all.map((sh, n) => [sh, n]).sort((a, b) => b[0].hits - a[0].hits || a[1] - b[1]).map(([sh]) => sh);
+  }
+  function whereHTML(j) {
+    const T = topSheets(j); if (!T.length) return "";
+    const one = sh => `<span class="sr-ws"><span class="sr-wn">${A.esc(sh.label)}</span><b>${sh.hits.toLocaleString()}</b></span>`;
+    const rest = T.length - TOP_SHEETS;
+    const tip = T.slice(0, 12).map(sh => `${sh.label}: ${sh.hits}`).join("\n") + (T.length > 12 ? `\n+${T.length - 12} more sheets` : "");
+    return `<span class="sr-where" title="${A.esc(tip)}"><span class="sr-wl">${T.slice(0, TOP_SHEETS).map(one).join("")}</span>${rest > 0 ? `<span class="sr-wm">+${rest} more</span>` : ""}</span>`;
+  }
   function listJobs() {
     stale();
     if (!active() || R.scope !== "all") return null;
@@ -221,8 +235,9 @@
     if (!L.length) return `<p class="empty">No job has every part${parts(R.q).length > 1 ? ` together in one ${R.res.effective_together === "sheet" ? "sheet" : R.res.effective_together}` : ""}.</p>`;
     const badge = j => `<span class="sr-badge" title="${j.hits} hits">${j.hits.toLocaleString()}</span>`;
     if (!A.S.grid) return `<div class="jlist"><div class="jrow jhead"><span>Job</span><span>No.</span><span>Design</span><span>PM</span><span>First issued</span><span>Hits</span></div>${L.map(j =>
-      A.jrow(A.JBY[j.id]).replace(/<span>[^<]*<\/span><\/a>$/, `<span class="sr-rowhits">${j.hits.toLocaleString()}</span></a>`)).join("")}</div>`;
-    return `<div class="jgrid">${L.map(j => A.jcard(A.JBY[j.id], false).replace('<span class="th">', `<span class="th">${badge(j)}`)).join("")}</div>`;
+      A.jrow(A.JBY[j.id]).replace(/<span>[^<]*<\/span><\/a>$/, `<span class="sr-rowhits">${j.hits.toLocaleString()}</span>${whereHTML(j)}</a>`)).join("")}</div>`;
+    return `<div class="jgrid">${L.map(j => A.jcard(A.JBY[j.id], false).replace('<span class="th">', `<span class="th">${badge(j)}`)
+      .replace(/(<span class="sub">.*?<\/span>)(<\/span>\s*<span class="roll")/s, `$1${whereHTML(j)}$2`)).join("")}</div>`;
   }
   function listBand() {
     stale();

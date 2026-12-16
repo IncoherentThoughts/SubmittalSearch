@@ -210,6 +210,15 @@ class Output(Base):
         self.assertTrue(r['truncated'])
         self.assertGreater(r['total'], 1)
 
+    def test_truncation_keeps_every_hit_sheet(self):
+        # the All-jobs "where" line ranks a job's sheets by hits: every sheet with a hit is
+        # listed with its full count even when its items were cut by max_items
+        full, cut = self.e.search('chiller'), self.e.search('chiller', max_items=1)
+        sheets = lambda r: {(j['id'], sh['key']): sh['hits'] for j in r['jobs'] for s in j['sections'] for sh in s['sheets']}
+        self.assertEqual(sheets(cut), sheets(full))
+        self.assertEqual(sum(sheets(cut).values()), cut['total'])
+        self.assertTrue(any(not sh['items'] for j in cut['jobs'] for s in j['sections'] for sh in s['sheets']))
+
 
 if __name__ == '__main__':
     unittest.main()

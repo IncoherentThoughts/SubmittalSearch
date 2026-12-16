@@ -61,4 +61,20 @@
 .sr-tc.sec{padding:2px 6px;border-radius:999px;font:600 10.5px/1.2 var(--mono);color:var(--accent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 55%,transparent)}
 .sr-badge{position:absolute;left:8px;top:8px;z-index:2;background:var(--accent);color:var(--cream);font:600 12px/1 var(--mono);padding:5px 8px;border-radius:999px;box-shadow:0 2px 8px -3px var(--shc)}
 .jrow .sr-rowhits{color:var(--accent)!important;font-weight:600}
+/* where a job's hits are (All-jobs result): the sheets with the most hits, one line at one size on every card and row,
+   on the panel colour of the Newest / Keys cells. Each sheet name shrinks with its own ellipsis, its count and
+   "+N more" always show. */
+.sr-where{display:flex;align-items:baseline;gap:8px;min-width:0;padding:4px 8px;border-radius:4px;
+  background:var(--panel);color:var(--ink2);font:11.5px/1.4 var(--mono);white-space:nowrap}
+.sr-wl{flex:1;min-width:0;display:flex;gap:10px;overflow:hidden}
+.sr-ws{display:flex;align-items:baseline;gap:5px;min-width:5ch;flex:0 1 auto}
+.sr-wn{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.sr-ws b{flex:none;font-weight:600;color:var(--accent)}
+.sr-wm{flex:none;color:var(--ink3)}
+.jcard .sr-where{margin-top:3px}
+/* rows: .jrow span:not(.nm) sets mono 12px / ink3 / ellipsis on every span, so these name span.sr-* to win */
+.jrow span.sr-where{grid-column:1/-1;margin:-4px 0 0;padding:0;font:11.5px/1.4 var(--mono);color:var(--ink2);overflow:visible;background:transparent}
+.jrow span.sr-wl,.jrow span.sr-ws{font:inherit;color:inherit;overflow:hidden}
+.jrow span.sr-wn{font:inherit;color:inherit}
+.jrow span.sr-wm{font:inherit;color:var(--ink3);overflow:visible}
 .band .sr-kbd{color:var(--cream);border-color:color-mix(in srgb,var(--cream) 45%,transparent)}
