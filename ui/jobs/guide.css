@@ -1,0 +1,27 @@
+/* Guide (#8): the reference in the right-hand Bento cell. Small labels in mono caps; swatches use the colour roles. */
+.col>.gd{flex:1;display:flex;flex-direction:column;min-height:0}
+.gd-ch{padding:8px 8px 8px 18px;flex:none;position:sticky;top:0;background:var(--panel);z-index:1}
+.gd-body{padding:4px 18px 18px;font-size:13px;line-height:1.45}
+.gd-sec{margin-top:16px}
+.gd-sec h3{margin:0 0 8px}
+.gd-p{margin:0 0 6px;color:var(--ink2)}
+.gd-note{font-size:12.5px;color:var(--ink3);margin-top:8px}
+.gd code{font:500 12px/1.3 var(--mono);color:var(--ink)}
+.gd-row{display:grid;grid-template-columns:minmax(0,auto) 1fr;gap:3px 10px;align-items:baseline;padding:4px 0;border-top:1px solid var(--line)}
+.gd-row:first-of-type{border-top:0}
+.gd-row:not(.gd-key):not(.gd-col){grid-template-columns:1fr}
+.gd-row>span:last-child{color:var(--ink2)}
+.gd-row:not(.gd-key):not(.gd-col)>code{white-space:pre}
+.gd-ks{display:flex;gap:4px;white-space:nowrap}
+.gd kbd{font:500 10.5px/1 var(--mono);padding:3px 5px;border:1px solid var(--line2);border-radius:4px;color:var(--ink)}
+.gd-col{align-items:center;grid-template-columns:22px 1fr}
+.gd-col.gd-pr{grid-template-columns:1fr;gap:6px}
+.gd-col:has(.gd-chip){grid-template-columns:auto 1fr}
+.gd-parts{display:flex;gap:3px}
+.gd-sw{display:inline-block;width:18px;height:12px;border-radius:2px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 15%,transparent)}
+.gd-sw.typo{border-width:1px;opacity:.6}
+.gd-sw.cur{border-width:3px}
+.gd-sw.veil{border:1px solid var(--line2);background:var(--page);opacity:.8}
+.gd-chip{font:500 11px/1.25 var(--mono);padding:2px 7px;border-radius:999px;color:var(--ink3);border:1px solid var(--line2);text-decoration:line-through}
+.sbox .gd-q{font:600 13px/1 var(--mono);width:28px;height:28px}
+.tab.gd-link[aria-pressed=true]{background:var(--sel);color:var(--ink)}

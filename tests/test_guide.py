@@ -1,0 +1,114 @@
+"""Guide (#8): the page loads it, every key the Jobs UI binds is on it, and every key it shows is bound somewhere;
+every query operator of the engine has an example."""
+import os
+import re
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+import server  # noqa: E402
+
+UI = os.path.join(ROOT, 'ui', 'jobs')
+KEYED = ('app.js', 'search.js', 'mates.js', 'guide.js')   # every file with a keydown handler
+# keys bound only to activate a focused click-to-copy / re-roll control, like a button (not a shortcut)
+NOT_SHORTCUTS = {' '}
+SHOWN = {'ArrowLeft': '←', 'ArrowRight': '→', 'Escape': 'Esc', '-': '−'}
+
+
+def read(name):
+    with open(os.path.join(UI, name), encoding='utf-8') as f:
+        return f.read()
+
+
+def bound_keys():
+    """{key as shown in the guide} for every `e.key === "…"` in the UI's JS. A letter shows as one capital when its
+    file binds both cases once each, as a pair (f/F, t/T, m/M); n and N do different things, so they stay apart."""
+    keys = set()
+    for name in KEYED:
+        js = read(name)
+        found = re.findall(r'e\.key === "([^"]+)"', js)
+        for k in found:
+            if k in NOT_SHORTCUTS:
+                continue
+            if len(k) == 1 and k.isalpha():
+                lo, up = k.lower(), k.upper()
+                pair = 'e.key === "%s" || e.key === "%s"' % (lo, up)
+                if pair in js and found.count(lo) == found.count(up) == 1:
+                    k = up
+            keys.add(SHOWN.get(k, k))
+    return keys
+
+
+def guide_combos():
+    """every key the guide shows: k("…") calls and literal <kbd>…</kbd>"""
+    g = read('guide.js')
+    return set(re.findall(r'\bk\("([^"]+)"\)', g)) | {k for k in re.findall(r'<kbd>([^<]+)</kbd>', g) if '${' not in k}
+
+
+def guide_keys():
+    """{base key} of every key in the guide, modifiers (Shift+, Alt+) stripped."""
+    return {re.sub(r'^(Shift|Alt)\+', '', k) for k in guide_combos()}
+
+
+class Guide(unittest.TestCase):
+    def test_page_loads_guide_before_app(self):
+        html = read('index.html')
+        scripts = re.findall(r'<script src="([^"]+)"', html)
+        self.assertIn('/jobs/guide.js', scripts)
+        self.assertLess(scripts.index('/jobs/guide.js'), scripts.index('/jobs/app.js'))
+        self.assertIn('href="/jobs/guide.css"', html)
+
+    def test_server_routes_the_files(self):
+        h = server.Handler.__new__(server.Handler)
+        saved, server.CFG = server.CFG, dict(data_dir=ROOT, parts_tool=ROOT)
+        try:
+            for name in ('guide.js', 'guide.css'):
+                got = h.route('/jobs/' + name)
+                self.assertEqual(os.path.normcase(os.path.abspath(got)), os.path.normcase(os.path.join(UI, name)))
+        finally:
+            server.CFG = saved
+
+    def test_every_bound_key_is_in_the_guide(self):
+        missing = bound_keys() - guide_keys()
+        self.assertFalse(missing, 'keys bound in the JS but not in the guide: %s' % sorted(missing))
+
+    def test_every_key_in_the_guide_is_bound(self):
+        extra = guide_keys() - bound_keys()
+        self.assertFalse(extra, 'keys in the guide that no handler binds: %s' % sorted(extra))
+
+    def test_modifier_combos_are_bound(self):
+        combos = guide_combos()
+        self.assertIn('Shift+Enter', combos)
+        self.assertIn('e.shiftKey', read('search.js'))
+        self.assertIn('Alt+←', combos)
+        self.assertRegex(read('mates.js'), r'e\.altKey && .*e\.key === "ArrowLeft"')
+
+    def test_one_example_per_operator(self):
+        g = read('guide.js')
+        examples = re.findall(r'row\("([^"]+)"', g)
+        ex = [e.replace('&quot;', '"') for e in examples]
+        self.assertTrue(any(re.fullmatch(r'\w+ \w+', e) for e in ex), 'plain words / prefix')
+        self.assertTrue(any(re.fullmatch(r'[A-Z]+', e) for e in ex), 'tag head')
+        self.assertTrue(any(re.fullmatch(r'[A-Z]+-\d+', e) for e in ex), 'tag boundary')
+        self.assertTrue(any(re.fullmatch(r'"[^"]+ [^"]+"', e) for e in ex), 'quoted phrase')
+        self.assertTrue(any(e.startswith('="') for e in ex), 'literal =')
+        self.assertTrue(any(' + ' in e for e in ex), '+ part')
+        self.assertTrue(any(' - ' in e for e in ex), '- part')
+        for word in ('typo', 'Together in', 'Scope', 'synonyms', 'No OR, no regex'):
+            self.assertIn(word, g)
+        # the operators the engine documents are the ones the guide shows
+        doc = read(os.path.join('..', '..', 'engine', 'search.py'))
+        for op in ('"a b"', '="a b"', 'p1 + p2', '- p'):
+            self.assertIn(op, doc)
+
+    def test_openers(self):
+        app = read('app.js')
+        self.assertEqual(app.count('data-act="guide"'), 2)   # header link and the ? button by the box
+        self.assertIn('case "guide": Guide.toggle()', app)
+        self.assertIn('Guide.key(e)', app)
+        self.assertEqual(app.count('Guide.cell()'), 3)       # list, contents and sheet asides
+
+
+if __name__ == '__main__':
+    unittest.main()
