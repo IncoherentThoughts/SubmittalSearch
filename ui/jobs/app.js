@@ -122,13 +122,15 @@
     if (!S.grid) return `<div class="jlist"><div class="jrow jhead"><span>Job</span><span>No.</span><span>Design</span><span>PM</span><span>First issued</span><span>Sheets</span></div>${L.map(jrow).join("")}</div>`;
     return `<div class="jgrid">${L.map((j, i) => jcard(j, i === 0 && !S.jf.trim() && S.sort === "new")).join("")}</div>`;
   }
+  const KEYS = [[["/"], "filter"], [["Enter"], "search"], [["n", "N"], "next / previous hit"], [["←", "→"], "previous / next sheet"],
+    [["F"], "fullscreen"], [["0"], "fit"], [["T"], "sheets panel"], [["Esc"], "up"], [["?"], "guide"]];
   function listBody() {
     const L = visibleJobs(), sh = L.reduce((a, j) => a + (j.sheets || 0), 0);
     const newest = [...JOBS].sort(SORT.new).slice(0, 5);
     return `<main class="body list"><div class="cell jobsgrid scroll" id="jobs">${jobsHTML()}</div>
       <aside class="col">${Guide.cell() ?? Refresh.cell() ?? `${Search.listBand() ?? `<div class="cell band pad"><div class="lab">Jobs</div><div class="stat" id="nj">${L.length}</div><div style="font-size:13px;opacity:.9" id="ns">${sh.toLocaleString()} sheets</div></div>`}
         <div class="cell pad newest"><div class="lab" style="margin-bottom:10px">Newest</div>${newest.map(j => `<button type="button" data-href="#${j.id}" class="ell">${esc(j.name)}</button>`).join("")}</div>
-        <div class="cell pad grow"><div class="lab" style="margin-bottom:10px">Keys</div><div class="muted" style="font-size:13px;line-height:2"><span class="kbd">/</span> filter · <span class="kbd">Enter</span> search · <span class="kbd">n</span> <span class="kbd">N</span> hit · <span class="kbd">←</span> <span class="kbd">→</span> sheet · <span class="kbd">F</span> fullscreen · <span class="kbd">0</span> fit · <span class="kbd">T</span> sheets panel · <span class="kbd">Esc</span> up · <span class="kbd">?</span> guide</div></div>`}</aside></main>`;
+        <div class="cell pad"><div class="lab" style="margin-bottom:10px">Keys</div><div class="keys">${KEYS.map(([ks, t]) => `<span class="ks">${ks.map(k => `<span class="kbd">${k}</span>`).join("")}</span><span>${t}</span>`).join("")}</div></div>`}</aside></main>`;
   }
 
   /* ---------------- job: TOC + details ---------------- */
@@ -151,7 +153,7 @@
       ${row("Job no.", cp(m.number))}${row("Design", esc(m.design_engineer || ""))}${row("PM", esc(m.project_manager || ""))}
       ${row("Issued", esc(m.first_issued || ""))}${m.latest_issued && m.latest_issued !== m.first_issued ? row("Latest", esc(m.latest_issued)) : ""}
       ${row("Status", m.in_progress ? "In progress" : "")}${row("Saved", esc(m.last_saved || ""))}${row("Sheets", String(m.sheets ?? flat(m).length))}
-      ${x ? `<span class="sep"></span>${row("Drawing", cp(x.sec.source || x.sec.file, x.sec.file))}${row("Sheet", cp(x.name || x.label))}${row("Number", esc(x.number || ""))}${row("Saved", esc(x.sec.saved || ""))}` : ""}
+      ${x ? `<span class="sep"></span>${row("Drawing", cp(x.sec.source || x.sec.file, x.sec.file))}${row("Sheet", esc(x.name || x.label))}${row("Number", esc(x.number || ""))}${row("Saved", esc(x.sec.saved || ""))}` : ""}
       </dl>${x && !x.sec.source ? '<p class="muted" style="font-size:12px;margin:12px 0 0">Set <span class="mono">source_root</span> in the config to copy the full drawing path.</p>' : ""}</div>`;
   }
   function fxHTML() {
@@ -161,7 +163,7 @@
       <div class="fxl">${f.views.map((v, i) => `<button type="button" class="${v.key === S.key ? "on" : ""}" data-href="${sheetHash(S.id, v.key, S.fx)}"><i>${i + 1}</i><span>${esc(v.page)}</span></button>`).join("")}</div></div>`;
   }
   function tocBody(m) {
-    return `<main class="body toc"><div class="cell scroll"><div class="ch">${ib("back", "home", "All jobs (Esc)")}<b class="ell">${esc(m.name)}</b><span class="muted mono" style="font-size:12px">${esc(m.number || "")}</span><span style="flex:1"></span><span class="muted" style="font-size:12.5px">${m.sections.length} drawings · ${flat(m).length} sheets</span></div>${tocHTML(m, true)}</div>
+    return `<main class="body contents"><div class="cell scroll"><div class="ch">${ib("back", "home", "All jobs (Esc)")}<b class="ell">${esc(m.name)}</b><span class="muted mono" style="font-size:12px">${esc(m.number || "")}</span><span style="flex:1"></span><span class="muted" style="font-size:12.5px">${m.sections.length} drawings · ${flat(m).length} sheets</span></div>${tocHTML(m, true)}</div>
       <aside class="col">${Guide.cell() ?? Refresh.cell() ?? detailsHTML(m, null) + Search.panel()}</aside></main>`;
   }
   function sheetBody(m) {
@@ -179,7 +181,7 @@
     const m = man();
     let body = "";
     if (S.view === "list") body = listBody();
-    else if (!m) body = `<main class="body toc"><div class="cell"><p class="empty">${esc(ERR || "Loading…")}</p></div></main>`;
+    else if (!m) body = `<main class="body contents"><div class="cell"><p class="empty">${esc(ERR || "Loading…")}</p></div></main>`;
     else body = S.view === "toc" ? tocBody(m) : sheetBody(m);
     $("#app").innerHTML = header() + body;
     Search.rendered();
