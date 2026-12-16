@@ -117,7 +117,7 @@ class NothingDuplicated(unittest.TestCase):
     def test_no_palette_theme_or_frame_outside_the_shell(self):
         for name in STYLES:
             css = finder(name)
-            self.assertNotRegex(css, r':root\s*[{.\[]', name)
+            self.assertNotRegex(css, r':root(\.dark)?\s*\{', name)        # no palette blocks; theme-dependent rules are scoped below
             self.assertNotRegex(css, r'--[\w-]+\s*:', name)               # colours come from the shell's roles
             self.assertNotIn('prefers-color-scheme', css, name)
             self.assertNotIn('data-theme', css, name)
@@ -145,12 +145,39 @@ class NothingDuplicated(unittest.TestCase):
 
     def test_fx_rules_are_scoped(self):
         """Shapes / Parts and Field examples share class names (.grid, .card, .path, .note): each side is scoped."""
-        for name, scope in (('fx.css', '.fx'), ('shapes.css', '.finder'), ('parts.css', '.finder')):
+        scopes = {'fx.css': ('.fx',), 'shapes.css': ('.finder', ':root.dark .finder', '.top #sdToggle'), 'parts.css': ('.finder',)}
+        for name, scope in scopes.items():
             css = re.sub(r'/\*.*?\*/', '', finder(name), flags=re.S)
             css = re.sub(r'@media[^{]*\{', '', css)
             for sel in re.findall(r'(?:^|\})\s*([^{}]+)\{', css):
                 for s in sel.split(','):
                     self.assertTrue(s.strip().startswith(scope), (name, s.strip()))
+
+
+class ShapesLook(unittest.TestCase):
+    """Shapes on the Jobs look (#27): tree | cards | right details panel, no landing scene, no in-card path drawer."""
+
+    def test_three_cells_and_details_panel(self):
+        js, css = finder('shapes.js'), finder('shapes.css')
+        self.assertIn('id="shSide"', js)
+        self.assertIn('class="ch"', js)
+        self.assertIn('.finder.shp{grid-template-columns:', css)
+        self.assertIn('data-part=', js)                 # Part details link
+        self.assertIn('Tags.row(Tags.shapeKey(name), true)', js)
+        self.assertIn('cp(', js)                        # paths copy through the shell (no toast)
+
+    def test_no_landing_scene_or_path_drawer(self):
+        js = finder('shapes.js')
+        self.assertNotIn('<iframe', js)
+        self.assertNotIn('aurora-scene', js)
+        self.assertNotIn('Path (', js)
+        self.assertIn('Common stencils', js)
+
+    def test_tags_use_the_part_colour_roles(self):
+        css = finder('tags.css')
+        for i in range(5):
+            self.assertIn('var(--p%d)' % i, css)
+        self.assertNotRegex(css, r'#[0-9a-fA-F]{6}')
 
 
 if __name__ == '__main__':

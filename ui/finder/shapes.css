@@ -1,28 +1,86 @@
-/* Shapes tab (#26): shape cards on drawing-sheet tiles, the guide and the landing scene. */
-.finder .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:12px}
-.finder .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column;transition:border-color .3s ease}
-.finder .card:hover,.finder .card.open{border-color:var(--accent)}
+/* Shapes tab (#27): the Jobs look (DESIGN.md › UI › Look). Tree cell left (like the Jobs TOC), cards centre, details right.
+   .finder.shp is set while the Shapes tab shows; shape cards (.card) are also used in a part's details on the Parts tab. */
+
+/* ---------- frame: tree | cards | details ---------- */
+.finder.shp{grid-template-columns:var(--tocw,270px) minmax(0,1fr) 320px}
+.finder.shp.navoff{grid-template-columns:minmax(0,1fr) 320px}
+.finder.shp.navoff .side,.finder.shp .sidehead,.finder:not(.shp) .shside{display:none}
+.finder.shp #nav{padding:0 0 40px}
+.finder.shp #main{padding:0;display:flex;flex-direction:column}
+.finder.shp .ch{position:sticky;top:0;z-index:2;background:var(--panel)}
+.finder.shp #main .ch h1{font:650 15px/1.3 var(--sans);margin:0}
+.finder.shp .shbody{padding:18px 18px 40px}
+.finder.shp .shbody>.empty{padding:10px 4px}
+.finder .shside{overflow:auto}
+.finder .shside>*{flex:none}
+
+/* ---------- tree, styled like the Jobs TOC ---------- */
+.finder.shp .tree{display:grid;gap:2px;padding:6px}
+.finder.shp .node{padding:6px 10px;color:var(--ink2);font-size:13.5px;gap:8px}
+.finder.shp .node:hover{color:var(--ink)}
+.finder.shp .node[data-f]{color:var(--ink);font-weight:600}
+.finder.shp .node.builtin,.finder.shp .node.builtin[data-f]{color:var(--ink3)}
+.finder.shp .node.pin{color:var(--ink);font-weight:600}
+.finder.shp .node.on{background:var(--sel);color:var(--ink);font-weight:600;box-shadow:inset 3px 0 0 var(--accent)}
+.finder.shp .node.on .c{color:var(--ink3)}
+.finder.shp .node .c{font:11px var(--mono);color:var(--ink3);font-weight:400}
+.finder.shp .node.pin .chev{width:0}
+.finder.shp .treesep{height:1px;background:var(--line);margin:4px 6px}
+.finder.shp .kids{margin-left:15px;padding-left:4px;border-left:1px solid var(--line)}
+
+/* ---------- shape cards: drawing paper on top, filled label below (like job cards) ---------- */
+.finder .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:var(--gap)}
+.finder .card{position:relative;display:flex;flex-direction:column;min-width:0;background:var(--panel);border-radius:var(--r);overflow:hidden;
+  box-shadow:0 0 0 1px var(--line2),0 8px 18px -14px var(--shc)}
+.finder .card::after{content:"";position:absolute;inset:0;border:3px solid var(--accent);border-radius:inherit;opacity:0;pointer-events:none;z-index:3;transition:opacity .12s}
+.finder .card:hover::after,.finder .card.on::after,.finder .card:has(.hit:focus-visible)::after{opacity:1}
 .finder .hit{all:unset;display:flex;flex-direction:column;cursor:pointer;flex:1}
-.finder .hit:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
-.finder .hit .more{display:flex;align-items:center;gap:4px;font-size:11.5px;color:var(--ink3);margin-top:4px}
-.finder .hit .more .chev{width:10px;height:10px;transition:transform .15s ease-out}
-.finder .hit[aria-expanded="true"] .more{color:var(--accent)}
-.finder .hit[aria-expanded="true"] .more .chev{transform:rotate(90deg)}
-.finder .card .path{border-top:1px solid var(--line);background:var(--hover);padding:8px 10px;display:grid;gap:6px;font-size:12px;overflow-wrap:anywhere}
-.finder .card .path .row{display:grid;gap:4px;justify-items:start}
-.finder .card .path .sep{color:var(--ink3)}
 .finder .pic{background:#fff;aspect-ratio:4/3;display:grid;place-items:center;padding:10px;border-bottom:1px solid var(--line);
   background-image:linear-gradient(#e8edf3 1px,transparent 1px),linear-gradient(90deg,#e8edf3 1px,transparent 1px);background-size:12px 12px}
+:root.dark .finder .pic{filter:brightness(.82)}
 .finder .pic img{max-width:100%;max-height:100%;object-fit:contain}
 .finder .pic .none{font-size:12px;color:#6c6a6a}
-.finder .cbody{padding:8px 10px 10px;display:grid;gap:3px;min-width:0}
-.finder .partlink{border-top:1px solid var(--line);padding:6px 10px;font-size:12px}
-.finder .quick{list-style:none;margin:8px 0 6px;padding:0;border-top:1px solid var(--line);columns:2 340px;column-gap:28px}
+.finder .cbody{flex:1;align-content:start;padding:10px 12px 12px;display:grid;gap:3px;min-width:0;background:var(--card);color:var(--cream)}
+.finder .card:hover .cbody,.finder .card.on .cbody{background:color-mix(in srgb,var(--card) 84%,#000)}
+.finder .cbody .sn{line-height:1.25}
+.finder .cbody .pn{color:var(--cream);opacity:.92}
+.finder .cbody .ds{color:color-mix(in srgb,var(--cream) 75%,transparent)}
+.finder .cbody mark{background:color-mix(in srgb,var(--cream) 28%,transparent);color:inherit}
+.finder .cbody .umini:not(:empty){display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+/* inline details: a card outside the Shapes tab (a part's shapes) */
+.finder .card .path{padding:10px 12px 12px;border-top:1px solid var(--line);font-size:12.5px}
+.finder .card .path .kv{font-size:12.5px}
+.finder .card .path .plink{margin:8px 0 0}
+
+/* ---------- right panel ---------- */
+.finder .shside .stat{overflow-wrap:anywhere}
+.finder .shside .kv dd .lnk{text-align:left}
+.finder .shnote{margin:12px 0 0;font-size:12.5px;opacity:.9}
+.finder .shdet .dname{overflow-wrap:anywhere}
+.finder .shdet .lnk,.finder .shside .band .lnk{color:var(--cream)}
+.finder .shdet .lab{color:color-mix(in srgb,var(--cream) 72%,transparent)}
+.finder .plink{margin:12px 0 0;font-size:13px}
+
+/* ---------- home: common stencils; guide ---------- */
+.finder .quick{list-style:none;margin:0;padding:0;columns:2 320px;column-gap:var(--gap)}
 .finder .quick li{break-inside:avoid;border-bottom:1px solid var(--line)}
-.finder .qk{width:100%;padding:8px 6px;text-align:left;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}
+.finder .qk{width:100%;padding:10px 8px;text-align:left;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;border-radius:4px}
 .finder .qk:hover{background:var(--hover)}
-.finder .qk b{font:650 15px var(--sans);color:var(--accent);flex:none}
-.finder .qk span{font-size:12px;color:var(--ink3);overflow-wrap:anywhere;min-width:0}
-.finder .hero{height:100%;min-height:320px;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.finder .mugscene{display:block;width:100%;height:100%;min-height:320px;border:0;background:transparent}
-@media (prefers-reduced-motion:reduce){.finder .hit .more .chev{transition:none}}
+.finder .qk b{font:650 14.5px var(--sans);color:var(--ink)}
+.finder .qk span{grid-column:1;font-size:12px;color:var(--ink3);overflow-wrap:anywhere;min-width:0}
+.finder .qk i{grid-column:2;grid-row:1/3;align-self:center;font:600 11px var(--mono);font-style:normal;color:var(--accent)}
+.finder.shp #main .shbody h2{font:500 10.5px/1 var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--ink3);margin:24px 0 10px}
+.finder.shp #main .shbody .lead{margin:0;font-size:14px}
+
+/* ---------- header: SystemDraw-only switch ---------- */
+.top #sdToggle{border:1px solid var(--line2);border-radius:999px;padding:4px 11px;margin:0 4px;font-size:12.5px;color:var(--ink2);gap:6px}
+.top #sdToggle:hover{color:var(--ink);border-color:var(--ink3)}
+.top #sdToggle input{accent-color:var(--accent);margin:0}
+
+@media (max-width:1100px){
+  .finder.shp{grid-template-columns:var(--tocw,230px) minmax(0,1fr) 260px}
+  .finder.shp.navoff{grid-template-columns:minmax(0,1fr) 260px}
+}
+@media (max-width:760px){
+  .finder.shp,.finder.shp.navoff{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto}
+}

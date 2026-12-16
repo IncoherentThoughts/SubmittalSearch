@@ -1,13 +1,20 @@
-/* User tags (#26), on shapes, parts and field examples: Catppuccin Macchiato accents as muted pastel chips; click a tag to search for it. */
-.utags{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:0 10px 8px}
-.utags.big{padding:0;margin:2px 0 4px}
-.utag{display:inline-flex;align-items:stretch;font:600 11px/1.55 var(--sans);color:#24273a;border-radius:3px;overflow:hidden;white-space:nowrap}
-.utag>button,.utag>span{all:unset;cursor:pointer;padding:0 6px}
-.utag .ut-x{padding:0 5px 0 1px;opacity:.5}.utag .ut-x:hover{opacity:1}
+/* User tags (#26, Jobs look #27), on shapes, parts and field examples: pill chips like the Jobs search chips (mono, tinted).
+   The tag's hue is one of Parts 1–5, mixed into the panel colour so a chip reads on any cell (panel, header, card label). Click a tag to search for it. */
+.utags{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:0}
+.utags.big{margin:2px 0 4px}
+.utag{display:inline-flex;align-items:stretch;font:500 11px/1.6 var(--mono);color:var(--ink);border:1px solid transparent;border-radius:999px;overflow:hidden;white-space:nowrap}
+.utag>button,.utag>span{all:unset;cursor:pointer;padding:0 8px}
+.utag:has(.ut-x)>button:first-child{padding-right:3px}
+.utag .ut-x{padding:0 7px 0 3px;opacity:.55}.utag .ut-x:hover{opacity:1}
 .utag>button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
-.ut-add{all:unset;cursor:pointer;font:600 11px/1.55 var(--sans);color:var(--ink3);border:1px dashed var(--line2);border-radius:3px;padding:0 6px}
+.ut-add{all:unset;cursor:pointer;font:500 11px/1.6 var(--mono);color:var(--ink3);border:1px dashed var(--line2);border-radius:999px;padding:0 8px}
 .ut-add:hover,.ut-add:focus-visible{color:var(--accent);border-color:var(--accent)}
+.hd .ut-add,.band .ut-add{color:color-mix(in srgb,var(--cream) 80%,transparent);border-color:color-mix(in srgb,var(--cream) 45%,transparent)}
+.hd .ut-add:hover,.band .ut-add:hover{color:var(--cream);border-color:var(--cream)}
 @media (hover:hover){.card .utags:not(:has(.utag)) .ut-add{opacity:0}.card:hover .ut-add,.card:focus-within .ut-add{opacity:1}}
-.ut-in{font:12px var(--sans);border:1px solid var(--accent);background:var(--page);color:var(--ink);padding:1px 6px;width:15em;max-width:100%}
-.tc0{background:#f4dbd6}.tc1{background:#f0c6c6}.tc2{background:#f5bde6}.tc3{background:#c6a0f6}.tc4{background:#ed8796}.tc5{background:#ee99a0}.tc6{background:#f5a97f}
-.tc7{background:#eed49f}.tc8{background:#a6da95}.tc9{background:#8bd5ca}.tc10{background:#91d7e3}.tc11{background:#7dc4e4}.tc12{background:#8aadf4}.tc13{background:#b7bdf8}
+.ut-in{font:12px var(--mono);border:1px solid var(--accent);border-radius:999px;background:var(--panel);color:var(--ink);padding:1px 8px;width:15em;max-width:100%;outline:0}
+.tc0,.tc5,.tc10{background:color-mix(in srgb,var(--p0) 32%,var(--panel));border-color:color-mix(in srgb,var(--p0) 70%,var(--panel))}
+.tc1,.tc6,.tc11{background:color-mix(in srgb,var(--p1) 32%,var(--panel));border-color:color-mix(in srgb,var(--p1) 70%,var(--panel))}
+.tc2,.tc7,.tc12{background:color-mix(in srgb,var(--p2) 32%,var(--panel));border-color:color-mix(in srgb,var(--p2) 70%,var(--panel))}
+.tc3,.tc8,.tc13{background:color-mix(in srgb,var(--p3) 32%,var(--panel));border-color:color-mix(in srgb,var(--p3) 70%,var(--panel))}
+.tc4,.tc9{background:color-mix(in srgb,var(--p4) 32%,var(--panel));border-color:color-mix(in srgb,var(--p4) 70%,var(--panel))}
