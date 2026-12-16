@@ -96,26 +96,6 @@ details.all summary{cursor:pointer;color:var(--accent);font-weight:600;padding:4
 .cite b{color:var(--head);font-weight:600}
 .cite span{color:var(--muted)}
 .cite ul{margin:3px 0 0;padding-left:16px;color:var(--muted)}
-/* lightbox */
-.lb{position:fixed;inset:0;z-index:50;background:var(--panel);display:flex;flex-direction:column}
-.lb[hidden]{display:none}
-.lbb{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--line)}
-.lbc{font-size:14px;min-width:0;flex:1 1 300px}
-.lbc b{font-family:var(--display);color:var(--head)}
-.lbc .s{color:var(--muted);font-size:13px}
-.ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.ctl button{border:1px solid var(--line);background:var(--panel);padding:6px 11px;cursor:pointer;font-weight:700;min-height:36px}
-.ctl button:hover:not(:disabled){background:var(--accent);color:var(--on-accent)}
-.ctl button:disabled{opacity:.35;cursor:default}
-.pct{font-size:12.5px;color:var(--muted);min-width:3.5em;text-align:center;font-variant-numeric:tabular-nums}
-.hint{font-size:12px;color:var(--muted)}
-@media(max-width:900px){.hint{display:none}}
-.stage{flex:1;position:relative;overflow:hidden;cursor:grab;touch-action:none;user-select:none;background:color-mix(in srgb,var(--bg) 70%,#888 30%)}
-.stage.drag{cursor:grabbing}
-.cv{position:absolute;left:0;top:0;transform-origin:0 0;background:var(--sheet);box-shadow:0 2px 14px rgba(0,0,0,.25)}
-.cv svg{display:block;width:100%;height:100%}
-.wait{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:14px}
-.wait[hidden]{display:none}
 .tw{overflow-x:auto}.mfr{color:var(--muted);font-size:12px}
 @media(max-width:900px){.main.open{grid-template-columns:minmax(0,1fr)}.main.open .grid{display:none}}
 @media(max-width:600px){.ex{grid-template-columns:110px minmax(0,1fr)}.grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
@@ -147,21 +127,6 @@ details.all summary{cursor:pointer;color:var(--accent);font-weight:600;padding:4
     <div class="grid" id="grid" role="list"></div>
     <aside class="panel" id="panel" hidden aria-live="polite"></aside>
   </div>
-</div>
-<div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="Sheet viewer">
-  <div class="lbb">
-    <div class="lbc" id="lbc"></div>
-    <div class="ctl">
-      <span class="hint">Drag to pan · wheel to zoom · double-click to fit</span>
-      <button type="button" id="vprev" aria-label="Previous sheet in the trace">&larr; Sheet</button>
-      <button type="button" id="vnext" aria-label="Next sheet in the trace">Sheet &rarr;</button>
-      <button type="button" id="zo" aria-label="Zoom out">&minus;</button><span class="pct" id="pct">100%</span><button type="button" id="zi" aria-label="Zoom in">+</button>
-      <button type="button" id="full" aria-pressed="false" title="Draw every shape on this sheet, not just the traced ones">Load full sheet</button>
-      <button type="button" id="zf">Fit</button><button type="button" id="zd">Device</button>
-      <button type="button" id="lbx">Close</button>
-    </div>
-  </div>
-  <div class="stage" id="stage"><div class="cv" id="cv"></div><div class="wait" id="wait" hidden>Loading sheet…</div></div>
 </div>
 <script>
 {
@@ -285,7 +250,7 @@ panel.addEventListener('click',e=>{
     if(x) setTags(cur.m,tagsOf(cur.m).filter(t=>t!==x.dataset.tdel)); else if(q) tagSearch(q.dataset.tq); else if(e.target.closest('.ut-add')) openTagInput(ut);
     return;}
   const p=e.target.closest('.path'); if(p){e.stopPropagation(); copy(p); return;}
-  const z=e.target.closest('.zm'); if(z){exI=+z.dataset.i; sel(); openLB(cur.ex[exI]); return;}
+  const z=e.target.closest('.zm'); if(z){exI=+z.dataset.i; sel(); openSheet(cur.m,exI); return;}
   const x=e.target.closest('.ex'); if(x){exI=+x.dataset.i; sel();}
 });
 panel.addEventListener('keydown',e=>{const p=e.target.closest&&e.target.closest('.path'); if(p&&(e.key==='Enter'||e.key===' ')){e.preventDefault(); copy(p);}});
@@ -295,83 +260,9 @@ function copy(el){const t=el.dataset.copy; const ok=()=>{el.classList.add('ok');
   let done=false; try{done=document.execCommand('copy');}catch(_){} ta.remove();
   if(done) ok(); else if(navigator.clipboard) navigator.clipboard.writeText(t).then(ok,()=>{});}
 
-/* ---------- sheet viewer ---------- */
-const lb=$('#lb'), stage=$('#stage'), cv=$('#cv'), cache={};
-let EX=null, vI=0, S=1, TX=0, TY=0, VW=1224, VH=792, FIT=1;
-function openLB(e){EX=e; vI=0; lb.hidden=false; showView(); $('#lbx').focus();}
-function closeLB(){lb.hidden=true; cv.innerHTML='';}
-async function showView(){
-  const v=EX.views[vI]; $('#vprev').disabled=vI===0; $('#vnext').disabled=vI>=EX.views.length-1;
-  const n=EX.views.length;
-  $('#lbc').innerHTML=`<b>${esc(EX.tag||cur.m)} · ${esc(v.page)}</b> <span class="s">sheet ${vI+1} of ${n} in the trace · ${esc(EX.job)} · ${esc(EX.file.replace('.vsdx',''))}</span><br><span class="path" tabindex="0" data-copy="${esc(EX.path)}" title="Click to copy the full path">${esc(EX.path)}</span>`;
-  $('#wait').hidden=false; cv.innerHTML='';
-  let txt=cache[v.key]; if(!txt){try{txt=await (await fetch('svg/'+v.key+'.svg')).text(); cache[v.key]=txt;}catch(_){ $('#wait').textContent='Could not load this sheet'; return;}}
-  if(EX.views[vI]!==v) return;
-  cv.innerHTML=txt; $('#wait').hidden=true;
-  const svg=cv.querySelector('svg'); const vb=(svg.getAttribute('viewBox')||'0 0 1224 792').split(/[\s,]+/).map(Number);
-  VW=vb[2]; VH=vb[3]; svg.removeAttribute('width'); svg.removeAttribute('height'); cv.style.width=VW+'px'; cv.style.height=VH+'px';
-  const NS='http://www.w3.org/2000/svg';
-  v.hl.forEach(h=>{ const grp=svg.querySelector(`[data-s="${h.id}"]`); if(!grp) return;
-    grp.querySelectorAll('path,line,polyline,polygon,rect,ellipse,circle').forEach(el=>{ const cs=getComputedStyle(el);
-      if(cs.stroke==='none'||cs.visibility==='hidden') return;
-      el.style.stroke='#e8590c'; el.style.strokeWidth=Math.max(parseFloat(cs.strokeWidth)||0,.9)+'px';
-      if(h.inf){el.style.strokeDasharray='3 2'; el.style.strokeOpacity='.55';} }); });
-  const g=document.createElementNS(NS,'g'); g.setAttribute('pointer-events','none');
-  v.hl.forEach(h=>{ if(!h.b||h.k==='cab') return; const r=document.createElementNS(NS,'rect'), p=h.k==='dev'?5:3;
-    r.setAttribute('x',h.b[0]-p); r.setAttribute('y',h.b[1]-p); r.setAttribute('width',h.b[2]+2*p); r.setAttribute('height',h.b[3]+2*p);
-    r.setAttribute('fill',h.k==='dev'?'rgba(232,89,12,.10)':'none'); r.setAttribute('stroke','#e8590c'); r.setAttribute('stroke-width',h.k==='dev'?2:1.2);
-    if(h.inf){r.setAttribute('stroke-dasharray','4 3'); r.setAttribute('stroke-opacity','.5');} g.appendChild(r);});
-  svg.appendChild(g); ghost(svg,v); FULL=true; applyMode(); focusBox();
-}
-/* Traced shapes draw in full; every other shape on the sheet shows only as a faint outline until "Load full sheet"
-   (pressed again on each sheet of the trace). Styles go through the CSSOM, which the artifact's CSP allows. */
-let FULL=true;
-function ghost(svg,v){
-  const NS='http://www.w3.org/2000/svg', keep=new Set(v.hl.map(h=>String(h.id))), gg=document.createElementNS(NS,'g'), rest=[];
-  gg.setAttribute('pointer-events','none');
-  const inv=svg.getScreenCTM().inverse();
-  svg.querySelectorAll('[data-s]').forEach(el=>{ if(keep.has(el.dataset.s)) return; rest.push(el);
-    let bb; try{bb=el.getBBox();}catch(_){return;} if(bb.width<.5&&bb.height<.5) return;
-    const m=inv.multiply(el.getScreenCTM());
-    const P=[[bb.x,bb.y],[bb.x+bb.width,bb.y],[bb.x,bb.y+bb.height],[bb.x+bb.width,bb.y+bb.height]].map(([x,y])=>new DOMPoint(x,y).matrixTransform(m));
-    const xs=P.map(p=>p.x), ys=P.map(p=>p.y), r=document.createElementNS(NS,'rect');
-    r.setAttribute('x',Math.min(...xs)); r.setAttribute('y',Math.min(...ys));
-    r.setAttribute('width',Math.max(...xs)-Math.min(...xs)); r.setAttribute('height',Math.max(...ys)-Math.min(...ys));
-    r.setAttribute('fill','none'); r.setAttribute('stroke','#8f98a3'); r.setAttribute('stroke-opacity','.55'); r.setAttribute('stroke-width','.45');
-    gg.appendChild(r); });
-  svg.insertBefore(gg,svg.lastChild); svg._rest=rest; svg._gg=gg;
-}
-function applyMode(){
-  const b=$('#full'), svg=cv.querySelector('svg'); b.textContent=FULL?'Traced only':'Load full sheet'; b.setAttribute('aria-pressed',String(FULL));
-  if(!svg||!svg._rest) return; svg._rest.forEach(el=>{el.style.display=FULL?'':'none';}); svg._gg.style.display=FULL?'none':'';
-}
-$('#full').onclick=()=>{FULL=!FULL; applyMode();};
-function apply(){cv.style.transform=`translate(${TX}px,${TY}px) scale(${S})`; $('#pct').textContent=Math.round(S*100)+'%';}
-function fit(){const w=stage.clientWidth,h=stage.clientHeight; FIT=Math.min((w-24)/VW,(h-24)/VH); S=FIT; TX=(w-VW*S)/2; TY=(h-VH*S)/2; apply();}
-function focusBox(){const v=EX.views[vI], b=v.focus; if(!b){fit();return;}
-  const w=stage.clientWidth,h=stage.clientHeight, pad=Math.max(b[2],b[3])*.9+60;
-  fit(); S=Math.min(4,Math.max(FIT,Math.min(w/(b[2]+2*pad),h/(b[3]+2*pad))));
-  TX=w/2-(b[0]+b[2]/2)*S; TY=h/2-(b[1]+b[3]/2)*S; apply();}
-function zoomAt(f,cx,cy){const ns=Math.min(12,Math.max(FIT*.5,S*f)); f=ns/S; TX=cx-(cx-TX)*f; TY=cy-(cy-TY)*f; S=ns; apply();}
-const mid=()=>[stage.clientWidth/2,stage.clientHeight/2];
-stage.addEventListener('wheel',e=>{e.preventDefault(); const r=stage.getBoundingClientRect(), d=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?400:1); zoomAt(Math.exp(-d*.0015),e.clientX-r.left,e.clientY-r.top);},{passive:false});
-let pts={}, last=null;
-const pinch=()=>{const k=Object.keys(pts); if(k.length<2) return null; const a=pts[k[0]],b=pts[k[1]]; return {d:Math.hypot(a.x-b.x,a.y-b.y),x:(a.x+b.x)/2,y:(a.y+b.y)/2};};
-stage.addEventListener('pointerdown',e=>{stage.setPointerCapture(e.pointerId); const r=stage.getBoundingClientRect(); pts[e.pointerId]={x:e.clientX-r.left,y:e.clientY-r.top}; last=pinch(); stage.classList.add('drag');});
-stage.addEventListener('pointermove',e=>{const p=pts[e.pointerId]; if(!p) return; const r=stage.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top;
-  if(Object.keys(pts).length===1){TX+=x-p.x; TY+=y-p.y; p.x=x; p.y=y; apply();} else {p.x=x; p.y=y; const q=pinch(); if(last&&q){TX+=q.x-last.x; TY+=q.y-last.y; zoomAt(q.d/last.d,q.x,q.y);} last=q;}});
-const up=e=>{delete pts[e.pointerId]; last=pinch(); if(!Object.keys(pts).length) stage.classList.remove('drag');};
-stage.addEventListener('pointerup',up); stage.addEventListener('pointercancel',up);
-stage.addEventListener('dblclick',e=>{const r=stage.getBoundingClientRect(); if(Math.abs(S-FIT)<.01) zoomAt(2.5,e.clientX-r.left,e.clientY-r.top); else fit();});
-$('#zi').onclick=()=>zoomAt(1.25,...mid()); $('#zo').onclick=()=>zoomAt(.8,...mid()); $('#zf').onclick=fit; $('#zd').onclick=focusBox;
-$('#vprev').onclick=()=>{if(vI>0){vI--; showView();}}; $('#vnext').onclick=()=>{if(vI<EX.views.length-1){vI++; showView();}};
-$('#lbx').onclick=closeLB;
-$('#lbc').addEventListener('click',e=>{const p=e.target.closest('.path'); if(p) copy(p);});
-document.addEventListener('keydown',e=>{
-  if(lb.hidden){ if(e.key==='Escape'&&cur) closePanel(); return; }
-  if(e.key==='Escape') closeLB(); else if(e.key==='+'||e.key==='=') zoomAt(1.25,...mid()); else if(e.key==='-') zoomAt(.8,...mid());
-  else if(e.key==='0') fit(); else if(e.key==='ArrowRight') $('#vnext').click(); else if(e.key==='ArrowLeft') $('#vprev').click();});
-window.addEventListener('resize',()=>{if(!lb.hidden) focusBox();});
+/* ---------- sheet viewer: the Jobs tab's viewer opens the example at its sheet, boxes drawn (#3) ---------- */
+function openSheet(m,i){(window.top||window).location.href='/jobs/#fx/'+encodeURIComponent(m)+'/'+i;}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&cur) closePanel();});
 }
 </script>
 </body>

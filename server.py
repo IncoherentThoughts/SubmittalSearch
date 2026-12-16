@@ -15,16 +15,19 @@ Routes
   /catalog.json          <parts_tool>/data/catalog.json, served after the parts tool's freshness check has run
   /api/health            {"app": "sd-browser"}
   /api/tags              GET: [{k, t:[...]}];  PUT {k, t:[...]}: set one entry (empty t deletes it)
+  /jobs/                 ui/jobs/ (Jobs tab: job list, TOC, sheet viewer)
+  /api/jobs..., /jobs-data/...   the job library, read-only: see jobsapi.py
   /api/search            GET ?q=&scope=&job=&section=&sheet=&together=&limit=  (engine/search_api.py)
 """
 import email.utils, json, mimetypes, os, socket, subprocess, sys, threading, time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
-from urllib.parse import urlsplit, unquote
-
-from engine import search_api
+from urllib.parse import urlsplit, unquote, parse_qs
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 UI = os.path.join(HERE, 'ui')
+sys.path.insert(0, HERE)                          # -I leaves the script's folder off sys.path
+import jobsapi  # noqa: E402
+from engine import search_api  # noqa: E402
 mimetypes.add_type('text/javascript', '.js')
 mimetypes.add_type('image/svg+xml', '.svg')
 mimetypes.add_type('image/webp', '.webp')
@@ -45,6 +48,7 @@ def load_config(path):
 
 
 CFG = None
+JOBS = None           # jobsapi.Jobs, set in main()
 TAGS_LOCK = threading.Lock()
 PARTS_READY = threading.Event()
 PARTS_NOTE = {'status': 'pending'}
@@ -182,6 +186,12 @@ class Handler(BaseHTTPRequestHandler):
             return os.path.join(sf, 'logo.svg')
         if path.endswith('-scene.html') and path.count('/') == 1:
             return inside(sf, path[1:])
+        if path in ('/jobs', '/jobs/'):
+            return os.path.join(UI, 'jobs', 'index.html')
+        if path.startswith('/jobs/'):
+            return inside(os.path.join(UI, 'jobs'), path[6:])
+        if path.startswith('/jobs-data/'):
+            return JOBS.data_file(path[11:])
         if path.startswith('/fonts/'):
             return inside(os.path.join(d, 'fonts'), path[7:])
         if path == '/catalog.json':
@@ -200,6 +210,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/tags':
             with TAGS_LOCK:
                 return self.send_json(read_tags())
+        if path.startswith('/api/jobs'):
+            return self.jobs_api(path, parse_qs(urlsplit(self.path).query), head)
         f = self.route(path)
         if path == '/fonts/fonts.css' and (f is None or not os.path.isfile(f)):
             self.send_response(200)                    # no local fonts: system fallbacks in the page's font stacks
@@ -208,6 +220,15 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             return
         return self.send_file(f, head)
+
+    def jobs_api(self, path, q, head):
+        if path == '/api/jobs':
+            return self.send_file(JOBS.index_path(), head)
+        if path == '/api/jobs/fx':
+            r = JOBS.fx_example((q.get('m') or [''])[0], (q.get('ex') or ['0'])[0])
+        else:
+            r = JOBS.manifest(path[len('/api/jobs/'):]) if path.startswith('/api/jobs/') else None
+        return self.send_json(r) if r is not None else self.send_error(404)
 
     def do_HEAD(self):
         return self.do_GET(head=True)
@@ -239,7 +260,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    global CFG
+    global CFG, JOBS
     args = sys.argv[1:]
     cfg = os.path.join(HERE, 'config.local.json')
     if args[:1] == ['--config'] and len(args) > 1:
@@ -248,6 +269,7 @@ def main():
         sys.exit(f'missing {cfg}: copy config.example.json to config.local.json and set the paths')
     CFG = load_config(cfg)
     os.makedirs(CFG['data_dir'], exist_ok=True)
+    JOBS = jobsapi.Jobs(CFG['data_dir'], CFG.get('source_root', ''))
     threading.Thread(target=parts_check, daemon=True).start()
     search_api.warm(CFG['data_dir'])
     ThreadingHTTPServer.allow_reuse_address = False   # on Windows, reuse would let a second copy share the port

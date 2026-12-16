@@ -10,7 +10,7 @@ Nothing opens Visio when you use it: every sheet is pre-rendered.
 
 ## Status
 Phase 1 (port): the Shape Finder (Shapes, Parts, Field examples tabs) runs from a local server with local data.
-Next: the UI prototype (#12), then the job browser.
+Phase 2: the **Jobs** tab (`/jobs/`): job list, TOC, one-sheet viewer; field examples open there with their boxes.
 
 ## Start
 Double-click the **SubmittalSearch** shortcut (Desktop or Start menu). It opens `http://localhost:8790/`,
@@ -31,6 +31,8 @@ Requires Python 3.10+ (standard library only).
    - `parts_tool`: the parts tool folder. Its `data/catalog.json` is served as-is, after the tool's
      `catalog.py check` has run (once per server start).
    - `port` (default 8790); `python` (optional; defaults to the interpreter running the server).
+   - `source_root` (optional): the folder holding the job drawing folders. Only used to build the drawing path
+     the Jobs viewer copies on click; the app never opens or writes there.
 2. Fill the data folder. The first time, split a saved copy of the old hosted page into it:
    `python -I tools/import_page.py <saved index.html> <data_dir>/shapefinder`
 3. Create the shortcuts: `powershell -NoProfile -ExecutionPolicy Bypass -File tools/make_shortcuts.ps1`
@@ -50,6 +52,12 @@ This repo holds code only. Everything below lives in `data_dir` and is never com
 | `jobs/` | Job library: per-job manifest, sheet SVGs, thumbnail; `index.json`. Built by `pipeline/` |
 | `report.md`, `_render/` | Library build report; render logs |
 | `search/`, `mates/`, `synonyms/` | Search index, cable mates and synonym list, built by `engine/` |
+
+## Jobs tab
+`ui/jobs/` (served at `/jobs/`), data through `jobsapi.py`, read-only. Deep links: `#<job>` (TOC),
+`#<job>/<section>/<sheet>` (a sheet), plus `/fx/<shape type>/<n>` for a field example's boxes.
+Keys: `←` `→` sheet (across sections), `F` fullscreen, `0` fit, `+` `-` zoom, `T` sheets panel, `/` filter, `Esc` up.
+`ui/jobs/sheetview.js` is the pan / zoom sheet stage with an overlay for boxes, shared with search and mates.
 
 ## Job library pipeline
 `pipeline/` renders the sheets the library still needs (hidden Visio, 2 at a time) and builds `jobs/`:
