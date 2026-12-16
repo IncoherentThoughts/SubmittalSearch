@@ -1,0 +1,19 @@
+/* Jump to mate (#4): the mate bar, the selected cable and the mate flash, in the Mate colour role. */
+.mate-bar{position:absolute;left:12px;bottom:12px;z-index:2;display:flex;align-items:center;gap:8px;max-width:calc(100% - 24px);
+  padding:6px 6px 6px 10px;border-radius:var(--r);background:var(--mate);color:var(--cream);font-size:13px;
+  box-shadow:0 8px 24px -12px var(--shc);cursor:default}
+.mate-bar[hidden]{display:none}
+.mate-bar button{padding:4px 8px;border-radius:4px;white-space:nowrap}
+.mate-bar button:hover{background:color-mix(in srgb,var(--cream) 16%,transparent)}
+.mate-bar .mb-tag{font:500 12px/1 var(--mono)}
+.mate-bar .mb-go{font-weight:600;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.mate-bar .mb-go i{font-style:normal;font-weight:400;opacity:.8;margin-left:4px}
+.mate-bar .mb-k,.mate-bar .mb-back{font:500 10.5px/1 var(--mono);letter-spacing:.06em}
+.mate-bar .mb-k{margin-left:6px;padding:2px 4px;border:1px solid color-mix(in srgb,var(--cream) 45%,transparent);border-radius:3px}
+.mate-bar .mb-back{text-transform:uppercase;border-right:1px solid color-mix(in srgb,var(--cream) 30%,transparent);border-radius:4px 0 0 4px}
+.mate-bar .mb-unk{font-weight:600}
+.mate-bar .mb-hint{font:500 12px/1 var(--mono);opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mate-bar .mb-x{font-size:16px;line-height:1;padding:3px 8px}
+.sv-box.mate-sel{stroke-width:1.6;stroke-dasharray:4 2}
+.sv-box.mate-flash{animation:mate-flash .65s ease-out 4}
+@keyframes mate-flash{0%{stroke-width:12;stroke-opacity:.15;fill-opacity:.35}70%{stroke-opacity:1;fill-opacity:.12}100%{stroke-width:2.4;fill-opacity:.12}}

@@ -4,7 +4,8 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from engine import sheets  # noqa: E402
-from engine.build_mates import job_mates  # noqa: E402
+import tempfile  # noqa: E402
+from engine.build_mates import job_mates, check_targets, summary, svg_shape_ids  # noqa: E402
 
 
 def cable(sid, uid, mate, cls='Cable', **extra):
@@ -77,6 +78,41 @@ class Mates(unittest.TestCase):
         m, _ = job_mates(JOB, IDX, in_library={self.p1})
         self.assertFalse(m[self.p1]['12']['mate']['in_library'])
         self.assertTrue(m[self.p1]['10']['mate']['in_library'])
+
+
+class Targets(unittest.TestCase):
+    def setUp(self):
+        self.m, self.c = job_mates(JOB, IDX, excluded={'02 - Old copy.vsdx'})
+        self.p1 = sheets.sheet_key(JOB, '01 - Plant.vsdx', '1')
+        self.p2 = sheets.sheet_key(JOB, '01 - Plant.vsdx', '2')
+
+    def test_found_only_when_sheet_has_the_shape(self):
+        ids = {self.p1: {'10', '11', '12'}, self.p2: {'21'}}          # page 2's render lacks shape 20 (stale)
+        t = check_targets(self.m, ids.get)
+        self.assertTrue(self.m[self.p1]['10']['mate']['found'])
+        self.assertFalse(self.m[self.p1]['12']['mate']['found'])
+        self.assertEqual(t, {'resolved': 3, 'target-missing': 1})
+
+    def test_sheet_not_in_library_is_missing(self):
+        m, _ = job_mates(JOB, IDX, excluded={'02 - Old copy.vsdx'}, in_library={self.p2})
+        t = check_targets(m, lambda k: {'10', '11', '12', '20'})
+        self.assertFalse(m[self.p1]['10']['mate']['found'])
+        self.assertTrue(m[self.p1]['12']['mate']['found'])
+        self.assertEqual(t['resolved'], 1)
+
+    def test_summary(self):
+        c = self.c + check_targets(self.m, lambda k: {'10', '11', '12', '20'})
+        r = summary(c)
+        self.assertEqual((r['cables'], r['resolved'], r['unresolved'], r['dangling'], r['stale'], r['no_mate_id']),
+                         (7, 4, 3, 1, 1, 1))
+
+    def test_svg_shape_ids(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, 'a.svg')
+            with open(p, 'w', encoding='utf-8') as f:
+                f.write('<svg><g data-s="5"><g data-s="6"/></g><g data-m="7"/></svg>')
+            self.assertEqual(svg_shape_ids(p), {'5', '6'})
+            self.assertIsNone(svg_shape_ids(os.path.join(d, 'none.svg')))
 
 
 if __name__ == '__main__':
