@@ -62,7 +62,7 @@
         ${key(`${k("F")}`, "fullscreen")}
         ${key(`${k("T")}`, "show / hide the sheets panel")}
         ${key(`${k("Esc")}`, "up: sheet → contents → all jobs")}
-        <p class="gd-p gd-note">Drag to pan, wheel to zoom, double-click to zoom in or fit.</p>`)}
+        <p class="gd-p gd-note">Drag to pan, wheel to zoom, double-click to zoom in or fit. Hold Shift to select text: Shift+drag, or Shift+double-click a word.</p>`)}
       ${sec("Cable mates", `
         <p class="gd-p">Click a cable end to see where its mate is.</p>
         ${key(`${k("M")}`, "go to the mate")}

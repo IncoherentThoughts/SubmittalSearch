@@ -16,7 +16,7 @@
     prev: '<path d="M10 3 5 8l5 5"/>', next: '<path d="m6 3 5 5-5 5"/>', back: '<path d="M7 4 3 8l4 4M3 8h10"/>',
     grid: '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx=".8"/><rect x="9" y="2.5" width="4.5" height="4.5" rx=".8"/><rect x="2.5" y="9" width="4.5" height="4.5" rx=".8"/><rect x="9" y="9" width="4.5" height="4.5" rx=".8"/>',
     list: '<path d="M2 4h12M2 8h12M2 12h12"/>', toc: '<rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M6 2.5v11"/>',
-    fit: '<path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/>', full: '<path d="M6 2H2v4M14 6V2h-4M10 14h4v-4M2 10v4h4"/>',
+    fit: '<rect x="1.5" y="3" width="13" height="10" rx="1"/><path d="M4 8h8M6 6 4 8l2 2M10 6l2 2-2 2"/>', full: '<path d="M6 2H2v4M14 6V2h-4M10 14h4v-4M2 10v4h4"/>',
     plus: '<path d="M8 3v10M3 8h10"/>', minus: '<path d="M3 8h10"/>', x: '<path d="m4 4 8 8M12 4l-8 8"/>',
     roll: '<path d="M13 8a5 5 0 1 1-1.5-3.5M13 2v3h-3"/>', search: '<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/>',
     sun: '<circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/>',
@@ -122,13 +122,15 @@
     if (!S.grid) return `<div class="jlist"><div class="jrow jhead"><span>Job</span><span>No.</span><span>Design</span><span>PM</span><span>First issued</span><span>Sheets</span></div>${L.map(jrow).join("")}</div>`;
     return `<div class="jgrid">${L.map((j, i) => jcard(j, i === 0 && !S.jf.trim() && S.sort === "new")).join("")}</div>`;
   }
+  const KEYS = [[["/"], "filter"], [["Enter"], "search"], [["n", "N"], "next / previous hit"], [["←", "→"], "previous / next sheet"],
+    [["F"], "fullscreen"], [["0"], "fit"], [["T"], "sheets panel"], [["Esc"], "up"], [["?"], "guide"]];
   function listBody() {
     const L = visibleJobs(), sh = L.reduce((a, j) => a + (j.sheets || 0), 0);
     const newest = [...JOBS].sort(SORT.new).slice(0, 5);
     return `<main class="body list"><div class="cell jobsgrid scroll" id="jobs">${jobsHTML()}</div>
       <aside class="col">${Guide.cell() ?? Refresh.cell() ?? `${Search.listBand() ?? `<div class="cell band pad"><div class="lab">Jobs</div><div class="stat" id="nj">${L.length}</div><div style="font-size:13px;opacity:.9" id="ns">${sh.toLocaleString()} sheets</div></div>`}
         <div class="cell pad newest"><div class="lab" style="margin-bottom:10px">Newest</div>${newest.map(j => `<button type="button" data-href="#${j.id}" class="ell">${esc(j.name)}</button>`).join("")}</div>
-        <div class="cell pad grow"><div class="lab" style="margin-bottom:10px">Keys</div><div class="muted" style="font-size:13px;line-height:2"><span class="kbd">/</span> filter · <span class="kbd">Enter</span> search · <span class="kbd">n</span> <span class="kbd">N</span> hit · <span class="kbd">←</span> <span class="kbd">→</span> sheet · <span class="kbd">F</span> fullscreen · <span class="kbd">0</span> fit · <span class="kbd">T</span> sheets panel · <span class="kbd">Esc</span> up · <span class="kbd">?</span> guide</div></div>`}</aside></main>`;
+        <div class="cell pad"><div class="lab" style="margin-bottom:10px">Keys</div><div class="keys">${KEYS.map(([ks, t]) => `<span class="ks">${ks.map(k => `<span class="kbd">${k}</span>`).join("")}</span><span>${t}</span>`).join("")}</div></div>`}</aside></main>`;
   }
 
   /* ---------------- job: TOC + details ---------------- */
@@ -139,8 +141,8 @@
       const sheets = words.length ? s.sheets.filter(x => words.every(w => (x.label + " " + s.label).toLowerCase().includes(w))) : s.sheets;
       if (!sheets.length) return "";
       const open = wide || words.length || sheets.some(x => x.key === S.key) || !S.key;
-      return `<details${open ? " open" : ""}><summary><span class="ell">${esc(s.label)}</span>${s.saved ? `<span class="sv" title="Drawing last saved">${esc(s.saved)}</span>` : ""}<span class="c">${sheets.length}</span></summary>${sheets.map(x =>
-        `<button class="sh${x.key === S.key ? " on" : ""}${fxKeys.has(x.key) ? " fx" : ""}" type="button" data-href="${sheetHash(S.id, x.key, S.fx)}"${x.key === S.key ? ' aria-current="true"' : ""}><span class="n">${esc(x.number || "")}</span><span>${esc(x.name || x.label)}${Search.tocBadge(x.key)}</span></button>`).join("")}</details>`;
+      return `<details${open ? " open" : ""}><summary><span class="ell">${esc(s.label)}</span>${Search.tocBadge(s)}${s.saved ? `<span class="sv" title="Drawing last saved">${esc(s.saved)}</span>` : ""}<span class="c">${sheets.length}</span></summary>${sheets.map(x =>
+        `<button class="sh${x.key === S.key ? " on" : ""}${fxKeys.has(x.key) ? " fx" : ""}" type="button" data-href="${sheetHash(S.id, x.key, S.fx)}"${x.key === S.key ? ' aria-current="true"' : ""}><span class="n">${esc(x.number || "")}</span><span>${esc(x.name || x.label)}</span>${Search.tocBadge(x.key)}</button>`).join("")}</details>`;
     }).join("");
     return `<div class="toc${wide ? " tocwide" : ""}" id="toc">${secs || '<p class="empty">No sheet matches.</p>'}</div>`;
   }
@@ -151,7 +153,7 @@
       ${row("Job no.", cp(m.number))}${row("Design", esc(m.design_engineer || ""))}${row("PM", esc(m.project_manager || ""))}
       ${row("Issued", esc(m.first_issued || ""))}${m.latest_issued && m.latest_issued !== m.first_issued ? row("Latest", esc(m.latest_issued)) : ""}
       ${row("Status", m.in_progress ? "In progress" : "")}${row("Saved", esc(m.last_saved || ""))}${row("Sheets", String(m.sheets ?? flat(m).length))}
-      ${x ? `<span class="sep"></span>${row("Drawing", cp(x.sec.source || x.sec.file, x.sec.file))}${row("Sheet", cp(x.name || x.label))}${row("Number", esc(x.number || ""))}${row("Saved", esc(x.sec.saved || ""))}` : ""}
+      ${x ? `<span class="sep"></span>${row("Drawing", cp(x.sec.source || x.sec.file, x.sec.file))}${row("Sheet", esc(x.name || x.label))}${row("Number", esc(x.number || ""))}${row("Saved", esc(x.sec.saved || ""))}` : ""}
       </dl>${x && !x.sec.source ? '<p class="muted" style="font-size:12px;margin:12px 0 0">Set <span class="mono">source_root</span> in the config to copy the full drawing path.</p>' : ""}</div>`;
   }
   function fxHTML() {
@@ -161,7 +163,7 @@
       <div class="fxl">${f.views.map((v, i) => `<button type="button" class="${v.key === S.key ? "on" : ""}" data-href="${sheetHash(S.id, v.key, S.fx)}"><i>${i + 1}</i><span>${esc(v.page)}</span></button>`).join("")}</div></div>`;
   }
   function tocBody(m) {
-    return `<main class="body toc"><div class="cell scroll"><div class="ch">${ib("back", "home", "All jobs (Esc)")}<b class="ell">${esc(m.name)}</b><span class="muted mono" style="font-size:12px">${esc(m.number || "")}</span><span style="flex:1"></span><span class="muted" style="font-size:12.5px">${m.sections.length} drawings · ${flat(m).length} sheets</span></div>${tocHTML(m, true)}</div>
+    return `<main class="body contents"><div class="cell scroll"><div class="ch">${ib("back", "home", "All jobs (Esc)")}<b class="ell">${esc(m.name)}</b><span class="muted mono" style="font-size:12px">${esc(m.number || "")}</span><span style="flex:1"></span><span class="muted" style="font-size:12.5px">${m.sections.length} drawings · ${flat(m).length} sheets</span></div>${tocHTML(m, true)}</div>
       <aside class="col">${Guide.cell() ?? Refresh.cell() ?? detailsHTML(m, null) + Search.panel()}</aside></main>`;
   }
   function sheetBody(m) {
@@ -179,7 +181,7 @@
     const m = man();
     let body = "";
     if (S.view === "list") body = listBody();
-    else if (!m) body = `<main class="body toc"><div class="cell"><p class="empty">${esc(ERR || "Loading…")}</p></div></main>`;
+    else if (!m) body = `<main class="body contents"><div class="cell"><p class="empty">${esc(ERR || "Loading…")}</p></div></main>`;
     else body = S.view === "toc" ? tocBody(m) : sheetBody(m);
     $("#app").innerHTML = header() + body;
     Search.rendered();
@@ -206,8 +208,7 @@
     if (!f || f.job_id !== S.id || !view.svg) return;
     const v = f.views.find(v => v.key === S.key); if (!v) return;
     const col = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
-    for (const h of v.hl) view.strokeShape(h.id, col, { dash: !!h.inf });
-    view.boxes(v.hl.filter(h => h.b && h.k !== "cab").map(h => ({ b: h.b, fill: h.k === "dev", pad: h.k === "dev" ? 5 : 3, dash: !!h.inf })), "fx");
+    view.boxes(v.hl.map(h => ({ b: h.b || view.shapeBox(h.id), color: col, pad: h.k === "dev" ? 5 : 3, dash: !!h.inf })).filter(x => x.b), "fx");   // outlines only
     if (v.focus) view.zoomTo(v.focus, 0.5);
   }
 

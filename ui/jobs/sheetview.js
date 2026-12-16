@@ -4,10 +4,11 @@
  *   const v = new SheetView(hostEl, {onShapeClick(hit, event)});
  *   await v.load(url)           fetch + show one sheet (only that sheet); resolves false if it failed or was superseded
  *   v.fit()  v.zoomTo([x,y,w,h], frac)  v.zoomBy(f)  v.fullscreen()
- *   v.boxes(list)               draw boxes in sheet units: {b:[x,y,w,h], cls, color, fill, pad, dash}
+ *   v.boxes(list)               outline boxes around sheet-unit boxes: {b:[x,y,w,h], cls, color, pad, dash}
  *   v.veil(list, strength)      dim everything outside the given boxes under the page colour (search hits)
  *   v.shapeBox(id)              [x,y,w,h] of the shape whose data-s (or data-m) is id, in sheet units
- *   v.strokeShape(id, color)    recolour a shape's own linework (cables)
+ * Highlights never restyle the drawing itself: they are outlines on the overlay, drawn in screen pixels (padding,
+ * corner, stroke and dash stay the same size at any zoom; --zs = 1 / scale), so they stay fine when zoomed in.
  *   v.view() / v.setView(s)     pan / zoom state, to come back to (mate Back)
  * Shape ids: the slimmed SVGs keep Visio ids as data-s (shape) / data-m (master).
  */
@@ -119,15 +120,6 @@
       g = g.closest("[data-s],[data-m]");
       return g && this.svg.contains(g) ? { id: sid(g), el: g } : null;
     }
-    strokeShape(id, color, opts = {}) {
-      const g = this.findShape(id); if (!g) return;
-      g.querySelectorAll("path,line,polyline,polygon,rect,ellipse,circle").forEach(el => {
-        const cs = getComputedStyle(el);
-        if (cs.stroke === "none" || cs.visibility === "hidden") return;
-        el.style.stroke = color; el.style.strokeWidth = Math.max(parseFloat(cs.strokeWidth) || 0, 0.9) + "px";
-        if (opts.dash) { el.style.strokeDasharray = "3 2"; el.style.strokeOpacity = ".55"; }
-      });
-    }
 
     /* ---- overlay: named layers so search, mates and examples can draw independently ---- */
     layer(name) {
@@ -142,41 +134,70 @@
     boxes(list, name = "boxes") {
       const g = this.layer(name); g.innerHTML = "";
       for (const x of list) {
-        const p = x.pad ?? 3, [a, b, c, d] = x.b, r = document.createElementNS(NS, "rect");
-        r.setAttribute("x", a - p); r.setAttribute("y", b - p); r.setAttribute("width", c + 2 * p); r.setAttribute("height", d + 2 * p);
-        r.setAttribute("rx", 2); r.setAttribute("class", "sv-box " + (x.cls || ""));
+        const r = document.createElementNS(NS, "rect");
+        this._frame(r, x.b, x.pad ?? 3);
+        r.setAttribute("class", "sv-box " + (x.cls || ""));
         if (x.color) r.style.setProperty("--c", x.color);
-        if (x.fill) r.classList.add("fill");
         if (x.dash) r.classList.add("dash");
         g.append(r);
       }
     }
+    _frame(r, [a, b, c, d], p) {   // sheet-unit box grown by p screen pixels, corner 2 screen pixels
+      for (const [k, v] of [["x", a], ["y", b], ["width", c], ["height", d]]) r.setAttribute(k, v);   // fallback: unpadded
+      const z = n => `var(--zs,1) * ${n}px`;
+      r.style.cssText = `x:calc(${a}px - ${z(p)});y:calc(${b}px - ${z(p)});width:calc(${c}px + ${z(2 * p)});height:calc(${d}px + ${z(2 * p)});rx:calc(${z(2)})`;
+    }
     veil(list, strength = 0.5, name = "veil") {
       const g = this.layer(name); g.innerHTML = "";
       if (!list.length) return;
-      const id = "sv-m-" + Math.random().toString(36).slice(2, 8), P = 3, big = 'x="-99999" y="-99999" width="299999" height="299999"';
-      g.innerHTML = `<defs><mask id="${id}"><rect ${big} fill="#fff"/>${list.map(x => { const [a, b, c, d] = x.b;
-        return `<rect x="${a - P}" y="${b - P}" width="${c + 2 * P}" height="${d + 2 * P}" rx="2" fill="#000"/>`; }).join("")}</mask></defs>
-        <rect ${big} class="sv-veil" fill-opacity="${strength}" mask="url(#${id})"/>`;
+      const id = "sv-m-" + Math.random().toString(36).slice(2, 8), big = 'x="-99999" y="-99999" width="299999" height="299999"';
+      g.innerHTML = `<defs><mask id="${id}"><rect ${big} fill="#fff"/></mask></defs><rect ${big} class="sv-veil" fill-opacity="${strength}" mask="url(#${id})"/>`;
+      const m = g.querySelector("mask");
+      for (const x of list) { const r = document.createElementNS(NS, "rect"); this._frame(r, x.b, x.pad ?? 3); r.setAttribute("fill", "#000"); m.append(r); }
       this.ov.prepend(g);
     }
 
     /* ---- input ---- */
+    /* Text: a drag always pans and never selects (the stage is user-select:none and pointerdown is
+     * cancelled, so the browser starts no native selection or text drag). Hold Shift to select text:
+     * .sel turns selection back on, Shift+drag selects, Shift+double-click selects a word. */
+    /* Cursor: Windows "hide pointer while typing" hides the mouse pointer on each key press while a text
+     * box has focus, and only a real mouse move shows it again; wheel events don't. After Enter / n in the
+     * search box, wheel-zooming the sheet left the pointer hidden. Wheel and press on the sheet now move
+     * focus to the stage, so later keys (n, +, arrows) no longer go to a text box and no longer hide it. */
+    _takeFocus() {
+      const a = document.activeElement;
+      if (a && a !== this.el && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) this.el.focus({ preventScroll: true });
+    }
     _wire() {
       const el = this.el; let d = null; const pts = new Map(); let pinch = null;
+      const sel = on => el.classList.toggle("sel", on);
+      document.addEventListener("keydown", e => { if (e.key === "Shift") sel(true); });
+      document.addEventListener("keyup", e => { if (e.key === "Shift") sel(false); });
+      window.addEventListener("blur", () => sel(false));
+      el.addEventListener("pointerenter", e => sel(e.shiftKey));
+      el.addEventListener("dragstart", e => e.preventDefault());
       el.addEventListener("wheel", e => {
-        e.preventDefault();
+        e.preventDefault(); this._takeFocus();
         const r = el.getBoundingClientRect(), dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
         this.zoomAt(Math.exp(-dy * 0.0015), e.clientX - r.left, e.clientY - r.top);
       }, { passive: false });
       el.addEventListener("pointerdown", e => {
         if (e.button) return;
+        if (e.shiftKey && e.pointerType === "mouse") {   // native text selection, starting here (not
+          sel(true); if (e.detail <= 1) getSelection().removeAllRanges();   // extended from an old one)
+          return;
+        }
+        e.preventDefault(); sel(false);   // no native selection / text drag; focus by hand instead
+        el.focus({ preventScroll: true }); getSelection().removeAllRanges();
         el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pts.size === 1) d = { x: e.clientX, y: e.clientY, ox: this.x, oy: this.y, moved: false };
         else { d = null; pinch = this._pinch(pts); }
       });
       el.addEventListener("pointermove", e => {
+        if (!e.buttons) sel(e.shiftKey);   // keep .sel in step with Shift (keyup may have gone elsewhere)
         if (!pts.has(e.pointerId)) return;
+        if (e.pointerType === "mouse" && !(e.buttons & 1)) { end(e); return; }   // button released where we never heard it
         pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pts.size > 1) {
           const q = this._pinch(pts), r = el.getBoundingClientRect();
@@ -188,13 +209,21 @@
         if (!d.moved && Math.abs(dx) + Math.abs(dy) > 4) { d.moved = true; el.classList.add("drag"); }
         if (d.moved) { this.x = d.ox + dx; this.y = d.oy + dy; this._apply(); }
       });
-      const up = e => {
-        pts.delete(e.pointerId); pinch = pts.size > 1 ? this._pinch(pts) : null;
+      const end = e => {
+        if (!pts.delete(e.pointerId)) return null;
+        pinch = pts.size > 1 ? this._pinch(pts) : null;
         const was = d; d = null; el.classList.remove("drag");
+        if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+        return was;
+      };
+      const up = e => {
+        const was = end(e);
         if (was && !was.moved && e.type === "pointerup" && this.opts.onShapeClick) this.opts.onShapeClick(this.shapeAt(e), e);
       };
       el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+      el.addEventListener("lostpointercapture", end);   // capture lost without an up: don't stay stuck in a drag
       el.addEventListener("dblclick", e => {
+        if (e.shiftKey) return;   // Shift+double-click selects a word
         const r = el.getBoundingClientRect();
         if (this.isFit()) this.zoomAt(2.5, e.clientX - r.left, e.clientY - r.top); else this.fit();
       });

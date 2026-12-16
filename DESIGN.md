@@ -42,7 +42,8 @@ at build time from sheets outside 01 Submittal, then fixed; a card action re-rol
 - Clicking a sheet loads **only that sheet**; the TOC docks to a collapsible left panel with the current sheet
   highlighted. Center: the sheet with pan / zoom (fullscreen available). Right panel: job details and search results.
 - ← / → (keys and buttons) go to the previous / next sheet, crossing section boundaries.
-- Details panel: click-to-copy (no toast) for the source drawing path and the sheet name, to open it in Visio by hand (Q20).
+- Details panel: click-to-copy (no toast) for the job number and the source drawing path, to open it in Visio by hand (Q20).
+  The sheet name is plain text.
   No "open in Visio" button.
 - Field examples open in this viewer at the right sheet, with their highlight boxes.
 
@@ -109,8 +110,8 @@ right panel: search syntax with one example each, highlight colors, keyboard sho
   go to a review list; only approved pairs are used. No guessing from initials alone (HP = heat pump vs horsepower).
 
 **Highlighting (Q10, Q25)**
-- On the sheet everything else dims under a 50% page-colour veil (medium strength, #12). Each hit gets a thick bright box that pulses once; the current hit
-  gets a heavier box and the view zooms to it.
+- On the sheet everything else dims under a 50% page-colour veil (medium strength, #12). Each hit gets a thin outline (constant in screen pixels at any zoom; the shape itself is never restyled) that pulses once; the current hit
+  gets a heavier outline and the view zooms to it. The TOC shows a hit count per sheet and a total per drawing.
 - One color per `+` part, shown as matching chips in the search bar: peach, teal, mauve, then more.
   A plain search is peach.
 - Enter / Shift+Enter (or `n` / `N`) step through hits, crossing sheets when the scope is wider than one page.
