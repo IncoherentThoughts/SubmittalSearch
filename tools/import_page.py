@@ -9,7 +9,7 @@ The hosted page was one HTML file with its data inlined. This writes, into <out 
             landing-scene title, stencil-source rows of the guide, the key of the organization's own stencil
             source in DATA.src). Edit it freely; the repo holds none of it.
 Also rename the landing scenes' theme message key to `sfTheme` by hand if they still use an older key.
-The UI code itself lives in ui/index.html and is not regenerated from the old page.
+The UI code itself lives in ui/index.html and ui/finder/, and is not regenerated from the old page.
 """
 import base64, html, json, os, re, sys
 

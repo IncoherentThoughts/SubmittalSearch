@@ -1,0 +1,28 @@
+/* Shapes tab (#26): shape cards on drawing-sheet tiles, the guide and the landing scene. */
+.finder .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:12px}
+.finder .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column;transition:border-color .3s ease}
+.finder .card:hover,.finder .card.open{border-color:var(--accent)}
+.finder .hit{all:unset;display:flex;flex-direction:column;cursor:pointer;flex:1}
+.finder .hit:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.finder .hit .more{display:flex;align-items:center;gap:4px;font-size:11.5px;color:var(--ink3);margin-top:4px}
+.finder .hit .more .chev{width:10px;height:10px;transition:transform .15s ease-out}
+.finder .hit[aria-expanded="true"] .more{color:var(--accent)}
+.finder .hit[aria-expanded="true"] .more .chev{transform:rotate(90deg)}
+.finder .card .path{border-top:1px solid var(--line);background:var(--hover);padding:8px 10px;display:grid;gap:6px;font-size:12px;overflow-wrap:anywhere}
+.finder .card .path .row{display:grid;gap:4px;justify-items:start}
+.finder .card .path .sep{color:var(--ink3)}
+.finder .pic{background:#fff;aspect-ratio:4/3;display:grid;place-items:center;padding:10px;border-bottom:1px solid var(--line);
+  background-image:linear-gradient(#e8edf3 1px,transparent 1px),linear-gradient(90deg,#e8edf3 1px,transparent 1px);background-size:12px 12px}
+.finder .pic img{max-width:100%;max-height:100%;object-fit:contain}
+.finder .pic .none{font-size:12px;color:#6c6a6a}
+.finder .cbody{padding:8px 10px 10px;display:grid;gap:3px;min-width:0}
+.finder .partlink{border-top:1px solid var(--line);padding:6px 10px;font-size:12px}
+.finder .quick{list-style:none;margin:8px 0 6px;padding:0;border-top:1px solid var(--line);columns:2 340px;column-gap:28px}
+.finder .quick li{break-inside:avoid;border-bottom:1px solid var(--line)}
+.finder .qk{width:100%;padding:8px 6px;text-align:left;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}
+.finder .qk:hover{background:var(--hover)}
+.finder .qk b{font:650 15px var(--sans);color:var(--accent);flex:none}
+.finder .qk span{font-size:12px;color:var(--ink3);overflow-wrap:anywhere;min-width:0}
+.finder .hero{height:100%;min-height:320px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.finder .mugscene{display:block;width:100%;height:100%;min-height:320px;border:0;background:transparent}
+@media (prefers-reduced-motion:reduce){.finder .hit .more .chev{transition:none}}
