@@ -17,6 +17,7 @@ Routes
   /api/tags              GET: [{k, t:[...]}];  PUT {k, t:[...]}: set one entry (empty t deletes it)
   /jobs/                 ui/jobs/ (Jobs tab: job list, TOC, sheet viewer)
   /api/jobs..., /jobs-data/...   the job library, read-only: see jobsapi.py
+  /api/mates/<job id>    cable mates for jump to mate (matesapi.py)
   /api/search            GET ?q=&scope=&job=&section=&sheet=&together=&limit=  (engine/search_api.py)
 """
 import email.utils, json, mimetypes, os, socket, subprocess, sys, threading, time
@@ -27,6 +28,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 UI = os.path.join(HERE, 'ui')
 sys.path.insert(0, HERE)                          # -I leaves the script's folder off sys.path
 import jobsapi  # noqa: E402
+import matesapi  # noqa: E402
 from engine import search_api  # noqa: E402
 mimetypes.add_type('text/javascript', '.js')
 mimetypes.add_type('image/svg+xml', '.svg')
@@ -49,6 +51,7 @@ def load_config(path):
 
 CFG = None
 JOBS = None           # jobsapi.Jobs, set in main()
+MATES = None          # matesapi.Mates, set in main()
 TAGS_LOCK = threading.Lock()
 PARTS_READY = threading.Event()
 PARTS_NOTE = {'status': 'pending'}
@@ -210,6 +213,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/tags':
             with TAGS_LOCK:
                 return self.send_json(read_tags())
+        if path.startswith('/api/mates/'):
+            r = MATES.job(path[len('/api/mates/'):])
+            return self.send_json(r) if r is not None else self.send_error(404)
         if path.startswith('/api/jobs'):
             return self.jobs_api(path, parse_qs(urlsplit(self.path).query), head)
         f = self.route(path)
@@ -260,7 +266,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    global CFG, JOBS
+    global CFG, JOBS, MATES
     args = sys.argv[1:]
     cfg = os.path.join(HERE, 'config.local.json')
     if args[:1] == ['--config'] and len(args) > 1:
@@ -270,6 +276,7 @@ def main():
     CFG = load_config(cfg)
     os.makedirs(CFG['data_dir'], exist_ok=True)
     JOBS = jobsapi.Jobs(CFG['data_dir'], CFG.get('source_root', ''))
+    MATES = matesapi.Mates(CFG['data_dir'])
     threading.Thread(target=parts_check, daemon=True).start()
     search_api.warm(CFG['data_dir'])
     ThreadingHTTPServer.allow_reuse_address = False   # on Windows, reuse would let a second copy share the port

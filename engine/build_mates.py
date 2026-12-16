@@ -2,6 +2,7 @@
 
 usage: python -I engine/build_mates.py         (paths from config.local.json)
 out:   <library>/mates/<job id>.json, <library>/mates/report.md, report.json
+       (report: per job, resolved = a jump target on a rendered sheet, unresolved = no target, by status)
 
 SystemDraw pairs a cable ("Cable") with its other end ("Cable Dup"): each holds User.ShapeMateID = the UniqueID of the
 other. Per drawing file the mate is looked up among the foreground pages of that same file:
@@ -10,7 +11,9 @@ other. Per drawing file the mate is looked up among the foreground pages of that
   stale-cross-file the GUID only exists in another drawing file of the job (a copied template): no jump target
   dangling         the GUID exists nowhere (page copied in SystemDraw): no jump target
   no-mate-id       the cable has no ShapeMateID
-Nothing is guessed: only same-page / cross-page records carry a jump target. Every record keeps the cable's own
+Nothing is guessed: only same-page / cross-page records carry a jump target. Each target is checked against the
+library: mate.in_library (the sheet was rendered) and mate.found (its SVG has the shape, data-s); a target failing
+either is counted "target-missing" and the viewer says "mate unknown" for it. Every record keeps the cable's own
 mate hints (MateGridLocation like "4.2,D2", MateConnectedDeviceTag, MateTerminalTag) for the "mate unknown" note.
 
 File layout: {"job", "id", "sheets": {<sheet key>: {<shape id>: record}}}; shape id = the top-level Visio shape ID,
@@ -19,6 +22,7 @@ the data-s attribute of the slimmed SVG.
 import collections
 import json
 import os
+import re
 import sys
 
 if __package__ in (None, ''):
@@ -82,6 +86,43 @@ def job_mates(job, idx, excluded=(), in_library=None):
     return dict(out), counts
 
 
+DATA_S = re.compile(r'data-s="([^"]+)"')
+
+
+def svg_shape_ids(path):
+    """The data-s shape ids of a rendered sheet SVG; None if the file is missing."""
+    try:
+        with open(path, encoding='utf-8') as f:
+            return set(DATA_S.findall(f.read()))
+    except OSError:
+        return None
+
+
+def check_targets(mates, shape_ids):
+    """Mark every jump target found / not found. shape_ids(sheet key) -> set of shape ids, or None (no sheet).
+    -> Counter with 'resolved' (target on a rendered sheet that has the shape) and 'target-missing'."""
+    c = collections.Counter()
+    for recs in mates.values():
+        for r in recs.values():
+            t = r.get('mate')
+            if not t:
+                continue
+            ids = shape_ids(t['sheet']) if t.get('in_library', True) else None
+            t['found'] = bool(ids is not None and t['shape'] in ids)
+            c['resolved' if t['found'] else 'target-missing'] += 1
+    return c
+
+
+def summary(c):
+    """Per-job report row: resolved / unresolved (+ why) from the status and target counts."""
+    n = sum(c[s] for s in STATUSES)
+    return dict(cables=n, resolved=c['resolved'], unresolved=n - c['resolved'], dangling=c['dangling'],
+                stale=c['stale-cross-file'], no_mate_id=c['no-mate-id'], target_missing=c['target-missing'])
+
+
+COLS = ('cables', 'resolved', 'unresolved', 'dangling', 'stale', 'no_mate_id', 'target_missing')
+
+
 def main():
     cfg = config.load()
     H = cfg['sd_history']
@@ -92,23 +133,32 @@ def main():
         excluded[j].add(f)
     jobs = sheets.all_jobs(cfg)
     in_library = {sh['key'] for j in jobs for s in j['sections'] for sh in s['sheets']}
+    svg_dir = os.path.join(cfg['library'], 'jobs')
     total, rows = collections.Counter(), []
     for job in jobs:
         idx = json.load(open(os.path.join(H, 'idx', job['name'] + '.json'), encoding='utf-8'))
         m, c = job_mates(job['name'], idx, excluded[job['name']], in_library)
+        c.update(check_targets(m, lambda k, jid=job['id']: svg_shape_ids(os.path.join(svg_dir, jid, 'svg', k + '.svg'))))
         json.dump(dict(job=job['name'], id=job['id'], counts=dict(c), sheets=m),
                   open(os.path.join(d, job['id'] + '.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
         total.update(c)
-        rows.append((job['name'], c))
-    n = sum(total.values())
-    rep = ['# Cable mates', '', f'{n} cables in {len(jobs)} jobs', '', '| status | cables | share |', '|---|---|---|']
+        rows.append((job['name'], job['id'], c))
+    n = sum(total[s] for s in STATUSES)
+    t = summary(total)
+    rep = ['# Cable mates', '', f'{n} cables in {len(jobs)} jobs: {t["resolved"]} resolved (jump target found), '
+           f'{t["unresolved"]} unresolved ("mate unknown")', '', '| status | cables | share |', '|---|---|---|']
     rep += [f'| {s} | {total[s]} | {100 * total[s] / max(n, 1):.1f}% |' for s in STATUSES]
-    rep += ['', '## Per job', '', '| job | ' + ' | '.join(STATUSES) + ' |', '|---' * (len(STATUSES) + 1) + '|']
-    rep += [f'| {j} | ' + ' | '.join(str(c[s]) for s in STATUSES) + ' |' for j, c in rows]
+    rep += [f'| target-missing (resolved in the index, not on a rendered sheet) | {total["target-missing"]} | '
+            f'{100 * total["target-missing"] / max(n, 1):.1f}% |']
+    rep += ['', '## Per job', '', '| job | ' + ' | '.join(COLS) + ' |', '|---' * (len(COLS) + 1) + '|']
+    for j, _, c in rows:
+        r = summary(c)
+        rep.append(f'| {j} | ' + ' | '.join(str(r[k]) for k in COLS) + ' |')
     open(os.path.join(d, 'report.md'), 'w', encoding='utf-8').write('\n'.join(rep) + '\n')
-    json.dump(dict(total=dict(total), jobs={j: dict(c) for j, c in rows}), open(os.path.join(d, 'report.json'), 'w'), indent=1)
-    print(n, 'cables;', ', '.join(f'{s} {total[s]}' for s in STATUSES))
-
+    json.dump(dict(total=dict(total, **t), jobs={j: dict(c, id=jid, **summary(c)) for j, jid, c in rows}),
+              open(os.path.join(d, 'report.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
+    print(n, 'cables;', t['resolved'], 'resolved,', t['unresolved'], 'unresolved;',
+          ', '.join(f'{s} {total[s]}' for s in STATUSES + ('target-missing',)))
 
 if __name__ == '__main__':
     main()

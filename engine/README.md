@@ -86,4 +86,7 @@ writes mined pairs to `candidates.json` with `status: pending` for the review sc
 `<library>/mates/<job id>.json`: `{"job", "id", "counts", "sheets": {<sheet key>: {<top-level shape id>: record}}}`.
 Record: `status` (`same-page`, `cross-page`, `stale-cross-file`, `dangling`, `no-mate-id`), the cable's own hints
 (`tag`, `grid`, `mate_grid`, `mate_device`, `mate_terminal`), and only for same-page / cross-page a jump target
-`mate: {sheet, page_id, shape, in_library}`. Nothing is guessed.
+`mate: {sheet, page_id, shape, in_library, found}`; `found` = the sheet is rendered and its SVG has the shape.
+Nothing is guessed. `report.md` / `report.json` give per job: cables, resolved (target found), unresolved, and why
+(dangling, stale, no mate id, target missing). The server serves a job's file slimmed at `/api/mates/<job id>`
+(`matesapi.py`): a `mate` only where `found`.
