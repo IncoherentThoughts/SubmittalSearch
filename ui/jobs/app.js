@@ -136,12 +136,16 @@
   }
   function detailsHTML(m, x) {
     const row = (k, v) => (v ? `<dt>${k}</dt><dd>${v}</dd>` : "");
+    // job no. and PM, then the open sheet; the rest of the job's facts sit in a "More" fold, shut by default
+    const more = !!FOLD.jobmore;
     return `<div class="cell hd pad${FOLD.job ? " folded" : ""}" id="details">${foldHd("job", "Job")}<h2 class="dname">${esc(m.name)}</h2><dl class="kv">
-      ${row("Job no.", cp(m.number))}${row("Design", esc(m.design_engineer || ""))}${row("PM", esc(m.project_manager || ""))}
-      ${row("Issued", esc(m.first_issued || ""))}${m.latest_issued && m.latest_issued !== m.first_issued ? row("Latest", esc(m.latest_issued)) : ""}
-      ${row("Status", m.in_progress ? "In progress" : "")}${row("Saved", esc(m.last_saved || ""))}${row("Sheets", String(m.sheets ?? flat(m).length))}
+      ${row("Job no.", cp(m.number))}${row("PM", esc(m.project_manager || ""))}
       ${x ? `<span class="sep"></span>${row("Drawing", cp(x.sec.source || x.sec.file, x.sec.file))}${row("Sheet", esc(x.name || x.label))}${row("Number", esc(x.number || ""))}${row("Saved", esc(x.sec.saved || ""))}` : ""}
-      </dl>${x && !x.sec.source ? '<p class="muted" style="font-size:12px;margin:12px 0 0">Set <span class="mono">source_root</span> in the config to copy the full drawing path.</p>' : ""}</div>`;
+      </dl>${x && !x.sec.source ? '<p class="muted" style="font-size:12px;margin:12px 0 0">Set <span class="mono">source_root</span> in the config to copy the full drawing path.</p>' : ""}
+      <div class="jmore"><div class="fhd" data-act="fold" data-k="jobmore" role="button" tabindex="0" aria-expanded="${more}" title="${more ? "Hide" : "Show"} more job details"><span class="lab">More</span><span class="fch">${svgI("next")}</span></div>
+      ${more ? `<dl class="kv">${row("Design", esc(m.design_engineer || ""))}
+      ${row("Issued", esc(m.first_issued || ""))}${m.latest_issued && m.latest_issued !== m.first_issued ? row("Latest", esc(m.latest_issued)) : ""}
+      ${row("Status", m.in_progress ? "In progress" : "")}${row("Saved", esc(m.last_saved || ""))}${row("Sheets", String(m.sheets ?? flat(m).length))}</dl>` : ""}</div></div>`;
   }
   // the Shape cell (it replaced the field example band): the clicked shape's master name, click to copy, and its pages.
   // Nothing clicked: the open field example's type, else a hint. A field example keeps its close button here.
