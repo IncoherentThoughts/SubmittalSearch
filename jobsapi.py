@@ -4,6 +4,8 @@ Routes (dispatched from server.py; JSON unless noted)
   /api/jobs                   the job list: <data_dir>/jobs/index.json as built, newest first
   /api/jobs/<id>              one job's manifest, each section with `source` (the drawing's path under
                               config `source_root`, for click-to-copy; '' when that is not set)
+  /api/jobs/<id>/shapes       {id, sheets: {<sheet key>: {<shape id>: master name}}, fx: [names with a Field examples
+                              card]} for the viewer's Shape panel (built by engine/build_shapes.py)
   /api/jobs/fx?m=&ex=         field example #ex of shape type m: {m, tag, page, job, job_id, views: [{key, hl, focus}]}
   /jobs-data/<id>/<file>      a job's sheet SVG or thumbnail (file, not JSON)
 
@@ -61,6 +63,19 @@ class Jobs:
         out['sections'] = [dict(s, source=self.source_path(m.get('name', ''), s.get('file', '')))
                            for s in m.get('sections', [])]
         return out
+
+    def shapes(self, job_id):
+        """Master name per top-level shape id per sheet, from <data_dir>/shapes/<id>.json; None if unknown / not built."""
+        if not ID_RE.match(job_id or ''):
+            return None
+        d = _load(os.path.join(self.data_dir, 'shapes', job_id + '.json'))
+        if not isinstance(d, dict) or d.get('id') != job_id:
+            return None
+        sh = d.get('sheets') or {}
+        fx = _load(os.path.join(self.data_dir, 'fx', 'data.json'))
+        types = {t.get('m') for t in fx.get('types', [])} if isinstance(fx, dict) else set()
+        names = {n for recs in sh.values() for n in recs.values()}
+        return dict(id=job_id, sheets=sh, fx=sorted(names & types))
 
     def source_path(self, job_name, file):
         """Where the drawing lives (a string to copy; never opened). Empty without `source_root`."""

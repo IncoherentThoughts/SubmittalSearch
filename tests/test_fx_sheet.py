@@ -50,19 +50,45 @@ class EveryJob(unittest.TestCase):
 
 
 class RightColumn(unittest.TestCase):
-    def test_order_job_then_example_then_wiring(self):
+    def test_order_job_then_shape_then_wiring(self):
         app = read('jobs', 'app.js')
-        self.assertIn('detailsHTML(m, x) + Search.panel() + fh', app)
-        self.assertIn('return band + wiring;', app)
+        self.assertIn('detailsHTML(m, x) + Search.panel() + shapeHTML() + fh', app)
+        self.assertNotIn('fxband', app)          # the field example band became the Shape cell
+        self.assertNotIn('class="fxl"', app)     # the example's sheets: the TOC marks them
         self.assertNotIn('class="fxs${', app)   # other examples / every job stay on Field examples
 
     def test_job_and_example_fold(self):
         app, css = read('jobs', 'app.js'), read('jobs', 'jobs.css')
         self.assertIn('store("sj-fold")', app)
         self.assertIn('foldHd("job", "Job")', app)
-        self.assertIn('foldHd("fx",', app)
+        self.assertIn('foldHd("shape", "Shape"', app)
         self.assertIn('case "fold":', app)
         self.assertRegex(css, r'\.folded \.kv[^{]*\{display:none\}')
+
+
+class ShapePanel(unittest.TestCase):
+    """Click a shape on a sheet: its master name in the Shape cell (click to copy), a link to its Shapes page."""
+    def test_click_names_the_top_level_shape(self):
+        app = read('jobs', 'app.js')
+        self.assertIn('onShapeClick: pickShape', app)
+        self.assertIn('hit.el.closest("[data-s]")', app)
+        self.assertIn('`/api/jobs/${id}/shapes`', app)
+        self.assertIn('<div class="shname">${cp(name.trim())}</div>', app)   # click to copy, no toast (shell)
+
+    def test_links_to_the_shape_page(self):
+        app, shapes = read('jobs', 'app.js'), read('finder', 'shapes.js')
+        self.assertIn('href="/#shape/${encodeURIComponent(name.trim())}"', app)
+        self.assertIn('href="/#fx/${Shell.fxSlug(name)}"', app)
+        self.assertIn('h.startsWith("#shape/")', shapes)
+        self.assertIn('function showShape(name)', shapes)
+
+    def test_picked_shape_boxed_and_cleared_on_sheet_change(self):
+        app, css = read('jobs', 'app.js'), read('jobs', 'jobs.css')
+        self.assertIn('view.boxes([{ b, color', app)
+        self.assertIn('"pick")', app)
+        self.assertIn('S.key !== (p[2] || null)) PICK = null', app)
+        self.assertIn('.sv-box.pick{', css)
+        self.assertRegex(css, r'\.folded [^{]*\.shbody\{display:none\}')
 
 
 class TypicalParts(unittest.TestCase):

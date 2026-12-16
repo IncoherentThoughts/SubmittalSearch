@@ -48,11 +48,6 @@
 
 /* ---------- details ---------- */
 .dname{font-size:17px;font-weight:650;line-height:1.25;margin:0 0 14px}
-.fxl{display:grid;gap:2px;margin-top:10px}
-.fxl button{display:flex;gap:8px;text-align:left;padding:5px 8px;border-radius:4px;font-size:13px}
-.fxl button:hover{background:color-mix(in srgb,var(--cream) 14%,transparent)}
-.fxl button.on{background:color-mix(in srgb,var(--cream) 22%,transparent);font-weight:600}
-.fxl button i{font:11px/1.7 var(--mono);font-style:normal;opacity:.75}
 
 /* ---------- stage ---------- */
 .stagecell{display:grid;grid-template-rows:auto 1fr;overflow:hidden}
@@ -73,6 +68,7 @@
 .sv-veil{fill:var(--page)}
 /* outlines only (the drawing is never restyled), in screen pixels at any zoom: SheetView sets --zs = 1 / scale */
 .sv-box{fill:none;stroke:var(--c,var(--accent));stroke-width:calc(var(--zs,1) * 1.5px);animation:sv-pulse .9s ease-out 1}
+.sv-box.pick{stroke-width:calc(var(--zs,1) * 2.25px)}
 .sv-box.dash{stroke-dasharray:calc(var(--zs,1) * 4px) calc(var(--zs,1) * 3px);stroke-opacity:.7}
 @keyframes sv-pulse{0%{stroke-width:calc(var(--zs,1) * 7px);stroke-opacity:.2}60%{stroke-opacity:1}}
 .sv-stage:fullscreen{background:var(--page)}
@@ -92,10 +88,14 @@
 .fhd[aria-expanded=true] .fch{transform:rotate(90deg)}
 .fhd:hover .fch{opacity:1;background:color-mix(in srgb,var(--cream) 14%,transparent)}
 .fhd:focus-visible{outline:2px solid var(--cream);outline-offset:2px}
-.folded .kv,.folded .kv~*,.folded .fxl{display:none}
+.folded .kv,.folded .kv~*,.folded .shbody{display:none}
 .folded .dname{margin-bottom:0}
-.fxband{flex:none}
-.fxname{font-weight:650;font-size:16px;margin:0 0 2px}
+.shcell{flex:none}
+.shname{font-weight:650;font-size:16px;line-height:1.3;margin:2px 0 2px;overflow-wrap:anywhere}
+.shlinks{display:flex;flex-wrap:wrap;gap:4px 14px;margin:10px 0 0;font-size:13px}
+.shcell .lnk{color:var(--cream);text-decoration:underline;text-underline-offset:2px}
+.shcell .lnk:hover{text-decoration-thickness:2px}
+.shnote{margin:2px 0 0;font-size:13px;opacity:.9}
 .fxsub{font-size:13px;opacity:.9}
 .col>.fxwire{flex:1 1 240px;min-height:120px;padding-bottom:12px}
 .fxwire .ch{min-height:40px;padding:8px 16px}

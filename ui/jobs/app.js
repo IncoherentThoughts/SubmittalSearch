@@ -5,7 +5,9 @@
  *             #fx/<shape type>/<n>      a field example, resolved to its job and first sheet
  *             <n> = c<job>.<sheet>      instead of an example: that sheet of the type's Every job list, every placement boxed
  * While a field example is open the header shows the Field examples tab, and going up (Esc, back) returns to it.
- * Data: /api/jobs (index), /api/jobs/<id> (manifest), /api/jobs/fx, /jobs-data/<id>/… (SVGs, thumbnails). */
+ * Shape panel (right column, sheet view): click a shape on the drawing for its stencil master name (click to copy) and a
+ * link to its Shapes page (and its Field examples card when it has one); with nothing picked it shows the open example's type.
+ * Data: /api/jobs (index), /api/jobs/<id> (manifest), /api/jobs/<id>/shapes (shape names), /api/jobs/fx, /jobs-data/<id>/… */
 (function () {
   "use strict";
   const { $, esc, store, svgI, ib, cp } = Shell;   // shared shell (#25): header, theme, logo, icons, click-to-copy
@@ -13,13 +15,15 @@
   const month = d => (d || "").slice(0, 7);
 
   /* ---------------- state ---------------- */
-  const FOLD = store("sj-fold") || {};   // right column sections folded to their header: job, fx (#40)
+  const FOLD = store("sj-fold") || {};   // right column sections folded to their header: job, shape (#40)
   const S = { view: "list", id: null, key: null, fx: null, jf: "", tf: "", sort: store("sj-sort") || "new",
     grid: store("sj-grid") !== false, toc: store("sj-toc") !== false };
   let JOBS = [], JBY = {}, ERR = "";
   const MAN = {};                       // id -> manifest (or a promise of it)
   const ROLL = store("sj-roll") || {};  // id -> re-roll count for the card thumbnail
-  const view = new SheetView(document.createElement("div"), { onView: null });
+  const SHP = {};                       // id -> {sheets, fx} shape names (or a promise of them; null: not built)
+  let PICK = null;                      // the shape clicked on this sheet: {key, sid}
+  const view = new SheetView(document.createElement("div"), { onView: null, onShapeClick: pickShape });
   if (window.Mates) Mates.attach(view, { state: () => ({ id: S.id, key: S.key }), open: key => go(sheetHash(S.id, key, S.fx)),
     label: key => { const m = man(), x = m && flat(m).find(x => x.key === key); return x ? x.label : null; } });   // jump to mate (#4)
 
@@ -37,6 +41,10 @@
     return `#${id}/${tok}/${key}` + (fx ? `/fx/${encodeURIComponent(fx.m)}/${fx.ex}` : "");
   }
   const go = h => { if (location.hash !== h) location.hash = h; else route(); };
+  function shapeNames(id) {
+    if (!(id in SHP)) SHP[id] = getJSON(`/api/jobs/${id}/shapes`).then(d => (SHP[id] = d), () => (SHP[id] = null));
+    return Promise.resolve(SHP[id]);
+  }
 
   /* ---------------- header ---------------- */
   function header() {
@@ -134,18 +142,45 @@
       ${x ? `<span class="sep"></span>${row("Drawing", cp(x.sec.source || x.sec.file, x.sec.file))}${row("Sheet", esc(x.name || x.label))}${row("Number", esc(x.number || ""))}${row("Saved", esc(x.sec.saved || ""))}` : ""}
       </dl>${x && !x.sec.source ? '<p class="muted" style="font-size:12px;margin:12px 0 0">Set <span class="mono">source_root</span> in the config to copy the full drawing path.</p>' : ""}</div>`;
   }
-  // a field example (#3) or one sheet of the type's Every job list (#40): the band, then its wiring. The type's other examples and
-  // sheets stay on the Field examples tab, not beside the drawing.
-  function fxHTML() {
-    const f = S.fx && S.fx.data; if (!f || f.job_id !== S.id) return "";
-    const cite = f.kind === "cite", cur = f.views.find(v => v.key === S.key);
-    const vhref = pg => { const v = f.views.find(v => v.page === pg); return v ? sheetHash(S.id, v.key, S.fx) : ""; };
-    const band = `<div class="cell band pad fxband${FOLD.fx ? " folded" : ""}">${foldHd("fx", cite ? "Field examples · every job" : "Field example", ib("x", "fxclose", "Close the example"))}
-      <div class="fxname">${esc(f.m)}</div><div class="fxsub">${cite ? esc(f.page) + ` · every ${esc(f.m)} boxed` : esc(f.tag || "untagged") + " · " + esc(f.page)}</div>
-      ${f.views.length > 1 ? `<div class="fxl">${f.views.map((v, i) => `<button type="button" class="${v.key === S.key ? "on" : ""}" data-href="${sheetHash(S.id, v.key, S.fx)}"><i>${i + 1}</i><span>${esc(v.page)}</span></button>`).join("")}</div>` : ""}</div>`;
-    const wiring = cite ? "" : `<div class="cell grow scroll fxwire"><div class="ch"><b>Wiring</b><span class="muted ell">${esc(f.tag || "untagged")}</span></div><div class="fxtr">${Trace.html(f.paths, { page: cur ? cur.page : f.page, href: vhref })}</div></div>`;
-    return band + wiring;
+  // the Shape cell (it replaced the field example band): the clicked shape's master name, click to copy, and its pages.
+  // Nothing clicked: the open field example's type, else a hint. A field example keeps its close button here.
+  function shapeHTML() {
+    const f = S.fx && S.fx.data && S.fx.data.job_id === S.id ? S.fx.data : null;
+    const d = SHP[S.id], names = d && !(d instanceof Promise) ? d : null, pk = PICK && PICK.key === S.key ? PICK : null;
+    let name = "", sub = "", body = "";
+    if (pk) {
+      name = names ? ((names.sheets || {})[S.key] || {})[pk.sid] || "" : "";
+      if (!name) body = `<p class="shnote">${d === null ? "Shape names not built yet (engine/build_shapes.py)." : d instanceof Promise ? "Loading…" : "Not a stencil shape (drawn by hand, or a plain group)."}</p>`;
+    } else if (f) { name = f.m; sub = f.kind === "cite" ? `${f.page} · every ${f.m} boxed` : `field example · ${f.tag || "untagged"} · ${f.page}`; }
+    else body = `<p class="shnote">Click a shape on the drawing for its name.</p>`;
+    if (name) {
+      const fx = (f && f.m === name) || (names && (names.fx || []).includes(name));
+      body = `<div class="shname">${cp(name.trim())}</div>${sub ? `<div class="fxsub">${esc(sub)}</div>` : ""}
+        <p class="shlinks"><a class="lnk" href="/#shape/${encodeURIComponent(name.trim())}">Shape page</a>${fx ? `<a class="lnk" href="/#fx/${Shell.fxSlug(name)}">Field examples</a>` : ""}</p>`;
+    }
+    return `<div class="cell band pad shcell${FOLD.shape ? " folded" : ""}" id="shapecell">${foldHd("shape", "Shape", f ? ib("x", "fxclose", "Close the example") : "")}<div class="shbody">${body}</div></div>`;
   }
+  // a field example (#3) or one sheet of the type's Every job list (#40): its wiring. The type's other examples and sheets
+  // stay on the Field examples tab, not beside the drawing; the TOC marks the example's sheets.
+  function fxHTML() {
+    const f = S.fx && S.fx.data; if (!f || f.job_id !== S.id || f.kind === "cite") return "";
+    const cur = f.views.find(v => v.key === S.key);
+    const vhref = pg => { const v = f.views.find(v => v.page === pg); return v ? sheetHash(S.id, v.key, S.fx) : ""; };
+    return `<div class="cell grow scroll fxwire"><div class="ch"><b>Wiring</b><span class="muted ell">${esc(f.tag || "untagged")}</span></div><div class="fxtr">${Trace.html(f.paths, { page: cur ? cur.page : f.page, href: vhref })}</div></div>`;
+  }
+  function pickShape(hit) {
+    if (S.view !== "sheet" || !view.svg) return;
+    const g = hit && hit.el && hit.el.closest("[data-s]");
+    PICK = g && view.svg.contains(g) ? { key: S.key, sid: g.getAttribute("data-s") } : null;
+    paintPick(); paintShape();
+  }
+  function paintPick() {
+    view.clear("pick");
+    if (!PICK || PICK.key !== S.key || !view.svg) return;
+    const b = view.shapeBox(PICK.sid);
+    if (b) view.boxes([{ b, color: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(), pad: 5, cls: "pick" }], "pick");
+  }
+  function paintShape() { const c = $("#shapecell"); if (c) c.outerHTML = shapeHTML(); }
   function tocBody(m) {
     return `<main class="body contents"><div class="cell scroll"><div class="ch">${ib("back", "home", "All jobs (Esc)")}<b class="ell">${esc(m.name)}</b><span class="muted mono" style="font-size:12px">${esc(m.number || "")}</span><span style="flex:1"></span><span class="muted" style="font-size:12.5px">${m.sections.length} drawings · ${flat(m).length} sheets</span></div>${tocHTML(m, true)}</div>
       <aside class="col">${Guide.cell() ?? Refresh.cell() ?? detailsHTML(m, null) + Search.panel()}</aside></main>`;
@@ -157,7 +192,7 @@
       <section class="cell stagecell"><div class="ch">${ib("prev", "prev", "Previous sheet (←)", i <= 0 ? "disabled" : "")}${ib("next", "next", "Next sheet (→)", i >= L.length - 1 ? "disabled" : "")}
         <div class="t"><b class="ell">${esc(x ? x.label : "Sheet not found")}</b><span class="muted ell" style="font-size:12.5px">${x ? esc(x.sec.label) + ` · ${i + 1} / ${L.length}` : ""}</span></div>
         ${ib("minus", "zout", "Zoom out (−)")}${ib("plus", "zin", "Zoom in (+)")}${ib("fit", "fit", "Fit (0)")}${ib("full", "full", "Fullscreen (F)")}</div><div class="slot" id="slot"></div></section>
-      <aside class="col">${Guide.cell() ?? Refresh.cell() ?? detailsHTML(m, x) + Search.panel() + fh}</aside></main>`;
+      <aside class="col">${Guide.cell() ?? Refresh.cell() ?? detailsHTML(m, x) + Search.panel() + shapeHTML() + fh}</aside></main>`;
   }
 
   /* ---------------- render ---------------- */
@@ -184,7 +219,9 @@
     if (ok === false || S.key !== key) return;
     if (ok && view.isFit()) view.fit();
     drawFx();
+    paintPick();
     Search.paint();
+    if (!(S.id in SHP)) shapeNames(S.id).then(() => { if (S.key === key) paintShape(); });
     if (window.Mates) Mates.sheet(S.id, key);
   }
   function drawFx() {
@@ -221,6 +258,7 @@
       return;
     }
     if (S.id !== p[0]) { S.tf = ""; view.url = null; }
+    if (S.id !== p[0] || S.key !== (p[2] || null)) PICK = null;
     S.id = p[0]; S.key = p[2] || null; S.view = S.key ? "sheet" : "toc";
     if (p[3] === "fx" && p[4]) {
       const ex = p[5] || "0";
