@@ -10,6 +10,7 @@
  *   Search.before()           start of header(): HTML for the part chips (also notes whether the box had focus)
  *   Search.after()            after the box: Together-in and scope controls
  *   Search.value()            the box text while in search mode, else null
+ *   Search.shown(v)           true when box text v is the search whose result is shown
  *   Search.rendered()         end of render(): give the box its focus back, scroll the current result into view
  *   Search.listJobs()         job grid / rows for an All-jobs result, else null
  *   Search.listBand()         list aside band for an All-jobs result, else null
@@ -21,7 +22,7 @@
  *   Search.key(e)             keydown elsewhere: true = handled (n / N / Enter / Shift+Enter)
  *
  * Shortcuts added here (for the guide, #8): Enter search, then next hit · Shift+Enter previous hit ·
- * n / N next / previous hit (outside the box) · Esc in the box clears the search.
+ * n / N next / previous hit (outside the box) · Esc in the box clears the search (in a job, on the shown search, app.js goes up instead).
  */
 (function () {
   "use strict";
@@ -349,7 +350,7 @@
   });
 
   window.Search = {
-    init(ctx) { A = ctx; }, before, after, value: () => R.text, rendered, listJobs, listBand, panel, tocBadge, paint, typing, qKey, key,
+    init(ctx) { A = ctx; }, before, after, value: () => R.text, shown: v => active() && String(v).trim() === R.q, rendered, listJobs, listBand, panel, tocBadge, paint, typing, qKey, key,
     _parts: parts,
   };
 })();

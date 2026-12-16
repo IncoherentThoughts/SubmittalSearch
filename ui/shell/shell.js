@@ -8,6 +8,7 @@
  *     tools   HTML before the theme toggle
  *   Shell.init({ onTheme })  paint the logo; onTheme() runs after the theme changes (re-render the page)
  *   Shell.$, $$, esc, store, isDark, svgI(icon), ib(icon, act, label, extra), I (icons), TABS, cp(text, shown)
+ *   Shell.fxSlug(m)   a field example's shape type as the finder's #fx/<slug>
  * Click-to-copy: any [data-copy] element copies its value on click / Enter / Space; no toast, the text ticks briefly (.cp.ok). */
 (function () {
   "use strict";
@@ -43,6 +44,8 @@
   }
 
   /* ---------------- header ---------------- */
+  // a field example's shape type as it appears in the finder's #fx/<slug> (fx.js links, Jobs returns there)
+  const fxSlug = m => "t-" + String(m).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const TABS = [["Jobs", "/jobs/"], ["Shapes", "/"], ["Parts", "/#parts"], ["Field examples", "/#fx"]];
   function header({ tab, home = {}, nav = "", search = "", tools = "" } = {}) {
     return `<header class="top">
@@ -87,5 +90,5 @@
     return paintLogo();
   }
 
-  window.Shell = { $, $$, esc, store, isDark, I, svgI, ib, cp, TABS, header, init, paintLogo, copy };
+  window.Shell = { $, $$, esc, store, isDark, I, svgI, ib, cp, TABS, header, init, paintLogo, copy, fxSlug };
 })();
