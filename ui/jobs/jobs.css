@@ -35,15 +35,22 @@
 
 /* ---------- TOC ---------- */
 .toc{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding:6px}
-.toc details>summary{list-style:none;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:4px;cursor:pointer;font-weight:600}
+/* a section row: chevron, name, its hit badge tied to the name, then (pushed right) saved date and sheet count.
+   Text items sit on the name's first baseline; the chevron is centred on that first line (20px), so a name that wraps
+   in the docked panel keeps everything on its top line. Sheet rows start where the section name starts (32px). */
+.toc details>summary{list-style:none;display:flex;align-items:baseline;gap:8px;padding:8px 10px;border-radius:4px;cursor:pointer;font-weight:600;line-height:20px}
 .toc details>summary::-webkit-details-marker{display:none}
-.toc details>summary::before{content:"";width:6px;height:6px;border-right:1.5px solid var(--ink3);border-bottom:1.5px solid var(--ink3);transform:rotate(-45deg);transition:transform var(--t) var(--ease);flex:none}
-.toc details[open]>summary::before{transform:rotate(45deg)}
+.toc details>summary::before{content:"";align-self:flex-start;width:6px;height:6px;margin:7px 6px 0 2px;border-right:1.5px solid var(--ink3);border-bottom:1.5px solid var(--ink3);transform:translateX(-1px) rotate(-45deg);transition:transform var(--t) var(--ease);flex:none;box-sizing:border-box}
+.toc details[open]>summary::before{transform:translateY(-1.5px) rotate(45deg)}
 .toc summary:hover{background:var(--hover)}
-.toc summary .c{margin-left:auto;font:11px var(--mono);color:var(--ink3);font-weight:400}
-.toc .sh{display:grid;grid-template-columns:42px 1fr;gap:6px;width:100%;text-align:left;padding:6px 10px 6px 24px;border-radius:4px;color:var(--ink2);font-size:13.5px}
+.toc summary>.ell{flex:0 1 auto}
+.toc summary .sv,.toc summary .c{margin-left:auto;padding-left:10px;font:11px/20px var(--mono);color:var(--ink3);font-weight:400;flex:none}
+.toc summary .sv+.c{margin-left:0;padding-left:0}
+.toc .sh{position:relative;display:grid;grid-template-columns:42px 1fr;gap:6px;width:100%;text-align:left;padding:6px 10px 6px 32px;border-radius:4px;color:var(--ink2);font-size:13.5px}
 .toc .sh:hover{background:var(--hover);color:var(--ink)}
-.toc .sh.on{background:var(--sel);color:var(--ink);font-weight:600;box-shadow:inset 3px 0 0 var(--accent)}
+/* the open sheet: a straight accent bar down the left edge (square corners there, so it doesn't curl) */
+.toc .sh.on{background:var(--sel);color:var(--ink);font-weight:600;border-radius:0 4px 4px 0}
+.toc .sh.on::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent)}
 .toc .sh .n{font:11.5px/1.6 var(--mono);color:var(--ink3)}
 .toc .sh.fx::after{content:"";grid-column:2;width:6px;height:6px;border-radius:2px;background:var(--accent);margin-top:-2px}
 /* docked TOC: drawing names and the job name wrap (two lines for the job) instead of cutting off in a narrow panel */
@@ -84,7 +91,7 @@
   .body.list,.body.contents{grid-template-columns:1fr 260px}
   /* the docked TOC drops the drawing's saved date (the details panel still shows the open drawing's) */
   .toc:not(.tocwide) summary .sv{display:none}
-  .toc:not(.tocwide) summary .c{margin-left:auto}
+  .toc:not(.tocwide) summary .c{margin-left:auto;padding-left:10px}
 }
 @media (max-width:900px){
   .body.sheet{grid-template-columns:var(--tocw,200px) minmax(0,1fr) 230px}

@@ -46,6 +46,7 @@
     soo: false,             // also search sequence-of-operation text
     res: null, err: "", hits: [], hit: -1, sheets: {}, seq: 0,
     painted: "", zoomed: "", focus: null,
+    fold: {},               // results panel, several jobs: job id -> true (opened) / false (closed) by hand; reset per search
   };
 
   /* ---------- query parts (mirrors engine/search.py parse, for live chips) ---------- */
@@ -105,7 +106,7 @@
     } catch (e) { err = "search failed: " + (e.message || e); }
     if (seq !== R.seq) return;
     R.text = q; R.q = q; R.scope = sc.level; R.at = sc; R.res = r; R.err = err;
-    R.hits = []; R.sheets = {}; R.hit = -1; R.painted = ""; R.zoomed = "";
+    R.hits = []; R.sheets = {}; R.hit = -1; R.painted = ""; R.zoomed = ""; R.fold = {};
     for (const j of (r && r.jobs) || []) for (const s of j.sections) for (const sh of s.sheets) {
       R.sheets[j.id + "/" + sh.key] = sh;
       for (const it of sh.items) R.hits.push({ job: j.id, key: sh.key, item: it });
@@ -136,6 +137,7 @@
   function goHit(i) {
     const h = R.hits[i], S = A.S; if (!h) return;
     R.hit = i;
+    if (R.fold[h.job] === false) delete R.fold[h.job];   // the job holding the current hit shows its rows
     if (h.job !== S.id || h.key !== S.key || S.view !== "sheet") A.go(A.sheetHash(h.job, h.key, null));
     else A.render();
   }
@@ -188,27 +190,34 @@
   function headHTML() {
     const r = R.res, n = R.hits.length;
     if (R.err) return `<div class="ch sr-ch"><span class="lab" style="flex:1">Search</span>${btn("x", "clear", "Clear the search (Esc)")}</div><p class="sr-err">${A.esc(R.err)}</p>`;
-    const jobs = r.jobs.length;
-    return `<div class="ch sr-ch"><span class="sr-total">${r.total.toLocaleString()}</span><span class="muted sr-sub">hit${r.total === 1 ? "" : "s"}${jobs > 1 || R.scope === "all" ? ` · ${jobs} job${jobs === 1 ? "" : "s"}` : ""}</span><span style="flex:1"></span>
-      ${n ? `<span class="mono muted sr-pos">${R.hit >= 0 ? R.hit + 1 : "–"} / ${n.toLocaleString()}</span>` : ""}
+    const jobs = r.jobs.length, s = k => (k === 1 ? "" : "s");
+    const across = jobs > 1 || R.scope === "all" ? ` across <b>${jobs.toLocaleString()}</b> job${s(jobs)}` : "";
+    return `<div class="ch sr-ch"><span class="sr-txt"><span class="sr-sum"><b class="sr-total">${r.total.toLocaleString()}</b> hit${s(r.total)}${across}</span>
+      ${n ? `<span class="sr-pos">${R.hit >= 0 ? (R.hit + 1).toLocaleString() : "–"} / ${n.toLocaleString()}</span>` : ""}</span>
       ${btn("prev", "prev", "Previous hit (Shift+Enter, N)", n ? "" : "disabled")}${btn("next", "next", "Next hit (Enter, n)", n ? "" : "disabled")}${btn("x", "clear", "Clear the search (Esc)")}</div>${sooHint(r)}`;
   }
   const ICON = { prev: '<path d="M10 3 5 8l5 5"/>', next: '<path d="m6 3 5 5-5 5"/>', x: '<path d="m4 4 8 8M12 4l-8 8"/>' };
   const btn = (k, act, label, extra = "") => `<button class="ico" type="button" data-sr="${act}" aria-label="${label}" title="${label}" ${extra}><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">${ICON[k]}</svg></button>`;
 
-  function panel() {
-    stale();
-    if (!active() || A.S.view === "list") return "";
+  // several jobs: a job's rows show when it was opened by hand, else (unless closed by hand) when it is the open job or holds the current hit
+  function expanded(j) {
+    const f = R.fold[j.id], cur = R.hits[R.hit];
+    return f ?? (j.id === A.S.id || !!(cur && cur.job === j.id));
+  }
+  function listHTML() {
     const r = R.res, S = A.S;
-    if (!r) return `<div class="cell sr-res">${headHTML()}</div>`;
     const cur = R.hits[R.hit], multi = r.jobs.length > 1 || R.scope === "all";
     let i = 0, body = "";
     for (const j of r.jobs) {
-      if (multi) body += `<button type="button" class="sr-job${j.id === S.id ? " here" : ""}" data-sr="job" data-job="${A.esc(j.id)}"><span class="ell">${A.esc(j.name)}</span><span class="sr-c">${j.hits}</span></button>`;
+      const open = !multi || expanded(j);
+      if (multi) body += `<button type="button" class="sr-job${j.id === S.id ? " here" : ""}" data-sr="job" data-job="${A.esc(j.id)}" aria-expanded="${open}" title="${open ? "Fold" : "Show its hits"}"><span class="ell">${A.esc(j.name)}</span><span class="sr-c">${j.hits.toLocaleString()}</span></button>`;
       for (const s of j.sections) {
-        body += `<div class="sr-sec ell">${A.esc(s.label)}</div>`;
+        if (open) body += `<div class="sr-sec ell">${A.esc(s.label)}</div>`;
         for (const sh of s.sheets) {
-          const first = i, here = j.id === S.id && sh.key === S.key, onCur = cur && cur.job === j.id && cur.key === sh.key;
+          const first = i;
+          i += sh.items.length;   // data-i counts every item, listed or not
+          if (!open) continue;
+          const here = j.id === S.id && sh.key === S.key, onCur = cur && cur.job === j.id && cur.key === sh.key;
           const listed = here || onCur ? sh.items.length : Math.min(sh.items.length, PER_SHEET);
           body += `<button type="button" class="sr-sh${here ? " here" : ""}" data-sr="hit" data-i="${first}"><span class="ell">${A.esc(sh.label)}</span>${sh.by_part.map((c, k) => c ? `<i style="--c:${pc(k)}" title="part ${k + 1}: ${c}"></i>` : "").join("")}<span class="sr-c">${sh.hits}</span></button>`;
           sh.items.forEach((it, n) => {
@@ -216,13 +225,28 @@
           });
           if (listed < sh.items.length) body += `<button type="button" class="sr-it more" data-sr="hit" data-i="${first + listed}"><i></i><span>+${sh.items.length - listed} more</span></button>`;
           if (sh.hits > sh.items.length) body += `<div class="sr-more muted">${sh.hits - sh.items.length} more not listed</div>`;
-          i += sh.items.length;
         }
       }
     }
     if (!r.jobs.length) body = `<p class="empty">No hits${R.scope !== "all" ? ` in this ${R.scope === "page" ? "sheet" : R.scope}` : ""}.</p>`;
     if (r.truncated) body += `<p class="sr-more muted">Only the first ${R.hits.length.toLocaleString()} hits are listed; the counts cover all.</p>`;
-    return `<div class="cell sr-res">${headHTML()}<div class="scroll sr-list" id="srlist">${body}</div></div>`;
+    return body;
+  }
+  function panel() {
+    stale();
+    if (!active() || A.S.view === "list") return "";
+    if (!R.res) return `<div class="cell sr-res">${headHTML()}</div>`;
+    return `<div class="cell sr-res">${headHTML()}<div class="scroll sr-list" id="srlist">${listHTML()}</div></div>`;
+  }
+  // fold / unfold a job in place: no re-render, so the list keeps its scroll position and the drawing stays put
+  function toggleJob(id) {
+    const j = R.res && R.res.jobs.find(j => j.id === id); if (!j) return;
+    R.fold[id] = !expanded(j);
+    const L = document.getElementById("srlist"); if (!L) { A.render(); return; }
+    const top = L.scrollTop;
+    L.innerHTML = listHTML();
+    L.scrollTop = top;
+    const b = [...L.querySelectorAll(".sr-job")].find(b => b.dataset.job === id); if (b) b.focus({ preventScroll: true });
   }
 
   // where a job's hits are: its sheets with the most hits (ties in document order), "+N more" for the rest
@@ -366,7 +390,7 @@
     else if (d === "prev") step(-1);
     else if (d === "next") step(1);
     else if (d === "hit") goHit(+t.dataset.i);
-    else if (d === "job") A.go("#" + t.dataset.job);
+    else if (d === "job") toggleJob(t.dataset.job);
     else if (d === "soo") {
       R.soo = !R.soo;
       const q = document.getElementById("q"), v = (q && q.value.trim()) || R.q;
