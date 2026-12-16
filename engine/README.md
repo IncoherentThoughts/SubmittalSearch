@@ -38,6 +38,7 @@ Text comes from the **raw** Visio SVG renders (`engine/svgtext.py`): what the sh
 | el | the shape group's SVG id (`shape12-34`); the slimmed SVG keeps it, so the viewer can find the `<text>` and measure it exactly (`getBBox`) |
 | mid / top | Visio shape ID / its top-level shape's ID (`data-m` / `data-s` in the slimmed SVG) |
 | box | `[x, y, w, h]` in viewBox units (72 per inch, y down): the shape's text block (`v:textRect`) through every transform above it |
+| soo | 1 when the text is sequence-of-operation prose (below), else 0 |
 
 Why this box source: the textRect is in the same coordinates the viewer draws, covers grouped and rotated shapes,
 and needs no Visio or .vsdx geometry. It is the text *block*, which can be wider than the words; the viewer can
@@ -45,6 +46,18 @@ tighten it with `el`. Shapes with no textRect get a box estimated from the text 
 
 Per sheet the index also counts picture shapes (`foreignObject`: embedded EMF or bitmaps) whose text cannot be
 searched, for the "N picture shapes aren't searchable" note.
+
+## Sequence-of-operation text
+
+SOO prose names nearly every point and device, so it turned up for almost any search. `engine/soo.py` marks a shape
+as SOO when it has 8+ words and either sits on a sheet whose name says "sequence" (also "sequene"), says "sequence
+of operation" itself, or is 100+ characters with 2+ distinct control-sequence cues (`shall`, `run conditions`,
+`(adj.)`, `alarms will be provided`, `setpoint`, `upon a rise`, ...). Labels on SOO sheets stay searchable; notes,
+cautions, wire specs and riser notes carry at most one cue. The flag is set again on every build, reused jobs too, and
+`search/report.md` lists the SOO text found on non-SOO sheets, to check the rule.
+
+Search leaves SOO shapes out of every part (`+` and `-`) unless `soo=True`; the result's `soo_hits` counts the hits in
+SOO text when it is searched, so the UI can offer them.
 
 ## Query language (DESIGN.md › Search)
 
@@ -62,7 +75,8 @@ Rank: exact > prefix > typo. No OR, no regex. Scopes: `all`, `job:<id>`, `sectio
 `page:<id>/<sheet key>` (or a dict `{level, job, section, sheet}`). The container is the narrower of the scope and
 the together-in level.
 
-`Engine.search()` returns `{total, truncated, ms, parts, scope, together, effective_together, jobs: [{id, name, hits,
+`Engine.search(q, scope, together, max_items, soo=False)` returns `{total, truncated, ms, parts, scope, together,
+effective_together, soo, soo_hits, jobs: [{id, name, hits,
 by_part, best, sections: [{file, label, hits, by_part, sheets: [{key, page_id, label, pictures, hits, by_part,
 items: [{part, kind, el, mid, top, box, snippet, marks}]}]}]}]}`. Jobs are ranked (best kind, then hit count);
 sections and sheets keep TOC order; items within a sheet: by kind, then top-to-bottom. `by_part[i]` counts part i,
@@ -72,7 +86,7 @@ which drives the per-part highlight colors. `marks` are character ranges in `sni
 
 `GET /api/search?q=…&scope=…&together=…` (`engine/search_api.py`, one route in `server.py`). `scope` is `all`
 (default), `job`, `section` or `page`, with `job=<id>`, `section=<file>`, `sheet=<key>` as needed (the string form
-`job:<id>` etc. also works); `together` is `job` (default), `section` or `sheet`; `limit` caps listed items (counts
+`job:<id>` etc. also works); `together` is `job` (default), `section` or `sheet`; `soo=1` also searches SOO text; `limit` caps listed items (counts
 still cover every hit). 200 returns the `Engine.search()` result above, 400 `{error}` for a bad query, 503 when no
 index is built yet. The index loads in the background at server start (~2-3 s for the full library) and reloads by
 itself when `index.json` or `synonyms.json` changes.

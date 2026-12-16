@@ -12,8 +12,9 @@ Query string
   sheet     sheet key                     (scope page)
   together  job (default) | section | sheet
   limit     most hit items to list (1..5000, default 2000); counts always cover every hit
+  soo       1 = also search sequence-of-operation text (engine/soo.py); left out by default
 
-200 -> Engine.search() result: {query, total, truncated, ms, parts, scope, together, effective_together,
+200 -> Engine.search() result: {query, total, truncated, ms, parts, scope, together, effective_together, soo, soo_hits,
        jobs: [{id, name, hits, by_part, best, sections: [{file, label, hits, by_part,
               sheets: [{key, page_id, label, pictures, hits, by_part, items: [{part, kind, el, mid, top, box,
                                                                                 snippet, marks}]}]}]}]}
@@ -102,6 +103,6 @@ def handle(lib, query_string):
     if e is None:
         return {'error': 'no search index yet: run engine/build_index.py'}, 503
     try:
-        return e.search(q, _scope(p), together, max_items=limit), 200
+        return e.search(q, _scope(p), together, max_items=limit, soo=p.get('soo') in ('1', 'true', 'on')), 200
     except QueryError as ex:
         return {'error': str(ex)}, 400

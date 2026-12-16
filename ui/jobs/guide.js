@@ -41,6 +41,7 @@
         Typing <code>+</code>, <code>-</code>, a quote or <code>=</code> puts the box straight into search mode.</p>`)}
       ${sec("Together in", `<p class="gd-p">With two or more parts, the menu by the box picks where they must meet: one <b>job</b> (default), one <b>section</b> or one <b>sheet</b>.</p>`)}
       ${sec("Scope", `<p class="gd-p">The job list searches all jobs. In a job, the scope menu picks <b>Sheet</b>, <b>Section</b>, <b>Job</b> (default) or <b>All jobs</b>; Sheet and Section need an open sheet.</p>`)}
+      ${sec("SOO", `<p class="gd-p">Sequence-of-operation text (SOO sheets, and SOO blocks on controller or VFD sheets) is left out of searches. The <b>SOO</b> button by the box searches it too; a result that left SOO hits out offers <b>+N in SOO text</b>.</p>`)}
       ${sec("Colours", `
         <div class="gd-row gd-col gd-pr"><span class="gd-parts">${[0, 1, 2, 3, 4].map(i => `<span class="gd-sw" style="--c:var(--p${i})"></span>`).join("")}</span><span>Parts 1–5: each <code>+</code> part's chip and hit boxes, in order; a plain search is Part 1</span></div>
         ${sw("var(--p0)", "typo hit: lighter, thinner box; hollow dot in the results", " typo")}

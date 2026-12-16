@@ -8,7 +8,7 @@
  * Hooks app.js calls (app.js keeps them to one line each):
  *   Search.init(ctx)          app context: {S, go, sheetHash, render, view, man, flat, JBY, jcard, jrow, esc}
  *   Search.before()           start of header(): HTML for the part chips (also notes whether the box had focus)
- *   Search.after()            after the box: Together-in and scope controls
+ *   Search.after()            after the box: Together-in, scope and SOO controls
  *   Search.value()            the box text while in search mode, else null
  *   Search.shown(v)           true when box text v is the search whose result is shown
  *   Search.rendered()         end of render(): give the box its focus back, scroll the current result into view
@@ -20,6 +20,9 @@
  *   Search.typing(v)          input on the box: true = search mode, skip the filter
  *   Search.qKey(e)            keydown in the box: true = handled (Enter / Shift+Enter / Esc)
  *   Search.key(e)             keydown elsewhere: true = handled (n / N / Enter / Shift+Enter)
+ *
+ * SOO: sequence-of-operation text is left out of search unless the SOO toggle is on (engine/soo.py). It starts off on
+ * every page load; a result that left SOO hits out says how many, with a button that turns it on.
  *
  * Shortcuts added here (for the guide, #8): Enter search, then next hit · Shift+Enter previous hit ·
  * n / N next / previous hit (outside the box) · Esc in the box clears the search (in a job, on the shown search, app.js goes up instead).
@@ -40,6 +43,7 @@
     pick: "job",            // scope chosen in a job (the list always searches all jobs)
     scope: "all", at: null, // scope of the shown result and the job / sheet / section it was pinned to
     together: "job",
+    soo: false,             // also search sequence-of-operation text
     res: null, err: "", hits: [], hit: -1, sheets: {}, seq: 0,
     painted: "", zoomed: "", focus: null,
   };
@@ -89,6 +93,7 @@
     if (!q) { clear(); return; }
     const sc = scopeNow(), seq = ++R.seq;
     const p = new URLSearchParams({ q, scope: sc.level, together: R.together });
+    if (R.soo) p.set("soo", "1");
     if (sc.level !== "all") p.set("job", sc.job);
     if (sc.level === "section") p.set("section", sc.file);
     if (sc.level === "page") p.set("sheet", sc.key);
@@ -153,10 +158,16 @@
       return `<span class="sr-chip" style="--c:${pc(i)}">${A.esc(show(p.text))}${counts ? `<b>${(counts[i] || 0).toLocaleString()}</b>` : ""}</span>`;
     }).join("");
   }
+  const sooBtn = () => `<button type="button" class="sr-soo" data-sr="soo" aria-pressed="${R.soo}" title="${R.soo
+    ? "Searching sequence-of-operation text too: click to leave it out" : "Sequence-of-operation text is left out: click to search it too"}">SOO</button>`;
+  function sooHint(r) {   // a result that left SOO hits out: how many, and a button that searches them too
+    const n = r && !r.soo ? r.soo_hits || 0 : 0;
+    return n ? `<button type="button" class="sr-sooh" data-sr="soo" title="Search sequence-of-operation text too">+${n.toLocaleString()} in SOO text</button>` : "";
+  }
   function controlsHTML(text) {
     const S = A.S, multi = parts(text || "").length > 1;
-    const tog = multi ? `<select class="sortsel sr-sel" data-sr-sel="together" aria-label="Together in" title="Every part must appear in the same…">${TOGETHER
-      .map(([k, l]) => `<option value="${k}"${R.together === k ? " selected" : ""}>${l}</option>`).join("")}</select>` : "";
+    const tog = sooBtn() + (multi ? `<select class="sortsel sr-sel" data-sr-sel="together" aria-label="Together in" title="Every part must appear in the same…">${TOGETHER
+      .map(([k, l]) => `<option value="${k}"${R.together === k ? " selected" : ""}>${l}</option>`).join("")}</select>` : "");
     if (S.view === "list" || !S.id) return tog + `<span class="lab sr-scope" title="Search scope">All jobs</span>`;
     const sc = active() ? R.scope : scopeNow().level, noSheet = S.view !== "sheet";
     return tog + `<select class="sortsel sr-sel" data-sr-sel="scope" aria-label="Search scope" title="Search scope">${LEVEL
@@ -180,7 +191,7 @@
     const jobs = r.jobs.length;
     return `<div class="ch sr-ch"><span class="sr-total">${r.total.toLocaleString()}</span><span class="muted sr-sub">hit${r.total === 1 ? "" : "s"}${jobs > 1 || R.scope === "all" ? ` · ${jobs} job${jobs === 1 ? "" : "s"}` : ""}</span><span style="flex:1"></span>
       ${n ? `<span class="mono muted sr-pos">${R.hit >= 0 ? R.hit + 1 : "–"} / ${n.toLocaleString()}</span>` : ""}
-      ${btn("prev", "prev", "Previous hit (Shift+Enter, N)", n ? "" : "disabled")}${btn("next", "next", "Next hit (Enter, n)", n ? "" : "disabled")}${btn("x", "clear", "Clear the search (Esc)")}</div>`;
+      ${btn("prev", "prev", "Previous hit (Shift+Enter, N)", n ? "" : "disabled")}${btn("next", "next", "Next hit (Enter, n)", n ? "" : "disabled")}${btn("x", "clear", "Clear the search (Esc)")}</div>${sooHint(r)}`;
   }
   const ICON = { prev: '<path d="M10 3 5 8l5 5"/>', next: '<path d="m6 3 5 5-5 5"/>', x: '<path d="m4 4 8 8M12 4l-8 8"/>' };
   const btn = (k, act, label, extra = "") => `<button class="ico" type="button" data-sr="${act}" aria-label="${label}" title="${label}" ${extra}><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">${ICON[k]}</svg></button>`;
@@ -245,7 +256,7 @@
     const r = R.res;
     return `<div class="cell band pad"><div style="display:flex;align-items:center;gap:6px"><span class="lab" style="flex:1">Hits</span>${btn("x", "clear", "Clear the search (Esc)")}</div>
       <div class="stat">${r ? r.total.toLocaleString() : "–"}</div><div style="font-size:13px;opacity:.9">${r ? `${r.jobs.length} job${r.jobs.length === 1 ? "" : "s"} · ${r.ms} ms` : A.esc(R.err)}</div>
-      ${r && r.hits !== 0 ? `<div style="font-size:12.5px;opacity:.85;margin-top:10px">Open a job, then <span class="kbd sr-kbd">n</span> steps through its hits.</div>` : ""}</div>`;
+      ${sooHint(r)}${r && r.hits !== 0 ? `<div style="font-size:12.5px;opacity:.85;margin-top:10px">Open a job, then <span class="kbd sr-kbd">n</span> steps through its hits.</div>` : ""}</div>`;
   }
 
   function tocBadge(x) {   // a sheet key: its hit count (+ a dot per part on it); a manifest section: its total
@@ -356,6 +367,11 @@
     else if (d === "next") step(1);
     else if (d === "hit") goHit(+t.dataset.i);
     else if (d === "job") A.go("#" + t.dataset.job);
+    else if (d === "soo") {
+      R.soo = !R.soo;
+      const q = document.getElementById("q"), v = (q && q.value.trim()) || R.q;
+      if (v && (active() || R.text != null)) run(v); else refreshBar(R.text ?? "");
+    }
   });
   document.addEventListener("change", e => {
     const k = e.target.dataset && e.target.dataset.srSel; if (!k || !A) return;
