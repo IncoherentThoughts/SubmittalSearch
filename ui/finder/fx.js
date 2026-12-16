@@ -3,17 +3,20 @@
  *   Fx.init()          build the tab's frame in #fx, plus its header bits (count by the search box, "With drawings only" in the tools)
  *   Fx.show(slug)      open the tab (route "#fx" or "#fx/<slug>"), opening that type's details
  *   Fx.query(q)        search box changed while on this tab
- * Opening a type sets #fx/<slug> (replaceState); an example's sheet opens in Jobs at /jobs/#fx/<type>/<n>. */
+ * Opening a type sets #fx/<slug> (replaceState); an example's sheet opens in Jobs at /jobs/#fx/<type>/<n>, which shows this tab and
+ * comes back to #fx/<slug>. The search is kept for the browser tab (sessionStorage) so it is still there on the way back. */
 (function () {
   "use strict";
   const { $, $$, esc, ib, cp } = Shell;
-  let D = null, ERR = "", cur = null, exI = 0, q0 = "", loading = null, want = "", shown = 0;
+  const QK = "sf-fxq";
+  let q0 = ""; try { q0 = sessionStorage.getItem(QK) || ""; } catch (e) {}
+  let D = null, ERR = "", cur = null, exI = 0, loading = null, want = "", shown = 0;
   const on = () => App.tab === "fx";
   const tk = m => Tags.shapeKey(m);
   const asset = u => /^(data:|\/|https?:)/.test(u) ? u : "/fx/" + u;   // data.json paths are relative to /fx/
   const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-  function slug(m) { return "t-" + m.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); }
+  const slug = Shell.fxSlug;
   function hay0(t) { return (t.m + " " + t.cat + " " + t.tags.join(" ") + " " + t.parts.map(p => p[0] + " " + p[4] + " " + p[5]).join(" ")).toLowerCase(); }
   // aliases (labels + point names from past jobs), with drawing abbreviations spelled out so "outside air" finds "OA Damper"
   const ABBR = { oa: "outside air", ra: "return air", sa: "supply air", ea: "exhaust air", da: "discharge air", ma: "mixed air", sf: "supply fan", rf: "return fan", ef: "exhaust fan", temp: "temperature" };
@@ -132,7 +135,7 @@
     if (!want && cur) closePanel();
     load().then(() => { if (D && on() && want) openSlug(want); want = ""; });
   }
-  function query(v) { q0 = v; render(); }
+  function query(v) { q0 = v; try { sessionStorage.setItem(QK, v); } catch (e) {} render(); }
 
   function init() {
     $("#fx").innerHTML = `<div class="cell fxgrid scroll" id="fxgrid" role="list" aria-label="Shape types"></div>

@@ -54,14 +54,14 @@
         ${key(`${k("Enter")}`, "search; again on the same text: next hit")}
         ${key(`${k("Shift+Enter")}`, "previous hit")}
         ${key(`${k("n")} ${k("N")}`, "next / previous hit, outside the box (Enter / Shift+Enter there too)")}
-        ${key(`${k("Esc")}`, "in the box: clear it; when empty, leave the box")}`)}
+        ${key(`${k("Esc")}`, "in the box: clear it; on the search shown in a job, go up and keep it")}`)}
       ${sec("Sheet keys", `
         ${key(`${k("←")} ${k("→")}`, "previous / next sheet, across sections")}
         ${key(`${k("+")} ${k("−")}`, "zoom in / out (<kbd>=</kbd> also zooms in)")}
         ${key(`${k("0")}`, "fit the sheet")}
         ${key(`${k("F")}`, "fullscreen")}
         ${key(`${k("T")}`, "show / hide the sheets panel")}
-        ${key(`${k("Esc")}`, "up: sheet → contents → all jobs")}
+        ${key(`${k("Esc")}`, "up: sheet → contents → all jobs (a field example: back to Field examples); on all jobs, clear the search")}
         <p class="gd-p gd-note">Drag to pan, wheel to zoom, double-click to zoom in or fit. Hold Shift to select text: Shift+drag, or Shift+double-click a word.</p>`)}
       ${sec("Cable mates", `
         <p class="gd-p">Click a cable end to see where its mate is.</p>

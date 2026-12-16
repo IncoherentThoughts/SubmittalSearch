@@ -3,6 +3,7 @@
  *             #<job>/<section>/<sheet>  a sheet (section = the drawing's number, e.g. 03; the sheet key decides)
  *             …/fx/<shape type>/<n>     the same, with field example n's highlight boxes
  *             #fx/<shape type>/<n>      a field example, resolved to its job and first sheet
+ * While a field example is open the header shows the Field examples tab, and going up (Esc, back) returns to it.
  * Data: /api/jobs (index), /api/jobs/<id> (manifest), /api/jobs/fx, /jobs-data/<id>/… (SVGs, thumbnails). */
 (function () {
   "use strict";
@@ -43,7 +44,7 @@
           .map(([k, l]) => `<option value="${k}"${S.sort === k ? " selected" : ""}>${l}</option>`).join("")}</select>
          <span class="pill"><button type="button" data-act="grid" aria-pressed="${S.grid}" title="Grid" aria-label="Grid">${svgI("grid")}</button><button type="button" data-act="rows" aria-pressed="${!S.grid}" title="List" aria-label="List">${svgI("list")}</button></span>`
       : S.view === "sheet" ? ib("toc", "toc", "Sheets panel (T)", `aria-pressed="${S.toc}"`) : "";
-    return Shell.header({ tab: "Jobs", home: { href: "#", label: "All jobs" },
+    return Shell.header({ tab: S.fx && S.view === "sheet" ? "Field examples" : "Jobs", home: { href: "#", label: "All jobs" },
       nav: `<button class="tab gd-link" type="button" data-act="guide" aria-pressed="${Guide.isOpen()}" title="Search syntax and keys (?)">Guide</button>`,
       search: `${Search.before()}<input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="${ph}" aria-label="${ph}" value="${esc(Search.value() ?? (S.view === "list" ? S.jf : S.tf))}">${Search.after()}<button class="ico gd-q" type="button" data-act="guide" aria-pressed="${Guide.isOpen()}" aria-label="Guide (?)" title="Guide (?)">?</button>`,
       tools: tools + Refresh.button() });
@@ -154,6 +155,7 @@
     else if (!m) body = `<main class="body contents"><div class="cell"><p class="empty">${esc(ERR || "Loading…")}</p></div></main>`;
     else body = S.view === "toc" ? tocBody(m) : sheetBody(m);
     $("#app").innerHTML = header() + body;
+    document.title = `SubmittalSearch · ${S.fx && S.view === "sheet" ? "Field examples" : "Jobs"}`;
     Search.rendered();
     const slot = $("#slot");
     if (slot && m) { slot.append(view.el); showSheet(m); }
@@ -217,6 +219,12 @@
     render();
   }
 
+  // up one level: sheet → contents → all jobs; a field example's sheet goes back to its card on Field examples
+  function up() {
+    if (S.view === "sheet" && S.fx) { location.href = "/#fx/" + Shell.fxSlug(S.fx.m); return; }
+    go(S.view === "sheet" ? "#" + S.id : "#");
+  }
+
   function step(d) {
     const m = man(); if (!m) return;
     const L = flat(m);
@@ -239,7 +247,7 @@
     if (d.href) { go(d.href); return; }
     switch (d.act) {
       case "home": go("#"); break;
-      case "jobtoc": go("#" + S.id); break;
+      case "jobtoc": up(); break;
       case "prev": step(-1); break;
       case "next": step(1); break;
       case "fit": view.fit(); break;
@@ -274,6 +282,8 @@
   document.addEventListener("keydown", e => {
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
     if (e.target.id === "q") {
+      // Esc on a shown search in a job goes up and keeps the search (on all jobs it clears it, below)
+      if (e.key === "Escape" && S.view !== "list" && Search.shown(e.target.value)) { e.preventDefault(); e.target.blur(); if (!document.fullscreenElement) up(); return; }
       if (Search.qKey(e)) return;
       if (e.key === "Escape") { if (e.target.value) { e.target.value = ""; e.target.dispatchEvent(new Event("input", { bubbles: true })); } else e.target.blur(); }
       if (e.key === "Enter" && S.view === "list") { const L = visibleJobs(); if (L.length === 1) go("#" + L[0].id); }
@@ -283,10 +293,14 @@
     if (Guide.key(e)) return;   // ? and Esc (#8)
     if (e.key === "/") { e.preventDefault(); $("#q").focus(); return; }
     if (Search.key(e)) return;
-    if (S.view === "list") return;
+    if (S.view === "list") {   // Esc on all jobs: clear the search or filter
+      const q = $("#q");
+      if (e.key === "Escape" && q && q.value) { e.preventDefault(); q.value = ""; q.dispatchEvent(new Event("input", { bubbles: true })); }
+      return;
+    }
     if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
     else if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
-    else if (e.key === "Escape") { if (document.fullscreenElement) return; go(S.view === "sheet" ? "#" + S.id : "#"); }
+    else if (e.key === "Escape") { if (document.fullscreenElement) return; up(); }
     else if (S.view !== "sheet") return;
     else if (e.key === "f" || e.key === "F") view.fullscreen();
     else if (e.key === "0") view.fit();
