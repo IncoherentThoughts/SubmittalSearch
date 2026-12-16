@@ -66,6 +66,7 @@
       const pz = this.pz;
       pz.style.transition = anim ? "transform .3s ease" : "";
       pz.style.transform = `translate(${this.x}px,${this.y}px) scale(${this.s})`;
+      this.ov.style.setProperty("--zs", 1 / this.s);   // overlay CSS: calc(var(--zs) * Npx) = N screen pixels
       // promote while moving (smooth), drop afterwards so the drawing re-rasterises crisp at the new scale
       pz.style.willChange = "transform";
       clearTimeout(this._wc);
