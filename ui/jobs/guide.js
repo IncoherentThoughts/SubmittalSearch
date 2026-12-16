@@ -1,0 +1,82 @@
+/* Guide (#8, DESIGN.md › UI › Guide): a terse reference in the right-hand Bento cell: search syntax with one example
+ * each, highlight colours, keyboard shortcuts. Built from what the app does: query language in engine/README.md and
+ * engine/search.py; keys in app.js, search.js and mates.js (tests/test_guide.py fails if a bound key is missing here,
+ * or if a key shown here is bound nowhere).
+ *
+ * Opens from the ? button by the search box, the header's Guide link (both data-act="guide") and the ? key (not while
+ * typing). Esc or ? closes it.
+ *
+ * Hooks app.js calls (one line each):
+ *   Guide.init({render})   app context
+ *   Guide.cell()           the guide cell for the aside while open, else null (the aside keeps its usual cells)
+ *   Guide.toggle()         open / close and re-render
+ *   Guide.isOpen()         for aria-pressed on the openers
+ *   Guide.key(e)           keydown outside inputs: true = handled (? toggles, Esc closes)
+ */
+(function () {
+  "use strict";
+  let A = null, open = false;
+
+  const k = s => `<kbd>${s}</kbd>`;
+  const row = (ex, txt) => `<div class="gd-row"><code>${ex}</code><span>${txt}</span></div>`;
+  const key = (keys, txt) => `<div class="gd-row gd-key"><span class="gd-ks">${keys}</span><span>${txt}</span></div>`;
+  const sw = (c, txt, cls = "") => `<div class="gd-row gd-col"><span class="gd-sw${cls}" style="--c:${c}"></span><span>${txt}</span></div>`;
+  const sec = (lab, body) => `<section class="gd-sec"><h3 class="lab">${lab}</h3>${body}</section>`;
+
+  function html() {
+    return `<div class="cell gd scroll grow" id="guide" role="region" aria-label="Guide">
+      <div class="ch gd-ch"><span class="lab" style="flex:1">Guide</span><button class="ico" type="button" data-act="guide" aria-label="Close the guide (Esc)" title="Close the guide (Esc)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div>
+      <div class="gd-body">
+      <p class="gd-p">The box filters jobs or sheets as you type. ${k("Enter")} searches the text on the sheets. Case doesn't matter.</p>
+      ${sec("Search", `
+        ${row("zone sens", "all words inside one shape, any order; each word also as a prefix (2+ letters)")}
+        ${row("contoller", "words of 5+ letters also match with one typo; ranked exact, prefix, then typo")}
+        ${row("HPC", "a plain word finds tag heads: HPC-1, HPC-2A")}
+        ${row("HPC-1", "a tag stops at its boundary: HPC-1, HPC-1/2, not HPC-10")}
+        ${row("&quot;heat pump&quot;", "exact phrase, in order; no prefix, no typo; synonyms still apply")}
+        ${row("=&quot;S/S&quot;", "literal text as typed, anywhere in a shape; no synonyms")}
+        ${row("&quot;HPC&quot; + &quot;RIB&quot;", "every part somewhere in the same job, section or sheet")}
+        ${row("&quot;HPC&quot; - &quot;VFD&quot;", "drop those that also contain VFD")}
+        <p class="gd-p gd-note">No OR, no regex. Approved synonyms expand searches; <code>="…"</code> turns them off.
+        Typing <code>+</code>, <code>-</code>, a quote or <code>=</code> puts the box straight into search mode.</p>`)}
+      ${sec("Together in", `<p class="gd-p">With two or more parts, the menu by the box picks where they must meet: one <b>job</b> (default), one <b>section</b> or one <b>sheet</b>.</p>`)}
+      ${sec("Scope", `<p class="gd-p">The job list searches all jobs. In a job, the scope menu picks <b>Sheet</b>, <b>Section</b>, <b>Job</b> (default) or <b>All jobs</b>; Sheet and Section need an open sheet.</p>`)}
+      ${sec("Colours", `
+        <div class="gd-row gd-col gd-pr"><span class="gd-parts">${[0, 1, 2, 3, 4].map(i => `<span class="gd-sw" style="--c:var(--p${i})"></span>`).join("")}</span><span>Parts 1–5: each <code>+</code> part's chip and hit boxes, in order; a plain search is Part 1</span></div>
+        ${sw("var(--p0)", "typo hit: lighter, thinner box; hollow dot in the results", " typo")}
+        ${sw("var(--p0)", "current hit: heavier box, and the view zooms to it", " cur")}
+        ${sw("var(--page)", "everything else on the sheet dims under a veil while hits are shown", " veil")}
+        <div class="gd-row gd-col"><span class="gd-chip">VFD</span><span>a <code>-</code> part: struck-through chip</span></div>
+        ${sw("var(--accent)", "accent: hit counts, the current sheet and tab, field example boxes")}
+        ${sw("var(--mate)", "mate: the selected cable, its mate bar and the mate flash")}`)}
+      ${sec("Search keys", `
+        ${key(`${k("/")}`, "go to the search box")}
+        ${key(`${k("Enter")}`, "search; again on the same text: next hit")}
+        ${key(`${k("Shift+Enter")}`, "previous hit")}
+        ${key(`${k("n")} ${k("N")}`, "next / previous hit, outside the box (Enter / Shift+Enter there too)")}
+        ${key(`${k("Esc")}`, "in the box: clear it; when empty, leave the box")}`)}
+      ${sec("Sheet keys", `
+        ${key(`${k("←")} ${k("→")}`, "previous / next sheet, across sections")}
+        ${key(`${k("+")} ${k("−")}`, "zoom in / out (<kbd>=</kbd> also zooms in)")}
+        ${key(`${k("0")}`, "fit the sheet")}
+        ${key(`${k("F")}`, "fullscreen")}
+        ${key(`${k("T")}`, "show / hide the sheets panel")}
+        ${key(`${k("Esc")}`, "up: sheet → contents → all jobs")}
+        <p class="gd-p gd-note">Drag to pan, wheel to zoom, double-click to zoom in or fit.</p>`)}
+      ${sec("Cable mates", `
+        <p class="gd-p">Click a cable end to see where its mate is.</p>
+        ${key(`${k("M")}`, "go to the mate")}
+        ${key(`${k("Alt+←")}`, "back to the cable")}`)}
+      ${sec("This guide", `${key(`${k("?")}`, "open / close")}${key(`${k("Esc")}`, "close")}`)}
+      </div></div>`;
+  }
+
+  function toggle() { open = !open; if (A) A.render(); }
+  function keyHandler(e) {
+    if (e.key === "?") { e.preventDefault(); toggle(); return true; }
+    if (open && e.key === "Escape" && !document.fullscreenElement) { e.preventDefault(); toggle(); return true; }
+    return false;
+  }
+
+  window.Guide = { init(ctx) { A = ctx; }, cell: () => (open ? html() : null), toggle, isOpen: () => open, key: keyHandler };
+})();
