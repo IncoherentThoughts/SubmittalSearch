@@ -47,7 +47,7 @@ This repo holds code only. Everything below lives in `data_dir` and is never com
 | `shapefinder/site.js` | Organization wording shown by the page (`SITE`): logo alt text, guide rows, etc. |
 | `shapefinder/logo.svg` | Header logo |
 | `shapefinder/*-scene.html` | Landing-page animations |
-| `fx/data.json`, `fx/svg/` | Field examples index and sheet renders |
+| `fx/data.json`, `fx/svg/` | Field examples index and sheet renders. Each Every job sheet needs a `key` and shape `hl` ids to open in Jobs (built outside this repo) |
 | `fonts/fonts.css` (+ font files) | Optional. Without it the page uses system fonts (Georgia, Consolas, Arial). |
 | `tags.json` | Your tags, written by the app |
 | `standard_parts.json` | Optional. The company standard parts list (`{meta, parts:[{PartNumber, Manufacturer, Description, Category, Subcategory, Distributor, Range, Signal, <Distributor>Price…, Notes, Tags, Link, Preferred}]}`), copied from the standard parts site. Parts tab: mate-coloured tag and the "Standard only" box; matched to the catalog by part number. Without it the box is hidden. |

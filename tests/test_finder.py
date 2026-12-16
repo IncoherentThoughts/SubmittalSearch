@@ -74,9 +74,9 @@ class Page(unittest.TestCase):
         self.assertNotIn('<script>', html)                          # no inline code: it all lives in files
         self.assertNotIn('<style', html)
         scripts = re.findall(r'<script src="([^"]+)"', html)
-        self.assertEqual(scripts, ['/shell/shell.js', '/data/site.js', '/data/shapes.js'] + ['/finder/' + s for s in SCRIPTS])
+        self.assertEqual(scripts, ['/shell/shell.js', '/data/site.js', '/data/shapes.js', '/shell/trace.js'] + ['/finder/' + s for s in SCRIPTS])
         css = re.findall(r'<link rel="stylesheet" href="([^"]+)"', html)
-        self.assertEqual(css, ['/fonts/fonts.css', '/shell/shell.css'] + ['/finder/' + s for s in STYLES])
+        self.assertEqual(css, ['/fonts/fonts.css', '/shell/shell.css', '/shell/trace.css'] + ['/finder/' + s for s in STYLES])
 
     def test_no_iframe_or_bridge_for_field_examples(self):
         for name in SCRIPTS:

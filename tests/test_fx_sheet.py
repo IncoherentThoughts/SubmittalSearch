@@ -1,0 +1,77 @@
+"""Field example on its sheet (#40): the wiring trace is in Jobs' right column (shared Trace), and every sheet in the type's
+Every job list opens in Jobs as /jobs/#fx/<type>/c<job>.<sheet> with the type boxed."""
+import os
+import re
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+UI = os.path.join(ROOT, 'ui')
+
+
+def read(*p):
+    with open(os.path.join(UI, *p), encoding='utf-8') as f:
+        return f.read()
+
+
+class Trace(unittest.TestCase):
+    def test_shared_by_both_pages(self):
+        for page in (('index.html',), ('jobs', 'index.html')):
+            h = read(*page)
+            self.assertIn('<script src="/shell/trace.js">', h, page)
+            self.assertIn('href="/shell/trace.css"', h, page)
+            self.assertLess(h.index('/shell/shell.js'), h.index('/shell/trace.js'), page)
+        self.assertIn('window.Trace = { html }', read('shell', 'trace.js'))
+
+    def test_on_the_sheet_not_the_panel(self):
+        app, fx = read('jobs', 'app.js'), read('finder', 'fx.js')
+        self.assertIn('Trace.html(f.paths', app)
+        self.assertNotIn('Trace.html', fx)
+        self.assertNotIn('class="trace"', fx)
+
+    def test_hop_text_on_the_rail(self):
+        js = read('shell', 'trace.js')
+        self.assertIn('class="tr-h', js)
+        self.assertIn('class="tr-n', js)
+        self.assertNotRegex(js, r'title="\$\{esc\(tip\)\}" role="img"')   # no longer only in a tooltip
+
+
+class EveryJob(unittest.TestCase):
+    def test_finder_links_each_sheet(self):
+        fx = read('finder', 'fx.js')
+        self.assertIn('href="/jobs/#fx/${encodeURIComponent(t.m)}/c${ci}.${si}"', fx)
+        self.assertIn('s.key ?', fx)          # only sheets the index found in the library
+
+    def test_jobs_keeps_the_token_as_text(self):
+        app = read('jobs', 'app.js')
+        self.assertIn('ex: p[2] || "0"', app)
+        self.assertIn('const ex = p[5] || "0";', app)
+        self.assertNotRegex(app, r'ex = \+\(p\[')
+        self.assertIn('f.kind === "cite"', app)
+
+
+class RightColumn(unittest.TestCase):
+    def test_order_job_then_example_then_wiring(self):
+        app = read('jobs', 'app.js')
+        self.assertIn('detailsHTML(m, x) + Search.panel() + fh', app)
+        self.assertIn('return band + wiring;', app)
+        self.assertNotIn('class="fxs${', app)   # other examples / every job stay on Field examples
+
+    def test_job_and_example_fold(self):
+        app, css = read('jobs', 'app.js'), read('jobs', 'jobs.css')
+        self.assertIn('store("sj-fold")', app)
+        self.assertIn('foldHd("job", "Job")', app)
+        self.assertIn('foldHd("fx",', app)
+        self.assertIn('case "fold":', app)
+        self.assertRegex(css, r'\.folded \.kv[^{]*\{display:none\}')
+
+
+class TypicalParts(unittest.TestCase):
+    def test_list_not_table(self):
+        fx, css = read('finder', 'fx.js'), read('finder', 'fx.css')
+        self.assertIn('<ul class="pl">', fx)
+        self.assertNotIn('<table>', fx)
+        self.assertRegex(css, r'\.fx \.pl li\{')
+
+
+if __name__ == '__main__':
+    unittest.main()
