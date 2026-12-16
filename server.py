@@ -17,6 +17,7 @@ Routes
   /api/tags              GET: [{k, t:[...]}];  PUT {k, t:[...]}: set one entry (empty t deletes it)
   /jobs/                 ui/jobs/ (Jobs tab: job list, TOC, sheet viewer)
   /api/jobs..., /jobs-data/...   the job library, read-only: see jobsapi.py
+  /api/search            GET ?q=&scope=&job=&section=&sheet=&together=&limit=  (engine/search_api.py)
 """
 import email.utils, json, mimetypes, os, socket, subprocess, sys, threading, time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -26,6 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 UI = os.path.join(HERE, 'ui')
 sys.path.insert(0, HERE)                          # -I leaves the script's folder off sys.path
 import jobsapi  # noqa: E402
+from engine import search_api  # noqa: E402
 mimetypes.add_type('text/javascript', '.js')
 mimetypes.add_type('image/svg+xml', '.svg')
 mimetypes.add_type('image/webp', '.webp')
@@ -203,6 +205,8 @@ class Handler(BaseHTTPRequestHandler):
         path = unquote(urlsplit(self.path).path)
         if path == '/api/health':
             return self.send_json({'app': 'sd-browser', 'parts_check': PARTS_NOTE.get('status')})
+        if path == '/api/search':
+            return self.send_json(*search_api.handle(CFG['data_dir'], urlsplit(self.path).query))
         if path == '/api/tags':
             with TAGS_LOCK:
                 return self.send_json(read_tags())
@@ -267,6 +271,7 @@ def main():
     os.makedirs(CFG['data_dir'], exist_ok=True)
     JOBS = jobsapi.Jobs(CFG['data_dir'], CFG.get('source_root', ''))
     threading.Thread(target=parts_check, daemon=True).start()
+    search_api.warm(CFG['data_dir'])
     ThreadingHTTPServer.allow_reuse_address = False   # on Windows, reuse would let a second copy share the port
     if hasattr(socket, 'SO_EXCLUSIVEADDRUSE'):
         class Server(ThreadingHTTPServer):

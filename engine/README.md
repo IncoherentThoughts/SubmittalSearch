@@ -65,6 +65,15 @@ items: [{part, kind, el, mid, top, box, snippet, marks}]}]}]}]}`. Jobs are ranke
 sections and sheets keep TOC order; items within a sheet: by kind, then top-to-bottom. `by_part[i]` counts part i,
 which drives the per-part highlight colors. `marks` are character ranges in `snippet`.
 
+## Server endpoint
+
+`GET /api/search?q=…&scope=…&together=…` (`engine/search_api.py`, one route in `server.py`). `scope` is `all`
+(default), `job`, `section` or `page`, with `job=<id>`, `section=<file>`, `sheet=<key>` as needed (the string form
+`job:<id>` etc. also works); `together` is `job` (default), `section` or `sheet`; `limit` caps listed items (counts
+still cover every hit). 200 returns the `Engine.search()` result above, 400 `{error}` for a bad query, 503 when no
+index is built yet. The index loads in the background at server start (~2-3 s for the full library) and reloads by
+itself when `index.json` or `synonyms.json` changes.
+
 ## Synonyms
 
 `<library>/synonyms/synonyms.json`: `{"groups": [{"forms": ["HPC", "heat pump chiller"], "source": ..., "approved":
