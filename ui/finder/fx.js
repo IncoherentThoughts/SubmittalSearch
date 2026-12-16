@@ -135,7 +135,15 @@
       if (e.target.closest("[data-act=fxclose]")) { closePanel(); return; }
       const x = e.target.closest(".ex"); if (x) openSheet(cur.m, +x.dataset.i);
     });
-    document.addEventListener("keydown", e => { if (e.key === "Escape" && cur && on()) closePanel(); });
+    // Esc: close the open card first and keep the search (also stops the box's own Esc from clearing it);
+    // a second Esc clears the search
+    document.addEventListener("keydown", e => {
+      if (!(e.key === "Escape" && on()) || document.fullscreenElement) return;
+      if (cur) { e.preventDefault(); closePanel(); return; }
+      if (App.q.value && (e.target === App.q || !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) {
+        e.preventDefault(); App.q.value = ""; App.q.dispatchEvent(new Event("input"));
+      }
+    });
     Tags.onChange(() => { if (D) render(); });
   }
 
