@@ -134,24 +134,17 @@
       ${x ? `<span class="sep"></span>${row("Drawing", cp(x.sec.source || x.sec.file, x.sec.file))}${row("Sheet", esc(x.name || x.label))}${row("Number", esc(x.number || ""))}${row("Saved", esc(x.sec.saved || ""))}` : ""}
       </dl>${x && !x.sec.source ? '<p class="muted" style="font-size:12px;margin:12px 0 0">Set <span class="mono">source_root</span> in the config to copy the full drawing path.</p>' : ""}</div>`;
   }
-  // a field example (#3) or one sheet of the type's Every job list (#40): the band, then its wiring and the type's other sheets
+  // a field example (#3) or one sheet of the type's Every job list (#40): the band, then its wiring. The type's other examples and
+  // sheets stay on the Field examples tab, not beside the drawing.
   function fxHTML() {
     const f = S.fx && S.fx.data; if (!f || f.job_id !== S.id) return "";
     const cite = f.kind === "cite", cur = f.views.find(v => v.key === S.key);
     const vhref = pg => { const v = f.views.find(v => v.page === pg); return v ? sheetHash(S.id, v.key, S.fx) : ""; };
-    const fxh = ex => "#fx/" + encodeURIComponent(f.m) + "/" + ex;
     const band = `<div class="cell band pad fxband${FOLD.fx ? " folded" : ""}">${foldHd("fx", cite ? "Field examples · every job" : "Field example", ib("x", "fxclose", "Close the example"))}
       <div class="fxname">${esc(f.m)}</div><div class="fxsub">${cite ? esc(f.page) + ` · every ${esc(f.m)} boxed` : esc(f.tag || "untagged") + " · " + esc(f.page)}</div>
       ${f.views.length > 1 ? `<div class="fxl">${f.views.map((v, i) => `<button type="button" class="${v.key === S.key ? "on" : ""}" data-href="${sheetHash(S.id, v.key, S.fx)}"><i>${i + 1}</i><span>${esc(v.page)}</span></button>`).join("")}</div>` : ""}</div>`;
-    const exs = (f.examples || []).length ? `<div class="ch"><b>Examples</b><span class="muted">${f.examples.length}</span></div>
-      <div class="fxjobs">${f.examples.map((x, i) => `<button type="button" class="fxs${!cite && String(i) === String(f.ex) ? " on" : ""}" data-href="${fxh(i)}"><b>${esc(x.tag || "untagged")} · ${esc(x.page)}</b><span>${esc(x.job)}</span></button>`).join("")}</div>` : "";
-    const jobs = (f.cites || []).length ? `<div class="ch"><b>Every job</b><span class="muted">${f.cites.length}</span></div>
-      <div class="fxjobs">${f.cites.map((c, ci) => `<div class="fxc"><div class="fxcj"><b>${esc(c.job)}</b> <span>${esc(c.date)} · ${esc(c.by)}</span></div>
-        ${c.sheets.map((s, si) => s.open ? `<button type="button" class="fxs${cite && f.ex === `c${ci}.${si}` ? " on" : ""}" data-href="${fxh(`c${ci}.${si}`)}"><span>${esc(s.file.replace(".vsdx", ""))} › <b>${esc(s.page)}</b>${s.n > 1 ? ` <i>×${s.n}</i>` : ""}</span></button>`
-          : `<span class="fxs off" title="Not in the job library"><span>${esc(s.file.replace(".vsdx", ""))} › ${esc(s.page)}</span></span>`).join("")}</div>`).join("")}</div>` : "";
-    const lists = FOLD.fx || !(exs || jobs) ? "" : `<div class="cell scroll fxcell${cite ? " grow" : ""}">${exs}${jobs}</div>`;
     const wiring = cite ? "" : `<div class="cell grow scroll fxwire"><div class="ch"><b>Wiring</b><span class="muted ell">${esc(f.tag || "untagged")}</span></div><div class="fxtr">${Trace.html(f.paths, { page: cur ? cur.page : f.page, href: vhref })}</div></div>`;
-    return band + lists + wiring;
+    return band + wiring;
   }
   function tocBody(m) {
     return `<main class="body contents"><div class="cell scroll"><div class="ch">${ib("back", "home", "All jobs (Esc)")}<b class="ell">${esc(m.name)}</b><span class="muted mono" style="font-size:12px">${esc(m.number || "")}</span><span style="flex:1"></span><span class="muted" style="font-size:12.5px">${m.sections.length} drawings · ${flat(m).length} sheets</span></div>${tocHTML(m, true)}</div>
@@ -177,9 +170,6 @@
     $("#app").innerHTML = header() + body;
     document.title = `SubmittalSearch · ${S.fx && S.view === "sheet" ? "Field examples" : "Jobs"}`;
     Search.rendered();
-    // a long Every job list: bring the open sheet into view, once per example (not on every re-render)
-    const fc = $(".fxcell"), fo = fc && $(".fxs.on", fc), sig = S.fx ? S.fx.m + "/" + S.fx.ex : "";
-    if (fo && S.fxScrolled !== sig) { S.fxScrolled = sig; fc.scrollTop += fo.getBoundingClientRect().top - fc.getBoundingClientRect().top - fc.clientHeight / 3; }
     const slot = $("#slot");
     if (slot && m) { slot.append(view.el); showSheet(m); }
     const on = $(".toc .sh.on"); if (on) on.scrollIntoView({ block: "center" });
