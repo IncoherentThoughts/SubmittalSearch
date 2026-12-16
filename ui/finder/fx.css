@@ -1,75 +1,96 @@
-/* Field examples tab (#26): grid of shape types left, detail panel right; phone: the panel takes the whole cell.
-   Every rule is scoped to .fx: Shapes and Parts use some of the same class names. Orange only for the lit trace. */
-.fx{grid-template-rows:auto minmax(0,1fr)}
-.fx .fxbar{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding:10px 16px;font-size:13px}
-.fx .sub{color:var(--ink3);flex:1}
-.fx .tog{display:flex;align-items:center;gap:6px;color:var(--ink3);cursor:pointer;white-space:nowrap}
-.fx .fxmain{display:grid;grid-template-columns:minmax(0,1fr) 0;overflow:hidden;transition:grid-template-columns .2s ease}
-.fx .fxmain.open{grid-template-columns:minmax(0,1fr) min(480px,44vw)}
-.fx .grid{padding:16px 16px 40px;display:grid;grid-auto-rows:max-content;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;align-content:start}
-.fx .card{display:flex;flex-direction:column;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;transition:border-color .15s ease,box-shadow .15s ease}
-.fx .card:hover{border-color:var(--accent)}
-.fx .card[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
-.fx .card .im{aspect-ratio:1.55;background:#fff;border-bottom:1px solid var(--line);display:grid;place-items:center;overflow:hidden}
-.fx .card .im img{width:100%;height:100%;object-fit:cover;display:block}
-.fx .card .im i{font-size:13px;color:#888}
-.fx .card .tx{padding:8px 10px 10px}
-.fx .card b{display:block;font:650 14.5px/1.25 var(--sans);color:var(--ink)}
-.fx .card small{display:block;color:var(--ink3);font-size:12.5px;margin-top:3px}
-.fx .card small.al{font-size:11.5px;font-style:italic;margin-top:1px}
-.fx .card .utags{padding:0;margin:4px 0 0}
-.fx .empty{grid-column:1/-1}
-.fx .panel{border-left:1px solid var(--line)}
-.fx .ph{position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line);padding:14px 18px 12px;z-index:2;display:flex;gap:12px;align-items:flex-start}
-.fx .ph h2{font:650 21px/1.15 var(--sans);color:var(--ink);margin:0;flex:1}
-.fx .x{border:1px solid var(--line2);border-radius:4px;padding:5px 12px;font-weight:600}
-.fx .x:hover{background:var(--accent);color:var(--cream);border-color:var(--accent)}
-.fx .pb{padding:14px 18px 40px}
-.fx .pb .utags.big{margin:0 0 10px}
-.fx .pb h3{font:500 10.5px/1.2 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--ink3);margin:22px 0 8px}
-.fx .lead{margin:0 0 4px}
-.fx .where{font-size:12.5px;color:var(--ink3)}
-.fx .exs{display:grid;gap:12px}
-.fx .ex{border:1px solid var(--line);border-radius:4px;display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;padding:8px;cursor:pointer;background:var(--panel)}
-.fx .ex.sel{border-color:var(--accent);background:var(--hover)}
-.fx .ex .zm{border:1px solid var(--line);background:#fff;cursor:zoom-in;aspect-ratio:1.55;overflow:hidden}
-.fx .ex .zm img{width:100%;height:100%;object-fit:cover;display:block}
-.fx .ex .meta{font-size:13px}
-.fx .ex .meta b{display:block;color:var(--ink);font-size:14px}
-.fx .path{display:inline-block;font:12px var(--mono);color:var(--ink3);cursor:copy;border-bottom:1px dotted transparent;max-width:100%;overflow-wrap:anywhere;margin-top:4px}
-.fx .path:hover{border-bottom-color:currentColor;color:var(--accent)}
-.fx .path.ok{color:var(--accent)}
-.fx .path.ok::after{content:" ✓";font-weight:700}
-.fx .trace{display:grid;gap:12px}
+/* Field examples tab (#29): the Jobs look. Card grid in the centre (cards as Jobs' .jcard), details in the right column (Jobs' aside .col).
+   Thumbnails follow the Jobs rule: dark in light mode, dimmed paper in dark mode. Every rule is scoped to .fx (Shapes / Parts share names). */
+.fx{grid-template-columns:minmax(0,1fr) 380px}
+
+/* ---------- centre: cards ---------- */
+.fx .fxgrid{background:transparent;box-shadow:none}
+.fx .fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:var(--gap);padding:2px 2px var(--gap)}
+.fx .fcard{display:flex;flex-direction:column;text-align:left;min-width:0;background:var(--panel);overflow:hidden;position:relative;border-radius:var(--r);
+  box-shadow:0 0 0 1px var(--line2),0 8px 18px -14px var(--shc)}
+.fx .fcard::after{content:"";position:absolute;inset:0;border:3px solid var(--accent);border-radius:inherit;opacity:0;pointer-events:none;z-index:3;transition:opacity .12s}
+.fx .fcard:hover::after,.fx .fcard:focus-visible::after,.fx .fcard[aria-pressed=true]::after{opacity:1}
+.fx .th{aspect-ratio:17/11;display:grid;place-items:center;overflow:hidden;position:relative;background:var(--thumb-dk);border-bottom:1px solid var(--line)}
+.fx .th img,.fx .zm img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
+.fx .th i{font:11.5px var(--mono);color:var(--ink3)}
+.fx .fcard .meta{flex:1;align-content:start;padding:14px 16px 16px;display:grid;gap:5px;background:var(--card);color:var(--cream)}
+.fx .fcard:hover .meta{background:color-mix(in srgb,var(--card) 84%,#000)}
+.fx .fcard .nm{font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.fx .fcard .sub,.fx .fcard .al{font:11.5px/1.3 var(--mono);color:color-mix(in srgb,var(--cream) 78%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fx .fcard .al{font-style:italic}
+.fx .fcard .utags{padding:0;margin-top:2px}
+
+/* thumbnails (cards and examples): light mode dark, linework inverted to light; dark mode light paper, dimmed */
+html:not(.dark) .fx .th img,html:not(.dark) .fx .zm img{filter:invert(1) hue-rotate(180deg) brightness(.92);mix-blend-mode:screen}
+html.dark .fx .th,html.dark .fx .zm{background:#ebe5dc;filter:brightness(.72)}
+html.dark .fx .th img,html.dark .fx .zm img{mix-blend-mode:multiply}
+html.dark .fx .th i{color:#6f6a69}
+
+/* ---------- right column ---------- */
+.fx .bsub{font-size:13px;opacity:.9}
+.fx .hint p{margin:10px 0 0;font-size:13.5px;color:var(--ink2)}
+.fx .fxhead{flex:none;max-height:45%;overflow:auto}
+.fx .hrow{display:flex;align-items:center;gap:6px;margin:-6px -6px 4px 0}
+.fx .hrow .lab{flex:1}
+.fx .dname{font-size:17px;font-weight:650;line-height:1.25;margin:0 0 10px}
+.fx .hd .utags.big{margin:0 0 12px}
+.fx .hd .ut-add{color:color-mix(in srgb,var(--cream) 75%,transparent);border-color:color-mix(in srgb,var(--cream) 40%,transparent)}
+.fx .hd .ut-add:hover,.fx .hd .ut-add:focus-visible{color:var(--cream);border-color:var(--cream)}
+.fx .hd .kv b{font-weight:650}
+.fx .fxbody{padding-bottom:20px}
+.fx .fxbody .ch{min-height:44px;padding:10px 16px;border-top:1px solid var(--line)}
+.fx .fxbody>.ch:first-child{border-top:0}
+.fx .fxbody .ch .muted{font:12px var(--mono)}
+.fx .note{font-size:12.5px;color:var(--ink3);margin:10px 16px 0}
+
+/* examples: thumbnail opens the sheet in Jobs, the row picks the wiring shown */
+.fx .exs{display:grid;gap:2px;padding:8px}
+.fx .ex{display:grid;grid-template-columns:116px minmax(0,1fr);gap:10px;padding:8px;border-radius:4px;cursor:pointer}
+.fx .ex:hover{background:var(--hover)}
+.fx .ex.sel{background:var(--sel);box-shadow:inset 3px 0 0 var(--accent)}
+.fx .zm{aspect-ratio:17/11;overflow:hidden;border-radius:3px;background:var(--thumb-dk);cursor:zoom-in;box-shadow:0 0 0 1px var(--line)}
+.fx .em{font-size:12.5px;min-width:0;display:grid;gap:2px;align-content:start}
+.fx .em b{font-weight:600;font-size:13.5px;color:var(--ink);overflow-wrap:anywhere}
+.fx .em span:not(.cp){color:var(--ink3)}
+.fx .em [data-copy]{font:11.5px var(--mono);color:var(--ink3);overflow-wrap:anywhere;justify-self:start}
+
+/* wiring trace */
+.fx .trace{display:grid;gap:12px;padding:12px 16px 4px}
 .fx .trace .pt{font-size:12.5px;color:var(--ink3);margin:0 0 4px}
 .fx .trace .pt b{font-weight:600;color:var(--ink)}
 .fx .trace .pt code{font:12px var(--mono)}
 .fx .trace ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;align-items:flex-start;row-gap:6px}
 .fx .trace ol li{display:flex;align-items:flex-start}
-.fx .trace .n{display:flex;flex-direction:column;padding:2px 8px 3px;border:1px solid var(--line);border-radius:4px;background:var(--panel);line-height:1.3}
-.fx .trace .n b{font-weight:600;color:var(--ink);font-size:13.5px;white-space:nowrap}
+.fx .trace .n{display:flex;flex-direction:column;padding:2px 8px 3px;border:1px solid var(--line2);border-radius:4px;background:var(--panel);line-height:1.3}
+.fx .trace .n b{font-weight:600;color:var(--ink);font-size:13px;white-space:nowrap}
 .fx .trace .n b i{font-style:normal;font-weight:400;color:var(--ink3)}
-.fx .trace .n small{font:11px/1.3 var(--mono);color:var(--ink3);max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fx .trace .n.dev{border-left:3px solid #e8590c}
-.fx .trace .n.ctrl{background:var(--hover);border-color:var(--accent)}
-.fx .trace .a{position:relative;flex:none;width:24px;height:2px;margin-top:11px;cursor:help}
+.fx .trace .n small{font:11px/1.3 var(--mono);color:var(--ink3);max-width:14em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fx .trace .n.dev{box-shadow:inset 3px 0 0 var(--accent)}
+.fx .trace .n.ctrl{background:var(--sel);border-color:var(--accent)}
+.fx .trace .a{position:relative;flex:none;width:22px;height:2px;margin-top:11px;cursor:help}
 .fx .trace .a::before{content:"";position:absolute;left:3px;right:5px;top:0;border-top:1.5px solid var(--ink3)}
 .fx .trace .a::after{content:"";position:absolute;right:2px;top:-3px;border-left:5px solid var(--ink3);border-top:3.5px solid transparent;border-bottom:3.5px solid transparent}
 .fx .trace .inf{opacity:.62}
 .fx .trace .a.inf::before{border-top-style:dotted;border-top-width:2px}
-.fx .note{font-size:12.5px;color:var(--ink3);margin:6px 0 0}
-.fx table{border-collapse:collapse;width:100%;font-size:13px}
-.fx th,.fx td{text-align:left;padding:6px;border-bottom:1px solid var(--line);vertical-align:top}
-.fx th{font-weight:600;color:var(--ink3);font-size:12px}
-.fx td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-.fx td code{font:12px var(--mono);overflow-wrap:anywhere}
-.fx .gone{font-size:11.5px;color:var(--ink3);border:1px solid var(--line2);border-radius:3px;padding:0 5px;white-space:nowrap}
-.fx details.all summary{cursor:pointer;color:var(--accent);font-weight:600;padding:4px 0}
-.fx .cite{padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+
+/* typical parts, every job */
+.fx .tw{overflow-x:auto;padding:4px 16px 0}
+.fx table{border-collapse:collapse;width:100%;font-size:12.5px}
+.fx th,.fx td{text-align:left;padding:6px 6px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.fx th{font:500 10.5px/1.2 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--ink3)}
+.fx td.n,.fx th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fx td code{font:12px var(--mono);color:var(--accent);overflow-wrap:anywhere}
+.fx .mfr{color:var(--ink3);font-size:11.5px}
+.fx .gone{font-size:11px;color:var(--ink3);border:1px solid var(--line2);border-radius:3px;padding:0 5px;white-space:nowrap}
+.fx details.all{padding:8px 16px 0}
+.fx details.all summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:13px;padding:4px 0}
+.fx .cite{padding:6px 0;border-bottom:1px solid var(--line);font-size:12.5px}
 .fx .cite b{color:var(--ink);font-weight:600}
 .fx .cite span{color:var(--ink3)}
 .fx .cite ul{margin:3px 0 0;padding-left:16px;color:var(--ink3)}
-.fx .tw{overflow-x:auto}
-.fx .mfr{color:var(--ink3);font-size:12px}
-@media(max-width:900px){.fx .fxmain.open{grid-template-columns:minmax(0,1fr)}.fx .fxmain.open .grid{display:none}}
-@media(max-width:600px){.fx .ex{grid-template-columns:110px minmax(0,1fr)}.fx .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
+
+@media (max-width:1100px){.fx{grid-template-columns:minmax(0,1fr) 320px}}
+@media (max-width:760px){
+  .fx{grid-template-columns:1fr}
+  .fx.open .fxgrid,.fx:not(.open) .fxside{display:none}
+  .fx .fgrid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+}
