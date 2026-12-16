@@ -1,0 +1,61 @@
+"""Search UI (#7): the Jobs page loads the search files, server.py serves them, and the part colours stay the
+decided Parts 1-5 (DESIGN.md › UI › Look) in light and dark."""
+import os
+import re
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+import server  # noqa: E402
+
+UI = os.path.join(ROOT, 'ui', 'jobs')
+
+
+def read(name):
+    with open(os.path.join(UI, name), encoding='utf-8') as f:
+        return f.read()
+
+
+class SearchUi(unittest.TestCase):
+    def test_page_loads_search_between_sheetview_and_app(self):
+        html = read('index.html')
+        scripts = re.findall(r'<script src="([^"]+)"', html)
+        # other modules (e.g. mates.js) may sit between them; only this order matters
+        order = [s for s in scripts if s in ('/jobs/sheetview.js', '/jobs/search.js', '/jobs/app.js')]
+        self.assertEqual(order, ['/jobs/sheetview.js', '/jobs/search.js', '/jobs/app.js'])
+        self.assertEqual(scripts[-1], '/jobs/app.js')
+        self.assertIn('href="/jobs/search.css"', html)
+
+    def test_server_routes_the_files(self):
+        h = server.Handler.__new__(server.Handler)
+        saved, server.CFG = server.CFG, dict(data_dir=ROOT, parts_tool=ROOT)
+        try:
+            for name in ('search.js', 'search.css'):
+                got = h.route('/jobs/' + name)
+                self.assertEqual(os.path.normcase(os.path.abspath(got)), os.path.normcase(os.path.join(UI, name)))
+        finally:
+            server.CFG = saved
+
+    def test_app_calls_every_hook_search_exports(self):
+        js, app = read('search.js'), read('app.js')
+        exported = re.search(r'window\.Search = \{(.*?)\};', js, re.S).group(1)
+        for hook in ('init', 'before', 'after', 'value', 'rendered', 'listJobs', 'listBand', 'panel', 'tocBadge',
+                     'paint', 'typing', 'qKey', 'key'):
+            self.assertRegex(exported, r'\b%s\b' % hook)
+            self.assertIn('Search.%s(' % hook, app)
+
+    def test_part_colours_are_the_decided_ones(self):
+        css = read('jobs.css')
+        light = re.search(r':root\{(.*?)\}', css, re.S).group(1)
+        dark = re.search(r':root\.dark\{(.*?)\}', css, re.S).group(1)
+        want = {'light': ['#c47455', '#8b933e', '#0fa196', '#618dce', '#b273ac'],
+                'dark': ['#e19678', '#aab266', '#54bfb4', '#83adea', '#cf94c9']}
+        for name, block in (('light', light), ('dark', dark)):
+            got = [re.search(r'--p%d:(#[0-9a-f]{6})' % i, block).group(1) for i in range(5)]
+            self.assertEqual(got, want[name])
+        self.assertIn('var(--p${i % NPART})', read('search.js'))
+
+
+if __name__ == '__main__':
+    unittest.main()

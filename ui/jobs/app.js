@@ -64,7 +64,7 @@
   /* ---------------- header ---------------- */
   const TABS = [["Jobs", "/jobs/"], ["Shapes", "/"], ["Parts", "/#parts"], ["Field examples", "/#fx"]];
   function header() {
-    const ph = S.view === "list" ? "Filter jobs: name, number, engineer, PM, date" : "Filter this job's sheets";
+    const ph = S.view === "list" ? "Filter jobs, or Enter to search every sheet" : "Filter sheets, or Enter to search this job";
     const tools = S.view === "list"
       ? `<select class="sortsel" data-act="sort" aria-label="Sort">${[["new", "Newest"], ["old", "Oldest"], ["name", "Name"], ["num", "Job no."], ["sheets", "Most sheets"]]
           .map(([k, l]) => `<option value="${k}"${S.sort === k ? " selected" : ""}>${l}</option>`).join("")}</select>
@@ -74,7 +74,7 @@
       <div class="cell brand"><a href="#" aria-label="All jobs"><img class="logo" alt="" src="${LOGO}" ${LOGO ? "" : "hidden"}></a></div>
       <nav class="cell"><div class="tabs">${TABS.map(([l, h]) => `<a class="tab" href="${h}"${l === "Jobs" ? ' aria-current="page"' : ""}>${l}</a>`).join("")}</div></nav>
       <div class="cell"><div class="sbox"><span class="muted" style="display:grid">${svgI("search")}</span>
-        <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="${ph}" aria-label="${ph}" value="${esc(S.view === "list" ? S.jf : S.tf)}"></div></div>
+        ${Search.before()}<input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="${ph}" aria-label="${ph}" value="${esc(Search.value() ?? (S.view === "list" ? S.jf : S.tf))}">${Search.after()}</div></div>
       <div class="cell">${tools}${ib(isDark() ? "sun" : "moon", "theme", isDark() ? "Light mode" : "Dark mode")}</div></header>`;
   }
 
@@ -116,6 +116,7 @@
   }
   function jobsHTML() {
     if (ERR) return `<p class="empty">${esc(ERR)}</p>`;
+    const sr = Search.listJobs(); if (sr != null) return sr;
     const L = visibleJobs();
     if (!L.length) return `<p class="empty">${JOBS.length ? "No job matches." : "No jobs in the library yet."}</p>`;
     if (!S.grid) return `<div class="jlist"><div class="jrow jhead"><span>Job</span><span>No.</span><span>Design</span><span>PM</span><span>First issued</span><span>Sheets</span></div>${L.map(jrow).join("")}</div>`;
@@ -125,9 +126,9 @@
     const L = visibleJobs(), sh = L.reduce((a, j) => a + (j.sheets || 0), 0);
     const newest = [...JOBS].sort(SORT.new).slice(0, 5);
     return `<main class="body list"><div class="cell jobsgrid scroll" id="jobs">${jobsHTML()}</div>
-      <aside class="col"><div class="cell band pad"><div class="lab">Jobs</div><div class="stat" id="nj">${L.length}</div><div style="font-size:13px;opacity:.9" id="ns">${sh.toLocaleString()} sheets</div></div>
+      <aside class="col">${Search.listBand() ?? `<div class="cell band pad"><div class="lab">Jobs</div><div class="stat" id="nj">${L.length}</div><div style="font-size:13px;opacity:.9" id="ns">${sh.toLocaleString()} sheets</div></div>`}
         <div class="cell pad newest"><div class="lab" style="margin-bottom:10px">Newest</div>${newest.map(j => `<button type="button" data-href="#${j.id}" class="ell">${esc(j.name)}</button>`).join("")}</div>
-        <div class="cell pad grow"><div class="lab" style="margin-bottom:10px">Keys</div><div class="muted" style="font-size:13px;line-height:2"><span class="kbd">/</span> filter · <span class="kbd">←</span> <span class="kbd">→</span> sheet · <span class="kbd">F</span> fullscreen · <span class="kbd">0</span> fit · <span class="kbd">T</span> sheets panel · <span class="kbd">Esc</span> up</div></div></aside></main>`;
+        <div class="cell pad grow"><div class="lab" style="margin-bottom:10px">Keys</div><div class="muted" style="font-size:13px;line-height:2"><span class="kbd">/</span> filter · <span class="kbd">Enter</span> search · <span class="kbd">n</span> <span class="kbd">N</span> hit · <span class="kbd">←</span> <span class="kbd">→</span> sheet · <span class="kbd">F</span> fullscreen · <span class="kbd">0</span> fit · <span class="kbd">T</span> sheets panel · <span class="kbd">Esc</span> up</div></div></aside></main>`;
   }
 
   /* ---------------- job: TOC + details ---------------- */
@@ -139,7 +140,7 @@
       if (!sheets.length) return "";
       const open = wide || words.length || sheets.some(x => x.key === S.key) || !S.key;
       return `<details${open ? " open" : ""}><summary><span class="ell">${esc(s.label)}</span><span class="c">${sheets.length}</span></summary>${sheets.map(x =>
-        `<button class="sh${x.key === S.key ? " on" : ""}${fxKeys.has(x.key) ? " fx" : ""}" type="button" data-href="${sheetHash(S.id, x.key, S.fx)}"${x.key === S.key ? ' aria-current="true"' : ""}><span class="n">${esc(x.number || "")}</span><span>${esc(x.name || x.label)}</span></button>`).join("")}</details>`;
+        `<button class="sh${x.key === S.key ? " on" : ""}${fxKeys.has(x.key) ? " fx" : ""}" type="button" data-href="${sheetHash(S.id, x.key, S.fx)}"${x.key === S.key ? ' aria-current="true"' : ""}><span class="n">${esc(x.number || "")}</span><span>${esc(x.name || x.label)}${Search.tocBadge(x.key)}</span></button>`).join("")}</details>`;
     }).join("");
     return `<div class="toc${wide ? " tocwide" : ""}" id="toc">${secs || '<p class="empty">No sheet matches.</p>'}</div>`;
   }
@@ -161,7 +162,7 @@
   }
   function tocBody(m) {
     return `<main class="body toc"><div class="cell scroll"><div class="ch">${ib("back", "home", "All jobs (Esc)")}<b class="ell">${esc(m.name)}</b><span class="muted mono" style="font-size:12px">${esc(m.number || "")}</span><span style="flex:1"></span><span class="muted" style="font-size:12.5px">${m.sections.length} drawings · ${flat(m).length} sheets</span></div>${tocHTML(m, true)}</div>
-      <aside class="col">${detailsHTML(m, null)}</aside></main>`;
+      <aside class="col">${detailsHTML(m, null)}${Search.panel()}</aside></main>`;
   }
   function sheetBody(m) {
     const L = flat(m), i = L.findIndex(x => x.key === S.key), x = L[i];
@@ -170,7 +171,7 @@
       <section class="cell stagecell"><div class="ch">${ib("prev", "prev", "Previous sheet (←)", i <= 0 ? "disabled" : "")}${ib("next", "next", "Next sheet (→)", i >= L.length - 1 ? "disabled" : "")}
         <div class="t"><b class="ell">${esc(x ? x.label : "Sheet not found")}</b><span class="muted ell" style="font-size:12.5px">${x ? esc(x.sec.label) + ` · ${i + 1} / ${L.length}` : ""}</span></div>
         ${ib("minus", "zout", "Zoom out (−)")}${ib("plus", "zin", "Zoom in (+)")}${ib("fit", "fit", "Fit (0)")}${ib("full", "full", "Fullscreen (F)")}</div><div class="slot" id="slot"></div></section>
-      <aside class="col">${detailsHTML(m, x)}${fxHTML()}</aside></main>`;
+      <aside class="col">${detailsHTML(m, x)}${fxHTML()}${Search.panel()}</aside></main>`;
   }
 
   /* ---------------- render ---------------- */
@@ -181,6 +182,7 @@
     else if (!m) body = `<main class="body toc"><div class="cell"><p class="empty">${esc(ERR || "Loading…")}</p></div></main>`;
     else body = S.view === "toc" ? tocBody(m) : sheetBody(m);
     $("#app").innerHTML = header() + body;
+    Search.rendered();
     const slot = $("#slot");
     if (slot && m) { slot.append(view.el); showSheet(m); }
     const on = $(".toc .sh.on"); if (on) on.scrollIntoView({ block: "center" });
@@ -195,6 +197,7 @@
     if (ok === false || S.key !== key) return;
     if (ok && view.isFit()) view.fit();
     drawFx();
+    Search.paint();
     if (window.Mates) Mates.sheet(S.id, key);
   }
   function drawFx() {
@@ -302,6 +305,7 @@
   document.addEventListener("input", e => {
     if (e.target.id !== "q") return;
     const v = e.target.value;
+    if (Search.typing(v)) { clearTimeout(qT); return; }
     clearTimeout(qT);
     qT = setTimeout(() => {
       if (S.view === "list") {
@@ -313,12 +317,14 @@
   document.addEventListener("keydown", e => {
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
     if (e.target.id === "q") {
+      if (Search.qKey(e)) return;
       if (e.key === "Escape") { if (e.target.value) { e.target.value = ""; e.target.dispatchEvent(new Event("input", { bubbles: true })); } else e.target.blur(); }
       if (e.key === "Enter" && S.view === "list") { const L = visibleJobs(); if (L.length === 1) go("#" + L[0].id); }
       return;
     }
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "/") { e.preventDefault(); $("#q").focus(); return; }
+    if (Search.key(e)) return;
     if (S.view === "list") return;
     if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
     else if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
@@ -341,6 +347,7 @@
     paintLogo().then(() => $$("img.logo").forEach(i => { i.src = LOGO; i.hidden = !LOGO; }));
     try { JOBS = await getJSON("/api/jobs"); } catch (e) { ERR = "Could not load the job list: " + (e.message || e); }
     JBY = Object.fromEntries(JOBS.map(j => [j.id, j]));
+    Search.init({ S, go, sheetHash, render, view, man, flat, jcard, jrow, esc, get JBY() { return JBY; } });
     route();
   })();
 })();
