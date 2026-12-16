@@ -20,6 +20,8 @@
 
   $("#app").innerHTML = Shell.header({
     tab: "Shapes", home: { href: "#", label: "Shapes home" },
+    // the header's Guide link, as on Jobs: here it opens the Shapes tab's "Guide and sources" page
+    nav: `<a class="tab gd-link" href="#guide" title="Guide and sources">Guide</a>`,
     search: `<input id="q" type="search" aria-label="${PH.shapes[0]}" placeholder="${esc(PH.shapes[1])}" autocomplete="off">`,
     tools: Shell.ib("toc", "nav", "Side panel", 'id="navBtn" aria-controls="nav" aria-pressed="true"') + `<label class="toggle" id="sdToggle"><input type="checkbox" id="sdOnly" checked> SystemDraw only</label>`
       + `<label class="toggle" id="stdToggle" hidden title="Only parts on the company standard parts list"><input type="checkbox" id="stdOnly"> Standard only</label>`,
@@ -34,7 +36,7 @@
 
   function setTab(t) {
     App.tab = t;
-    $$(".top .tab").forEach(a => a.textContent === LABEL[t] ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+    $$(".top .tab:not(.gd-link)").forEach(a => a.textContent === LABEL[t] ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
     App.q.setAttribute("aria-label", PH[t][0]); App.q.placeholder = PH[t][1];
     $("#sdToggle").hidden = t !== "shapes"; $("#stdToggle").hidden = t !== "parts" || !Catalog.std.list; $("#navBtn").hidden = t === "fx";
     document.title = `SubmittalSearch · ${LABEL[t]}`;
@@ -49,6 +51,7 @@
 
   function route() {
     const h = location.hash;
+    $(".top .gd-link").toggleAttribute("aria-current", h === "#guide");
     if (h === "#parts") return Parts.show();
     if (h === "#fx" || h.startsWith("#fx/")) return Fx.show(h.slice(4));
     setTab("shapes"); Shapes.route(h);
@@ -61,7 +64,7 @@
     tmr = setTimeout(() => {
       if (App.tab === "fx") return Fx.query(v);
       if (App.tab === "parts") return Parts.query(v);
-      if (v.length >= 2) { if (location.hash) history.replaceState(null, "", location.pathname + location.search); Shapes.search(v); } else route();
+      if (v.length >= 2) { if (location.hash) { history.replaceState(null, "", location.pathname + location.search); $(".top .gd-link").removeAttribute("aria-current"); } Shapes.search(v); } else route();
     }, 160);
   });
   Tags.onSearch = t => { App.q.value = t; App.q.dispatchEvent(new Event("input")); App.q.focus(); };

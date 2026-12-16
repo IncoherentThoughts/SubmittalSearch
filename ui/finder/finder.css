@@ -4,6 +4,8 @@
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .toggle{display:flex;align-items:center;gap:6px;color:var(--ink3);font-size:13px;white-space:nowrap;cursor:pointer;padding:0 8px}
 
+.tab.gd-link[aria-current]{background:var(--sel);color:var(--ink)}
+
 /* ---------- frame ---------- */
 .finder{grid-template-columns:minmax(260px,330px) minmax(0,1fr)}
 .finder.navoff{grid-template-columns:minmax(0,1fr)}

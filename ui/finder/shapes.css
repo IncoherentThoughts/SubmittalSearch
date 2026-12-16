@@ -78,6 +78,10 @@
   .finder.shp{grid-template-columns:var(--tocw,230px) minmax(0,1fr) 260px}
   .finder.shp.navoff{grid-template-columns:minmax(0,1fr) 260px}
 }
+@media (max-width:900px){
+  .finder.shp{grid-template-columns:var(--tocw,200px) minmax(0,1fr) 220px}
+  .finder.shp.navoff{grid-template-columns:minmax(0,1fr) 220px}
+}
 @media (max-width:760px){
   .finder.shp,.finder.shp.navoff{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto}
 }
