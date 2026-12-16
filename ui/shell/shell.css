@@ -42,6 +42,12 @@ input,select{font:inherit;color:inherit}
 .top>.cell{display:flex;align-items:center;gap:4px;padding:0 12px;height:50px}
 .top .brand{padding:0 16px}
 .logo{display:block;height:22px;width:auto}
+/* narrow window: the search box gets its own full-width row under logo, tabs and tools (it was squeezed to nothing) */
+@media (max-width:1200px){
+  .top{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"brand nav tools" "search search search"}
+  .top>.brand{grid-area:brand}.top>nav{grid-area:nav}.top>.cell:nth-child(3){grid-area:search}.top>.cell:nth-child(4){grid-area:tools}
+  .top .tabs{overflow-x:auto;scrollbar-width:none}
+}
 .body{display:grid;gap:var(--gap);min-height:0}
 .col{display:flex;flex-direction:column;gap:var(--gap);min-height:0}
 .col>.grow{flex:1}
@@ -76,8 +82,9 @@ input,select{font:inherit;color:inherit}
 .sortsel:hover{color:var(--ink);border-color:var(--ink3)}
 .sortsel option{background:var(--panel);color:var(--ink)}
 .pill{display:inline-flex;align-items:center;border:1px solid var(--line2);border-radius:999px;padding:2px;margin:0 4px}
-.pill button{display:grid;place-items:center;padding:4px 9px;border-radius:999px;color:var(--ink2)}
+.pill button{display:grid;place-items:center;padding:5px 9px;border-radius:999px;color:var(--ink2)}
 .pill button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+.pill svg{width:14px;height:14px}
 
 /* ---------- shared panel parts ---------- */
 .empty{padding:28px;color:var(--ink3)}

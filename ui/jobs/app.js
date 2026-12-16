@@ -81,9 +81,10 @@
   }
   function jcard(j, big) {
     const src = thumbSrc(j);
-    return `<a class="jcard${big ? " big" : ""}" href="#${j.id}" data-job="${j.id}"><span class="th">${src ? `<img loading="lazy" decoding="async" src="${src}" alt="">` : ""}</span>
-      <span class="meta"><span class="nm">${esc(j.name)}</span><span class="sub">${[j.number, j.design_engineer_initials, month(j.first_issued), `${j.sheets} sh`].filter(Boolean).map(esc).join(" · ")}${j.in_progress ? ' · <span class="ip">in progress</span>' : ""}</span></span>
-      <span class="roll" role="button" tabindex="0" data-roll="${j.id}" title="Show another sheet" aria-label="Show another sheet">${svgI("roll")}</span></a>`;
+    // the card is a frame around two siblings, the job link and the re-roll button (no button inside the link)
+    return `<div class="jcard${big ? " big" : ""}" data-job="${j.id}"><a class="jlink" href="#${j.id}"><span class="th">${src ? `<img loading="lazy" decoding="async" src="${src}" alt="">` : ""}</span>
+      <span class="meta"><span class="nm">${esc(j.name)}</span><span class="sub">${[j.number, j.design_engineer_initials, month(j.first_issued), `${j.sheets} sh`].filter(Boolean).map(esc).join(" · ")}${j.in_progress ? ' · <span class="ip">in progress</span>' : ""}</span></span></a>
+      <button class="roll" type="button" data-roll="${j.id}" title="Show another sheet" aria-label="Show another sheet">${svgI("roll")}</button></div>`;
   }
   function jrow(j) {
     return `<a class="jrow" href="#${j.id}"><span class="nm ell">${esc(j.name)}</span><span>${esc(j.number || "")}</span><span>${esc(j.design_engineer_initials || "")}</span><span>${esc(j.project_manager || "")}</span><span>${esc(j.first_issued || "")}</span><span>${j.sheets}</span></a>`;
@@ -281,7 +282,7 @@
   });
   document.addEventListener("click", e => { if (e.target.closest(".jcard,.jrow")) { const g = $("#jobs"); if (g) S.listScroll = g.scrollTop; } }, true);
   document.addEventListener("keydown", e => {
-    if (e.target.matches && e.target.matches("[data-roll],[data-act=fold]") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.target.click(); }
+    if (e.target.matches && e.target.matches("[data-act=fold]") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.target.click(); }
   });
   document.addEventListener("change", e => { if (e.target.dataset.act === "sort") { S.sort = e.target.value; store("sj-sort", S.sort); render(); } });
   let qT = null;
