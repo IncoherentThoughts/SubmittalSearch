@@ -158,21 +158,46 @@
     }
 
     /* ---- input ---- */
+    /* Text: a drag always pans and never selects (the stage is user-select:none and pointerdown is
+     * cancelled, so the browser starts no native selection or text drag). Hold Shift to select text:
+     * .sel turns selection back on, Shift+drag selects, Shift+double-click selects a word. */
+    /* Cursor: Windows "hide pointer while typing" hides the mouse pointer on each key press while a text
+     * box has focus, and only a real mouse move shows it again; wheel events don't. After Enter / n in the
+     * search box, wheel-zooming the sheet left the pointer hidden. Wheel and press on the sheet now move
+     * focus to the stage, so later keys (n, +, arrows) no longer go to a text box and no longer hide it. */
+    _takeFocus() {
+      const a = document.activeElement;
+      if (a && a !== this.el && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) this.el.focus({ preventScroll: true });
+    }
     _wire() {
       const el = this.el; let d = null; const pts = new Map(); let pinch = null;
+      const sel = on => el.classList.toggle("sel", on);
+      document.addEventListener("keydown", e => { if (e.key === "Shift") sel(true); });
+      document.addEventListener("keyup", e => { if (e.key === "Shift") sel(false); });
+      window.addEventListener("blur", () => sel(false));
+      el.addEventListener("pointerenter", e => sel(e.shiftKey));
+      el.addEventListener("dragstart", e => e.preventDefault());
       el.addEventListener("wheel", e => {
-        e.preventDefault();
+        e.preventDefault(); this._takeFocus();
         const r = el.getBoundingClientRect(), dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
         this.zoomAt(Math.exp(-dy * 0.0015), e.clientX - r.left, e.clientY - r.top);
       }, { passive: false });
       el.addEventListener("pointerdown", e => {
         if (e.button) return;
+        if (e.shiftKey && e.pointerType === "mouse") {   // native text selection, starting here (not
+          sel(true); if (e.detail <= 1) getSelection().removeAllRanges();   // extended from an old one)
+          return;
+        }
+        e.preventDefault(); sel(false);   // no native selection / text drag; focus by hand instead
+        el.focus({ preventScroll: true }); getSelection().removeAllRanges();
         el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pts.size === 1) d = { x: e.clientX, y: e.clientY, ox: this.x, oy: this.y, moved: false };
         else { d = null; pinch = this._pinch(pts); }
       });
       el.addEventListener("pointermove", e => {
+        if (!e.buttons) sel(e.shiftKey);   // keep .sel in step with Shift (keyup may have gone elsewhere)
         if (!pts.has(e.pointerId)) return;
+        if (e.pointerType === "mouse" && !(e.buttons & 1)) { end(e); return; }   // button released where we never heard it
         pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pts.size > 1) {
           const q = this._pinch(pts), r = el.getBoundingClientRect();
@@ -184,13 +209,21 @@
         if (!d.moved && Math.abs(dx) + Math.abs(dy) > 4) { d.moved = true; el.classList.add("drag"); }
         if (d.moved) { this.x = d.ox + dx; this.y = d.oy + dy; this._apply(); }
       });
-      const up = e => {
-        pts.delete(e.pointerId); pinch = pts.size > 1 ? this._pinch(pts) : null;
+      const end = e => {
+        if (!pts.delete(e.pointerId)) return null;
+        pinch = pts.size > 1 ? this._pinch(pts) : null;
         const was = d; d = null; el.classList.remove("drag");
+        if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+        return was;
+      };
+      const up = e => {
+        const was = end(e);
         if (was && !was.moved && e.type === "pointerup" && this.opts.onShapeClick) this.opts.onShapeClick(this.shapeAt(e), e);
       };
       el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+      el.addEventListener("lostpointercapture", end);   // capture lost without an up: don't stay stuck in a drag
       el.addEventListener("dblclick", e => {
+        if (e.shiftKey) return;   // Shift+double-click selects a word
         const r = el.getBoundingClientRect();
         if (this.isFit()) this.zoomAt(2.5, e.clientX - r.left, e.clientY - r.top); else this.fit();
       });

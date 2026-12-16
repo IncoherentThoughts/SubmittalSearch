@@ -161,6 +161,9 @@ input,select{font:inherit;color:inherit}
 .slot{display:grid;min-height:0;min-width:0}
 .sv-stage{position:relative;overflow:hidden;background:var(--page);cursor:grab;min-height:0;min-width:0;touch-action:none;outline:0}
 .sv-stage.drag{cursor:grabbing}
+/* pan never selects text; hold Shift to select it (sheetview.js toggles .sel) */
+.sv-stage{-webkit-user-select:none;user-select:none}
+.sv-stage.sel{-webkit-user-select:text;user-select:text;cursor:text}
 .sv-pz{position:absolute;left:0;top:0;transform-origin:0 0}
 .sv-sheet>svg{display:block;background:#fff;box-shadow:0 0 0 1px var(--line2),0 14px 36px -18px var(--shc)}
 :root.dark .sv-sheet>svg{filter:brightness(.86) contrast(1.05)}
