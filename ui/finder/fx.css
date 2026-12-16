@@ -1,28 +1,22 @@
-/* Field examples tab (#29): the Jobs look. Card grid in the centre (cards as Jobs' .jcard), details in the right column (Jobs' aside .col).
+/* Field examples tab (#29): the Jobs look. Card grid in the centre (the shell's .jcard), details in the right column (Jobs' aside .col).
    Thumbnails follow the Jobs rule: dark in light mode, dimmed paper in dark mode. Every rule is scoped to .fx (Shapes / Parts share names). */
 .fx{grid-template-columns:minmax(0,1fr) 380px}
 
 /* ---------- centre: cards ---------- */
 .fx .fxgrid{background:transparent;box-shadow:none}
 .fx .fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:var(--gap);padding:2px 2px var(--gap)}
-.fx .fcard{display:flex;flex-direction:column;text-align:left;min-width:0;background:var(--panel);overflow:hidden;position:relative;border-radius:var(--r);
-  box-shadow:0 0 0 1px var(--line2),0 8px 18px -14px var(--shc)}
-.fx .fcard::after{content:"";position:absolute;inset:0;border:3px solid var(--accent);border-radius:inherit;opacity:0;pointer-events:none;z-index:3;transition:opacity .12s}
-.fx .fcard:hover::after,.fx .fcard:focus-visible::after,.fx .fcard[aria-pressed=true]::after{opacity:1}
-.fx .th{aspect-ratio:17/11;display:grid;place-items:center;overflow:hidden;position:relative;background:var(--thumb-dk);border-bottom:1px solid var(--line)}
-.fx .th img,.fx .zm img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
+.fx .fcard[aria-pressed=true]::after{opacity:1}
+.fx .fcard .th{display:grid;place-items:center}
+.fx .zm img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
 .fx .th i{font:11.5px var(--mono);color:var(--ink3)}
-.fx .fcard .meta{flex:1;align-content:start;padding:14px 16px 16px;display:grid;gap:5px;background:var(--card);color:var(--cream)}
-.fx .fcard:hover .meta{background:color-mix(in srgb,var(--card) 84%,#000)}
-.fx .fcard .nm{font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.fx .fcard .sub,.fx .fcard .al{font:11.5px/1.3 var(--mono);color:color-mix(in srgb,var(--cream) 78%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fx .fcard .al{font:11.5px/1.3 var(--mono);color:color-mix(in srgb,var(--cream) 78%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fx .fcard .al{font-style:italic}
 .fx .fcard .utags{padding:0;margin-top:2px}
 
 /* thumbnails (cards and examples): light mode dark, linework inverted to light; dark mode light paper, dimmed */
-html:not(.dark) .fx .th img,html:not(.dark) .fx .zm img{filter:invert(1) hue-rotate(180deg) brightness(.92);mix-blend-mode:screen}
-html.dark .fx .th,html.dark .fx .zm{background:#ebe5dc;filter:brightness(.72)}
-html.dark .fx .th img,html.dark .fx .zm img{mix-blend-mode:multiply}
+html:not(.dark) .fx .zm img{filter:invert(1) hue-rotate(180deg) brightness(.92);mix-blend-mode:screen}
+html.dark .fx .zm{background:#ebe5dc;filter:brightness(.72)}
+html.dark .fx .zm img{mix-blend-mode:multiply}
 html.dark .fx .th i{color:#6f6a69}
 
 /* ---------- right column ---------- */

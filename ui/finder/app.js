@@ -4,7 +4,8 @@
  *   App.tab            "shapes" | "parts" | "fx"
  *   App.q              the header search box
  *   App.setTab(t)      show tab t (header, placeholder, panes)
- *   App.refresh()      redraw the Shapes view for the current search or hash */
+ *   App.refresh()      redraw the Shapes view for the current search or hash
+ *   App.setNav(on)     show / hide the left cell (the header panel button) */
 (function () {
   "use strict";
   const { $, $$, esc } = Shell;
@@ -14,15 +15,15 @@
     parts: ["Search parts", "Search part number, maker or words (1900-5, AFB24, duct 12)"],
     fx: ["Search field examples", "Search shape, drawing label, tag or part number (MTE, outside air, HUH)"],
   };
-  const App = { tab: "shapes", q: null, setTab, refresh };
+  const App = { tab: "shapes", q: null, setTab, refresh, setNav };
   window.App = App;
 
   $("#app").innerHTML = Shell.header({
     tab: "Shapes", home: { href: "#", label: "Shapes home" },
     search: `<input id="q" type="search" aria-label="${PH.shapes[0]}" placeholder="${esc(PH.shapes[1])}" autocomplete="off">`,
-    tools: `<label class="toggle" id="sdToggle"><input type="checkbox" id="sdOnly" checked> SystemDraw only</label>`,
+    tools: Shell.ib("toc", "nav", "Side panel", 'id="navBtn" aria-controls="nav" aria-pressed="true"') + `<label class="toggle" id="sdToggle"><input type="checkbox" id="sdOnly" checked> SystemDraw only</label>`,
   }) + `<div class="body finder" id="finder">
-      <aside class="cell side"><div class="sidehead"><button class="copy" id="menuBtn" type="button" aria-controls="nav" aria-expanded="true">Hide menu</button></div>
+      <aside class="cell side">
         <nav id="nav" class="scroll" aria-label="More Shapes menu"></nav></aside>
       <main id="main" class="cell scroll" tabindex="-1"></main>
     </div>
@@ -34,8 +35,15 @@
     App.tab = t;
     $$(".top .tab").forEach(a => a.textContent === LABEL[t] ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
     App.q.setAttribute("aria-label", PH[t][0]); App.q.placeholder = PH[t][1];
-    $("#sdToggle").hidden = t !== "shapes";
+    $("#sdToggle").hidden = t !== "shapes"; $("#navBtn").hidden = t === "fx";
+    document.title = `SubmittalSearch · ${LABEL[t]}`;
     $("#finder").hidden = t === "fx"; $("#fx").hidden = t !== "fx";
+  }
+
+  // the header's panel button shows / hides the left cell (Shapes' tree, Parts' makers): one state for both tabs
+  function setNav(on) {
+    $("#finder").classList.toggle("navoff", !on); $("#navBtn").setAttribute("aria-pressed", on);
+    try { localStorage.setItem("sf-nav", on ? "1" : "0"); } catch (e) {}
   }
 
   function route() {
@@ -66,6 +74,8 @@
     App.q.value = ""; location.hash = u.hash || "";
   });
 
+  try { setNav(localStorage.getItem("sf-nav") !== "0"); } catch (e) { setNav(true); }
+  $("#navBtn").addEventListener("click", () => setNav($("#finder").classList.contains("navoff")));
   Shapes.init(); Parts.init(); Fx.init();
   Shell.init({ onTheme: Shapes.sendTheme });
   window.addEventListener("hashchange", () => { App.q.value = ""; route(); $("#main").focus({ preventScroll: true }); });

@@ -1,6 +1,6 @@
 /* Shapes tab (#27, Jobs look): More Shapes tree in the left cell (#nav), cards in the centre (#main), the picked shape's details
  * in a right panel (#shSide, added here). Opens on the common stencils list; no landing scene (DESIGN.md › UI › Look).
- *   Shapes.init()       wire the tree, the panel, the SystemDraw-only toggle and the panel button (once, after the page is built)
+ *   Shapes.init()       wire the tree, the panel and the SystemDraw-only toggle (once, after the page is built)
  *   Shapes.route(hash)  "#guide", "#/Folder/Stencil", old "#st-<n>", or "" for home
  *   Shapes.search(q)    show the shapes matching q
  *   Shapes.card(s, ks, hl, here, nolink)  a shape card. On the Shapes tab a click shows it in the right panel; elsewhere (Parts
@@ -53,14 +53,6 @@
     $("#nav").innerHTML = out.join("") + "</div>";
   }
 
-  // the panel button in the header shows / hides the tree (Parts keeps its own menu button: same state)
-  function setNav(on) {
-    $("#nav").classList.toggle("closed", !on); $("#finder").classList.toggle("navoff", !on);
-    $("#menuBtn").setAttribute("aria-expanded", on); $("#menuBtn").textContent = on ? "‹ Hide menu" : "Menu ›";
-    $("#shNavBtn")?.setAttribute("aria-pressed", on);
-    try { localStorage.setItem("sf-nav", on ? "1" : "0"); } catch (e) {}
-  }
-
   /* ---------------- cards (centre) and details (right) ---------------- */
   function hilite(t, terms) { let s = esc(t); for (const w of terms) { if (!w) continue; s = s.replace(new RegExp("(" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig"), "<mark>$1</mark>"); } return s; }
   function fmtDate(t) { return t ? new Date(t * 1000).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : ""; }
@@ -72,7 +64,7 @@
   function card(s, ks, hl, here, nolink) {
     const [name, im, pn, ds, mf] = s; const src = C.img(im); const h = t => hl ? hilite(t, hl) : esc(t);
     const i = REG.push({ s, ks, here, nolink }) - 1;
-    return `<div class="card${pick === sid(s) && App.tab === "shapes" ? " on" : ""}"><button class="hit" type="button" data-ci="${i}" aria-pressed="${pick === sid(s) && App.tab === "shapes"}">
+    return `<div class="jcard card${pick === sid(s) && App.tab === "shapes" ? " on" : ""}"><button class="hit" type="button" data-ci="${i}" aria-pressed="${pick === sid(s) && App.tab === "shapes"}">
       <div class="pic">${src ? `<img loading="lazy" src="${src}" alt="">` : `<span class="none">no preview (line shape)</span>`}</div>
       <div class="cbody"><div class="sn">${h(name)}</div>${pn ? `<div class="pn">${h(pn)}</div>` : ""}${ds ? `<div class="ds">${h(ds)}</div>` : ""}${mf ? `<div class="ds">${h(mf)}</div>` : ""}${minis(name)}</div></button>
       <div class="path" hidden></div></div>`;
@@ -99,7 +91,7 @@
     $$("#main .card").forEach(c => { const b = c.querySelector(".hit"), on = !!pick && sid(REG[+b.dataset.ci].s) === pick; c.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
     side();
   }
-  function syncTab() { const on = App.tab === "shapes"; $("#finder").classList.toggle("shp", on); $("#shNavBtn").hidden = !on; }
+  function syncTab() { const on = App.tab === "shapes"; $("#finder").classList.toggle("shp", on); }
   // a fresh view: forget the old cards, keep the pick only if that shape is still showing
   function paint(head, body, context) {
     syncTab();
@@ -190,9 +182,8 @@
 
   /* ---------------- wiring ---------------- */
   function init() {
-    // the right panel and the header's panel button belong to this tab: shown only while it is
+    // the right panel belongs to this tab: shown only while it is
     $("#main").insertAdjacentHTML("afterend", `<aside class="col shside" id="shSide" aria-label="Shape details" aria-live="polite"></aside>`);
-    $("#sdToggle").insertAdjacentHTML("beforebegin", ib("toc", "shnav", "More Shapes panel", 'id="shNavBtn" aria-pressed="true"'));
     // app.js routes to this tab with its own setTab (so paint() syncs too); other tabs switch through App.setTab
     const setTab = App.setTab;
     App.setTab = t => { setTab(t); syncTab(); };
@@ -206,9 +197,6 @@
     });
     try { if (localStorage.getItem("sf-sd") === "0") $("#sdOnly").checked = false; } catch (e) {}
     $("#sdOnly").addEventListener("change", () => { renderNav(); try { localStorage.setItem("sf-sd", sdOnly() ? "1" : "0"); } catch (e) {} });
-    try { setNav(localStorage.getItem("sf-nav") !== "0"); } catch (e) { setNav(true); }
-    $("#menuBtn").addEventListener("click", () => setNav($("#nav").classList.contains("closed")));
-    $("#shNavBtn").addEventListener("click", () => setNav($("#nav").classList.contains("closed")));
     document.addEventListener("click", e => {
       const g = e.target.closest("[data-go]"); if (g) { go(g.dataset.go); return; }
       if (e.target.closest("[data-act=shunpick]")) { pick = null; $$("#main .card.on").forEach(c => { c.classList.remove("on"); c.querySelector(".hit").setAttribute("aria-pressed", false); }); side(); return; }

@@ -88,3 +88,20 @@ input,select{font:inherit;color:inherit}
 .cp{cursor:copy;border-bottom:1px dashed color-mix(in srgb,currentColor 40%,transparent)}
 .cp:hover{border-bottom-style:solid}
 .cp.ok::after{content:" ✓";font-weight:700}
+
+/* ---------- cards (job cards; also Field examples, and the frame of shape cards) ---------- */
+.jcard{display:flex;flex-direction:column;text-align:left;text-decoration:none;color:inherit;min-width:0;background:var(--panel);overflow:hidden;position:relative;border-radius:var(--r);
+  box-shadow:0 0 0 1px var(--line2),0 8px 18px -14px var(--shc)}
+.jcard::after{content:"";position:absolute;inset:0;border:3px solid var(--accent);border-radius:inherit;opacity:0;pointer-events:none;z-index:3;transition:opacity .12s}
+.jcard:hover::after,.jcard:focus-visible::after{opacity:1}
+.jcard .th{aspect-ratio:17/11;display:block;overflow:hidden;position:relative;background:var(--thumb-dk);border-bottom:1px solid var(--line)}
+.jcard .th img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
+/* light mode: thumbnails dark (dark-theme panel colour, linework inverted to light) */
+:root:not(.dark) .jcard .th img{filter:invert(1) hue-rotate(180deg) brightness(.92);mix-blend-mode:screen}
+/* dark mode: thumbnails on light paper, dimmed */
+:root.dark .jcard .th{background:#ebe5dc;filter:brightness(.72)}
+:root.dark .jcard .th img{mix-blend-mode:multiply}
+.jcard .meta{flex:1;align-content:start;padding:14px 16px 16px;display:grid;gap:5px;background:var(--card);color:var(--cream)}
+.jcard:hover .meta{background:color-mix(in srgb,var(--card) 84%,#000)}
+.jcard .nm{font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.jcard .sub{font:11.5px/1.3 var(--mono);color:color-mix(in srgb,var(--cream) 78%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

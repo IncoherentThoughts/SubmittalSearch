@@ -4,7 +4,7 @@
 /* ---------- frame: tree | cards | details ---------- */
 .finder.shp{grid-template-columns:var(--tocw,270px) minmax(0,1fr) 320px}
 .finder.shp.navoff{grid-template-columns:minmax(0,1fr) 320px}
-.finder.shp.navoff .side,.finder.shp .sidehead,.finder:not(.shp) .shside{display:none}
+.finder:not(.shp) .shside{display:none}
 .finder.shp #nav{padding:0 0 40px}
 .finder.shp #main{padding:0;display:flex;flex-direction:column}
 .finder.shp .ch{position:sticky;top:0;z-index:2;background:var(--panel)}
@@ -30,10 +30,7 @@
 
 /* ---------- shape cards: drawing paper on top, filled label below (like job cards) ---------- */
 .finder .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:var(--gap)}
-.finder .card{position:relative;display:flex;flex-direction:column;min-width:0;background:var(--panel);border-radius:var(--r);overflow:hidden;
-  box-shadow:0 0 0 1px var(--line2),0 8px 18px -14px var(--shc)}
-.finder .card::after{content:"";position:absolute;inset:0;border:3px solid var(--accent);border-radius:inherit;opacity:0;pointer-events:none;z-index:3;transition:opacity .12s}
-.finder .card:hover::after,.finder .card.on::after,.finder .card:has(.hit:focus-visible)::after{opacity:1}
+.finder .card.on::after,.finder .card:has(.hit:focus-visible)::after{opacity:1}
 .finder .hit{all:unset;display:flex;flex-direction:column;cursor:pointer;flex:1}
 .finder .pic{background:#fff;aspect-ratio:4/3;display:grid;place-items:center;padding:10px;border-bottom:1px solid var(--line);
   background-image:linear-gradient(#e8edf3 1px,transparent 1px),linear-gradient(90deg,#e8edf3 1px,transparent 1px);background-size:12px 12px}

@@ -21,7 +21,7 @@ class Layout(unittest.TestCase):
         self.assertIn('class="cell fxgrid scroll" id="fxgrid"', self.js)
         self.assertIn('<aside class="col fxside" id="fxside"', self.js)
         self.assertRegex(self.css, r'\.fx\{grid-template-columns:minmax\(0,1fr\) \d+px\}')
-        self.assertIn('class="fcard"', self.js)
+        self.assertIn('class="jcard fcard"', self.js)
         self.assertIn('class="cell hd pad fxhead"', self.js)         # header cell, as Jobs' details
         self.assertIn('class="cell band pad"', self.js)               # overview band, as Jobs' list aside
 
@@ -33,9 +33,10 @@ class Layout(unittest.TestCase):
         self.assertIn('attributeFilter: ["hidden"]', self.js)        # shown only while the tab is
 
     def test_thumbnail_rule(self):
+        # cards use the shell's .jcard (its thumbnail rule); the example thumbnails in the panel follow the same rule here
         self.assertIn('background:var(--thumb-dk)', self.css)
-        self.assertRegex(self.css, r'html:not\(\.dark\) \.fx \.th img[^{]*\{filter:invert\(1\)')
-        self.assertRegex(self.css, r'html\.dark \.fx \.th[^{]*\{background:#ebe5dc;filter:brightness\(\.72\)\}')
+        self.assertRegex(self.css, r'html:not\(\.dark\) \.fx \.zm img[^{]*\{filter:invert\(1\)')
+        self.assertRegex(self.css, r'html\.dark \.fx \.zm[^{]*\{background:#ebe5dc;filter:brightness\(\.72\)\}')
 
 
 class Features(unittest.TestCase):
