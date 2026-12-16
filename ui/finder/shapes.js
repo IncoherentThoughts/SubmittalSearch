@@ -1,90 +1,135 @@
-/* Shapes tab (#26): the More Shapes menu as a tree (#nav), stencils of shape cards, search, the guide and the landing scene (#main).
- *   Shapes.init()       wire the tree, the SystemDraw-only toggle and the menu button (once, after the page is built)
+/* Shapes tab (#27, Jobs look): More Shapes tree in the left cell (#nav), cards in the centre (#main), the picked shape's details
+ * in a right panel (#shSide, added here). Opens on the common stencils list; no landing scene (DESIGN.md › UI › Look).
+ *   Shapes.init()       wire the tree, the panel, the SystemDraw-only toggle and the panel button (once, after the page is built)
  *   Shapes.route(hash)  "#guide", "#/Folder/Stencil", old "#st-<n>", or "" for home
  *   Shapes.search(q)    show the shapes matching q
- *   Shapes.card(s, ks, hl, here, nolink)  a shape card (Parts shows them in a part's details)
+ *   Shapes.card(s, ks, hl, here, nolink)  a shape card. On the Shapes tab a click shows it in the right panel; elsewhere (Parts
+ *                                         shows them in a part's details) the click opens the same details inside the card
+ *   Shapes.details(s, ks, here, nolink)   the details HTML: path(s) with click-to-copy, open-stencil links, tags, part link
  *   Shapes.hilite(text, terms)            escape text, marking the terms */
 (function () {
   "use strict";
-  const { $, $$, esc, isDark } = Shell;
+  const { $, $$, esc, isDark, cp, ib } = Shell;
   const C = Catalog, { DATA, key, isSD } = C;
   const CHEV = `<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>`;
   const NOCHEV = `<span class="chev"></span>`;
 
   // stable deep links: #/Folder/Sub/Stencil (survive rebuilds, unlike numeric ids)
   const hashOf = k => "#/" + k.split(" › ").map(encodeURIComponent).join("/");
-  const go = k => { location.hash = k === "guide" ? "#guide" : k === "home" ? "" : hashOf(k); };
+  const go = k => {
+    const h = k === "guide" ? "#guide" : k === "home" ? "" : hashOf(k);
+    if (location.hash === h) { App.q.value = ""; route(h); } else location.hash = h;   // same hash (e.g. home during a search): no hashchange
+  };
   const sdOnly = () => $("#sdOnly").checked;
   const main = () => $("#main");
+  const plural = (n, w) => `${n.toLocaleString()} ${w}${n === 1 ? "" : "s"}`;
 
   const open = new Set(["SystemDraw", "Controllers and Devices", "Controllers and Devices › Devices"]);
   try { JSON.parse(localStorage.getItem("sf-open") || "[]").forEach(k => open.add(k)); } catch (e) {}
   function saveOpen() { try { localStorage.setItem("sf-open", JSON.stringify([...open])); } catch (e) {} }
-  let current = null;
+  let current = null;            // stencil key, "guide", or null (home / search)
+  let ctx = "";                  // the right panel's context cell for the view showing
+  let REG = [], pick = null;     // cards on screen [{s, ks, here}]; the picked shape's id (name|img)
+  const sid = s => s[0] + "|" + s[1];
 
+  /* ---------------- tree (left cell) ---------------- */
   function renderNav() {
-    const sd = sdOnly();
-    const out = [`<button class="node navlink${current === "guide" ? " on" : ""}" data-go="guide"${current === "guide" ? ' aria-current="page"' : ""}>${NOCHEV}<span class="n">Guide and sources</span></button><h2>More Shapes</h2>`];
+    const sd = sdOnly(), node = (k, label, on) => `<button class="node pin${on ? " on" : ""}" type="button" data-go="${k}"${on ? ' aria-current="page"' : ""}>${NOCHEV}<span class="n">${label}</span></button>`;
+    const out = [`<div class="ch"><b>More Shapes</b><span style="flex:1"></span><span class="muted mono" style="font-size:11.5px">${C.TOTAL.toLocaleString()}</span></div><div class="tree">`,
+      node("home", "Common stencils", current === null && !App.q.value.trim()), node("guide", "Guide and sources", current === "guide"), `<div class="treesep"></div>`];
     (function walk(list) {
       for (const n of list) {
         if (sd && !isSD(n.p)) continue;
         const c = C.cnt(n), own = isSD(n.p);
         if (n.f) {
           const ex = open.has(n.k);
-          out.push(`<button class="node${own ? "" : " builtin"}" data-k="${esc(n.k)}" data-f="1" aria-expanded="${ex}">${CHEV}<span class="n">${esc(n.p.at(-1))}</span>${c ? `<span class="c">${c}</span>` : ""}</button>`);
+          out.push(`<button class="node${own ? "" : " builtin"}" type="button" data-k="${esc(n.k)}" data-f="1" aria-expanded="${ex}">${CHEV}<span class="n">${esc(n.p.at(-1))}</span>${c ? `<span class="c">${c}</span>` : ""}</button>`);
           if (ex) { out.push(`<div class="kids">`); walk(n.kids); out.push(`</div>`); }
         } else {
-          out.push(`<button class="node${own ? "" : " builtin"}${current === n.k ? " on" : ""}" data-k="${esc(n.k)}"${current === n.k ? ' aria-current="page"' : ""}>${NOCHEV}<span class="n">${esc(n.p.at(-1))}</span>${c ? `<span class="c">${c}</span>` : ""}</button>`);
+          out.push(`<button class="node${own ? "" : " builtin"}${current === n.k ? " on" : ""}" type="button" data-k="${esc(n.k)}"${current === n.k ? ' aria-current="page"' : ""}>${NOCHEV}<span class="n">${esc(n.p.at(-1))}</span>${c ? `<span class="c">${c}</span>` : ""}</button>`);
         }
       }
     })(C.root.kids);
-    $("#nav").innerHTML = out.join("");
+    $("#nav").innerHTML = out.join("") + "</div>";
   }
 
+  // the panel button in the header shows / hides the tree (Parts keeps its own menu button: same state)
   function setNav(on) {
     $("#nav").classList.toggle("closed", !on); $("#finder").classList.toggle("navoff", !on);
     $("#menuBtn").setAttribute("aria-expanded", on); $("#menuBtn").textContent = on ? "‹ Hide menu" : "Menu ›";
+    $("#shNavBtn")?.setAttribute("aria-pressed", on);
     try { localStorage.setItem("sf-nav", on ? "1" : "0"); } catch (e) {}
   }
 
-  function crumb(p) {
-    const parts = ["More Shapes", ...p];
-    return `<div class="crumb" aria-label="Location in Visio">${parts.map((x, i) => i === parts.length - 1 ? `<b>${esc(x)}</b>` : `<span>${esc(x)}</span><span class="sep">›</span>`).join("")}
-    <button class="copy cp" type="button" data-copy="${esc(parts.join(" > "))}">Copy path</button></div>`;
-  }
+  /* ---------------- cards (centre) and details (right) ---------------- */
   function hilite(t, terms) { let s = esc(t); for (const w of terms) { if (!w) continue; s = s.replace(new RegExp("(" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig"), "<mark>$1</mark>"); } return s; }
   function fmtDate(t) { return t ? new Date(t * 1000).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : ""; }
-  function partLink(pn) { return C.partFor(pn) ? `<div class="partlink"><button class="lnk" type="button" data-part="${esc(pn)}">Part details</button></div>` : ""; }
+  const pathOf = (k, name) => ["More Shapes", ...k.split(" › "), ...(name ? [name] : [])];
+  const pathCp = parts => cp(parts.join(" > "), parts.join(" › "));
+  const minis = name => `<span class="umini" data-mk="${esc(Tags.shapeKey(name))}">${Tags.mini(Tags.shapeKey(name))}</span>`;
 
-  // a shape card: click it to show / hide where the shape lives in More Shapes
   // ks = stencil keys holding this shape; here = the stencil being viewed (no "open stencil" link for it)
   function card(s, ks, hl, here, nolink) {
     const [name, im, pn, ds, mf] = s; const src = C.img(im); const h = t => hl ? hilite(t, hl) : esc(t);
-    const rows = ks.map(k => {
-      const parts = ["More Shapes", ...k.split(" › "), name];
-      return `<div class="row"><div class="p">${parts.map(esc).join(` <span class="sep">›</span> `)}</div>
-      <div><button class="copy cp" type="button" data-copy="${esc(parts.join(" > "))}">Copy path</button>${k !== here ? ` <button class="lnk" data-go="${esc(k)}">Open stencil</button>` : ""}</div></div>`;
-    }).join("");
-    return `<div class="card"><button class="hit" type="button" aria-expanded="false"><div class="pic">${src ? `<img loading="lazy" src="${src}" alt="">` : `<span class="none">no preview (line shape)</span>`}</div>
-    <div class="cbody"><div class="sn">${h(name)}</div>${pn ? `<div class="pn">${h(pn)}</div>` : ""}${ds ? `<div class="ds">${h(ds)}</div>` : ""}${mf ? `<div class="ds">${h(mf)}</div>` : ""}
-    <div class="more">${CHEV}<span>${ks.length > 1 ? `Path (${ks.length} places)` : "Path"}</span></div></div></button>
-    ${Tags.row(Tags.shapeKey(name))}${nolink ? "" : partLink(pn)}<div class="path" hidden>${rows}</div></div>`;
+    const i = REG.push({ s, ks, here, nolink }) - 1;
+    return `<div class="card${pick === sid(s) && App.tab === "shapes" ? " on" : ""}"><button class="hit" type="button" data-ci="${i}" aria-pressed="${pick === sid(s) && App.tab === "shapes"}">
+      <div class="pic">${src ? `<img loading="lazy" src="${src}" alt="">` : `<span class="none">no preview (line shape)</span>`}</div>
+      <div class="cbody"><div class="sn">${h(name)}</div>${pn ? `<div class="pn">${h(pn)}</div>` : ""}${ds ? `<div class="ds">${h(ds)}</div>` : ""}${mf ? `<div class="ds">${h(mf)}</div>` : ""}${minis(name)}</div></button>
+      <div class="path" hidden></div></div>`;
   }
 
+  function details(s, ks, here, nolink) {
+    const [name, , pn, ds, mf] = s, row = (k, v) => (v ? `<dt>${k}</dt><dd>${v}</dd>` : "");
+    const paths = ks.map((k, i) => `<span class="sep"></span>${row(ks.length > 1 ? `Path ${i + 1}` : "Path", pathCp(pathOf(k, name)))}${k !== here ? `<dt></dt><dd><button class="lnk" type="button" data-go="${esc(k)}">Open stencil</button></dd>` : ""}`).join("");
+    const part = !nolink && C.partFor(pn) ? `<button class="lnk" type="button" data-part="${esc(pn)}">Part details</button>` : "";
+    return `<dl class="kv">${row("Part no.", pn ? cp(pn) : "")}${row("Desc.", esc(ds || ""))}${row("Maker", esc(mf || ""))}${paths}</dl>
+      ${part ? `<p class="plink">${part}</p>` : ""}<div class="lab" style="margin:14px 0 6px">Tags</div>${Tags.row(Tags.shapeKey(name), true)}`;
+  }
+
+  function side() {
+    const x = pick && REG.find(r => sid(r.s) === pick && !r.nolink);
+    const det = x ? `<div class="cell hd pad shdet"><div style="display:flex;align-items:center;gap:6px"><span class="lab" style="flex:1">Shape</span>${ib("x", "shunpick", "Close")}</div>
+        <h2 class="dname">${esc(x.s[0])}</h2>${details(x.s, x.ks, x.here)}</div>`
+      : REG.length ? `<div class="cell pad"><p class="muted" style="margin:0;font-size:13px">Pick a shape for its path, tags and part.</p></div>` : "";
+    $("#shSide").innerHTML = x ? det + ctx : ctx + det;   // the picked shape on top, like the Jobs details cell
+  }
+  function select(i) {
+    const x = REG[i]; if (!x) return;
+    pick = pick === sid(x.s) ? null : sid(x.s);
+    $$("#main .card").forEach(c => { const b = c.querySelector(".hit"), on = !!pick && sid(REG[+b.dataset.ci].s) === pick; c.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+    side();
+  }
+  function syncTab() { const on = App.tab === "shapes"; $("#finder").classList.toggle("shp", on); $("#shNavBtn").hidden = !on; }
+  // a fresh view: forget the old cards, keep the pick only if that shape is still showing
+  function paint(head, body, context) {
+    syncTab();
+    ctx = context; main().innerHTML = `<div class="ch">${head}</div><div class="shbody">${body}</div>`;
+    if (pick && !REG.some(r => sid(r.s) === pick)) pick = null;
+    side(); main().scrollTop = 0;
+  }
+  const band = (lab, stat, sub, more = "") => `<div class="cell band pad"><div class="lab">${lab}</div><div class="stat">${stat}</div><div style="font-size:13px;opacity:.9">${sub}</div>${more}</div>`;
+  const partial = () => C.PENDING ? `<p class="shnote">Partial catalog: ${C.PENDING} SystemDraw stencils (${esc(C.SITE.pendingSource)}) still being extracted; no count in the tree.</p>` : "";
+  const catBand = () => band("Catalog", C.TOTAL.toLocaleString(), `shapes in ${C.NST} stencils`, partial());
+
+  /* ---------------- views ---------------- */
   function showStencil(k) {
-    current = k; const st = DATA.st[k]; const p = k.split(" › ");
+    current = k; REG = []; const st = DATA.st[k]; const p = k.split(" › ");
     for (let i = 1; i < p.length; i++) open.add(key(p.slice(0, i)));   // expand the tree to it
     renderNav();
     $(".node.on")?.scrollIntoView({ block: "nearest" });
+    const head = `<h1 class="ell">${esc(p.at(-1))}</h1>`;
     if (!st || !st.src) {
-      main().innerHTML = crumb(p) + `<h1>${esc(p.at(-1))}</h1><p class="lead">${p[0] === "My Shapes" ? "Your own stencil (Documents\\My Shapes). It had no shapes in it when this catalog was built." : isSD(p) ? "Not cataloged yet: its shapes arrive in the next update." : "Built-in Visio stencil: in the menu, not cataloged shape by shape."}</p>`;
+      const why = p[0] === "My Shapes" ? "Your own stencil (Documents\\My Shapes); empty when the catalog was built." : isSD(p) ? "Not cataloged yet: its shapes arrive in the next update." : "Built-in Visio stencil: in the menu, not cataloged shape by shape.";
+      paint(head, `<p class="empty">${why}</p>`, band("Stencil", "–", "shapes", `<dl class="kv" style="margin-top:12px"><dt>Path</dt><dd>${pathCp(pathOf(k))}</dd></dl>`));
       return;
     }
-    const dup = st.dup.length ? `<div class="note">Same shapes also at: ${st.dup.map(d => `<button class="lnk" data-go="${esc(d)}">${esc(d)}</button>`).join(" · ")}</div>` : "";
-    main().innerHTML = crumb(p) + `<h1>${esc(p.at(-1))}</h1>
-     <div class="meta"><span class="mpill ${C.SITE.ownSource && st.src === C.SITE.ownSource ? "own" : ""}">${esc(DATA.src[st.src])}</span><span>${st.s.length} shapes</span>${st.date ? `<span>file dated ${fmtDate(st.date)}</span>` : ""}<span class="file">${esc(st.file)}</span></div>
-     ${dup}<div class="grid">${st.s.map(s => card(s, [k], null, k)).join("")}</div>`;
-    main().scrollTop = 0;
+    const own = C.SITE.ownSource && st.src === C.SITE.ownSource;
+    const ctxCell = band("Stencil", st.s.length.toLocaleString(), "shapes", `<dl class="kv" style="margin-top:12px">
+      <dt>Path</dt><dd>${pathCp(pathOf(k))}</dd><dt>Source</dt><dd>${esc(DATA.src[st.src])}${own ? " (ours)" : ""}</dd>
+      ${st.date ? `<dt>Dated</dt><dd>${fmtDate(st.date)}</dd>` : ""}<dt>File</dt><dd class="mono" style="font-size:12px">${esc(st.file)}</dd>
+      ${st.dup.length ? `<dt>Also at</dt><dd>${st.dup.map(d => `<button class="lnk" type="button" data-go="${esc(d)}">${esc(d)}</button>`).join("<br>")}</dd>` : ""}</dl>`);
+    paint(head + `<span style="flex:1"></span><span class="muted" style="font-size:12.5px;white-space:nowrap">${plural(st.s.length, "shape")}</span>`,
+      `<div class="grid">${st.s.map(s => card(s, [k], null, k)).join("")}</div>`, ctxCell);
   }
 
   function search(q) {
@@ -92,24 +137,18 @@
     const hits = C.INDEX.filter(r => terms.every(w => r.t.includes(w) || Tags.text(Tags.shapeKey(r.s[0])).includes(w)) && (!sd || isSD(r.k.split(" › "))));
     // collapse identical shapes found in several stencil copies
     const groups = new Map();
-    for (const h of hits) { const g = h.s[0] + "|" + h.s[1]; if (!groups.has(g)) groups.set(g, { s: h.s, ks: [] }); groups.get(g).ks.push(h.k); }
+    for (const h of hits) { const g = sid(h.s); if (!groups.has(g)) groups.set(g, { s: h.s, ks: [] }); groups.get(g).ks.push(h.k); }
     const list = [...groups.values()], shown = list.slice(0, 240);
-    current = null; renderNav();
-    main().innerHTML = `<h1>${list.length ? `${list.length.toLocaleString()} shape${list.length === 1 ? "" : "s"} match “${esc(q)}”` : `No shapes match “${esc(q)}”`}</h1>
-     ${list.length ? "" : `<p class="lead">Try a part number fragment (ZN2, 24V), a maker, or fewer words.${sd ? ` Or turn off <b>SystemDraw only</b>.` : ""}</p>`}
-     <div class="meta">${list.length ? `<span>${hits.length.toLocaleString()} placements across stencil copies</span>` : ""}${list.length > shown.length ? `<span>showing first ${shown.length}; add a word to narrow it</span>` : ""}</div>
-     <div class="grid">${shown.map(g => card(g.s, g.ks, terms)).join("")}</div>`;
-    main().scrollTop = 0;
+    current = null; REG = []; renderNav();
+    const head = `<h1 class="ell">${list.length ? `${plural(list.length, "shape")} match “${esc(q)}”` : `No shapes match “${esc(q)}”`}</h1>`;
+    const body = list.length ? `<div class="grid">${shown.map(g => card(g.s, g.ks, terms)).join("")}</div>`
+      : `<p class="empty">Try a part number fragment (ZN2, 24V), a maker, or fewer words.${sd ? " Or turn off <b>SystemDraw only</b>." : ""}</p>`;
+    paint(head, body, band("Matches", list.length.toLocaleString(), list.length ? `${plural(hits.length, "placement")} across stencil copies` : "shapes",
+      list.length > shown.length ? `<p class="shnote">First ${shown.length} shown; add a word to narrow it.</p>` : ""));
   }
 
-  // the landing scene lives in the data folder; tell it which theme is showing
+  // the landing scene is gone (DESIGN.md: Shapes opens without it); app.js still calls this after a theme change
   function sendTheme() { $$(".mugscene").forEach(f => f.contentWindow?.postMessage({ sfTheme: isDark() ? "dark" : "light" }, "*")); }
-  function home() {
-    current = null; renderNav();
-    main().innerHTML = `<div class="hero"><h1 class="sr">Shapes</h1>
-      <iframe class="mugscene" src="/aurora-scene.html" title="${esc(C.SITE.sceneTitle)}"></iframe></div>`;
-    $(".mugscene").addEventListener("load", sendTheme);
-  }
 
   const QUICK = [
     ["Controllers (ALC)", "SystemDraw › Controllers and Networking › SD ALC ZN Controllers"],
@@ -125,18 +164,20 @@
     ["Air side equipment", "Controllers and Devices › Devices › Mechanical Equipment › SD Air Side"],
     ["Cable", "Cable › SD Cable"],
   ];
-  function guide() {
-    current = "guide"; renderNav();
+  function home() {
+    current = null; REG = []; renderNav();
     const q = QUICK.filter(([, k]) => DATA.st[k] && DATA.st[k].src);
-    main().innerHTML = `<h1>Guide and sources</h1>
-    ${C.PENDING ? `<div class="note"><b>Partial catalog.</b> ${C.PENDING} SystemDraw stencils (${esc(C.SITE.pendingSource)}) are still being extracted; they show in the tree with no count.</div>` : ""}<p class="lead">The tree is Visio's own More Shapes menu, read from the install on Nov 13, 2026. Pick a stencil, or search all ${C.TOTAL.toLocaleString()} shapes in ${C.NST} stencils. Click a shape for its path.</p>
-    <h2>Common stencils</h2><ul class="quick">${q.map(([t, k]) => `<li><button class="qk" data-go="${esc(k)}"><b>${esc(t)}</b><span>${esc(k)}</span></button></li>`).join("")}</ul>
+    paint(`<h1>Common stencils</h1>`, `<ul class="quick">${q.map(([t, k]) => `<li><button class="qk" type="button" data-go="${esc(k)}"><b>${esc(t)}</b><span>${esc(k)}</span><i>${DATA.st[k].s.length}</i></button></li>`).join("")}</ul>`, catBand());
+  }
+
+  function guide() {
+    current = "guide"; REG = []; renderNav();
+    paint(`<h1>Guide and sources</h1>`, `<p class="lead">The tree is Visio's own More Shapes menu, read from the install on Nov 13, 2026. Pick a stencil or search all shapes; click a shape for its path.</p>
     <h2>Where the SystemDraw shapes come from</h2>
     <div class="tw"><table class="st"><thead><tr><th scope="col">In More Shapes</th><th scope="col">Comes from</th><th scope="col">Notes</th></tr></thead>
     <tr><td>Cable · Controllers and Devices · Misc · Reports · Riser</td><td>Installed SystemDraw (C:\\ProgramData\\SystemDraw\\Stencils\\SystemDraw)</td><td>Replaced when SystemDraw is reinstalled or updated. <b>Controllers and Devices › Controllers</b> is empty on this install.</td></tr>
     ${C.SITE.stencilRows}
-    <tr><td>My Shapes › Favorites</td><td>Documents\\My Shapes</td><td>Your own stencil.</td></tr></table></div>`;
-    main().scrollTop = 0;
+    <tr><td>My Shapes › Favorites</td><td>Documents\\My Shapes</td><td>Your own stencil.</td></tr></table></div>`, catBand());
   }
 
   function route(h) {
@@ -147,7 +188,16 @@
     if (k && (DATA.st[k] || C.byKey[k])) showStencil(k); else home();
   }
 
+  /* ---------------- wiring ---------------- */
   function init() {
+    // the right panel and the header's panel button belong to this tab: shown only while it is
+    $("#main").insertAdjacentHTML("afterend", `<aside class="col shside" id="shSide" aria-label="Shape details" aria-live="polite"></aside>`);
+    $("#sdToggle").insertAdjacentHTML("beforebegin", ib("toc", "shnav", "More Shapes panel", 'id="shNavBtn" aria-pressed="true"'));
+    // app.js routes to this tab with its own setTab (so paint() syncs too); other tabs switch through App.setTab
+    const setTab = App.setTab;
+    App.setTab = t => { setTab(t); syncTab(); };
+    syncTab();
+
     $("#nav").addEventListener("click", e => {
       if (App.tab !== "shapes") return;
       const b = e.target.closest(".node"); if (!b || !b.dataset.k) return; const k = b.dataset.k;
@@ -158,13 +208,20 @@
     $("#sdOnly").addEventListener("change", () => { renderNav(); try { localStorage.setItem("sf-sd", sdOnly() ? "1" : "0"); } catch (e) {} });
     try { setNav(localStorage.getItem("sf-nav") !== "0"); } catch (e) { setNav(true); }
     $("#menuBtn").addEventListener("click", () => setNav($("#nav").classList.contains("closed")));
+    $("#shNavBtn").addEventListener("click", () => setNav($("#nav").classList.contains("closed")));
     document.addEventListener("click", e => {
       const g = e.target.closest("[data-go]"); if (g) { go(g.dataset.go); return; }
-      const b = e.target.closest(".hit"); if (!b) return;
-      const on = b.getAttribute("aria-expanded") !== "true"; b.setAttribute("aria-expanded", on);
-      b.parentElement.querySelector(".path").hidden = !on; b.parentElement.classList.toggle("open", on);
+      if (e.target.closest("[data-act=shunpick]")) { pick = null; $$("#main .card.on").forEach(c => { c.classList.remove("on"); c.querySelector(".hit").setAttribute("aria-pressed", false); }); side(); return; }
+      const b = e.target.closest(".hit[data-ci]"); if (!b) return;
+      if (App.tab === "shapes" && b.closest("#main") && !b.closest(".pdetail")) { select(+b.dataset.ci); return; }
+      // elsewhere (a part's shapes): the details open inside the card
+      const x = REG[+b.dataset.ci], d = b.parentElement.querySelector(".path"), on = d.hidden;
+      d.innerHTML = on && x ? details(x.s, x.ks, x.here, x.nolink) : ""; d.hidden = !on;
+      b.setAttribute("aria-pressed", on); b.parentElement.classList.toggle("on", on);
     });
+    // mini chips on cards follow tag edits
+    Tags.onChange(() => $$(".umini[data-mk]").forEach(m => { m.innerHTML = Tags.mini(m.dataset.mk); }));
   }
 
-  window.Shapes = { init, route, search, card, hilite, sendTheme, CHEV, NOCHEV };
+  window.Shapes = { init, route, search, card, details, hilite, sendTheme, CHEV, NOCHEV };
 })();
