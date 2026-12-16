@@ -1,25 +1,45 @@
-/* Parts tab (#26): the parts list and a part's details. */
-.finder .psplit{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,420px);gap:16px;align-items:start}
-.finder .plist{border-top:1px solid var(--line)}
-.finder .prow{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:2px 12px;width:100%;padding:7px 6px;border-bottom:1px solid var(--line);cursor:pointer}
+/* Parts tab (#26, Jobs look #28): #main becomes two Bento cells, the part list (centre) and the details panel (right).
+   Rows follow the Jobs list rows, the selected row the Jobs TOC (.sh.on); the panel is a header cell (.hd) with .kv, then a plain cell. */
+.finder #main:has(>.pv){background:none;box-shadow:none;padding:0;overflow:hidden}
+.finder .pv{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:var(--gap);height:100%;min-height:0}
+.finder .pv .plcell{display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+.finder .pv .pside{min-width:0;overflow:hidden}
+.finder .pv .pside:empty{display:none}
+.finder .pv .pcount{font-size:12px}
+.finder .pv .pfresh{font:500 10.5px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);white-space:nowrap}
+.finder .pv .pfresh.behind{color:var(--accent)}
+.finder .pv .pnote{margin:0;padding:10px 16px;font-size:12.5px;color:var(--ink2);background:var(--sel);border-bottom:1px solid var(--line)}
+.finder .pv .pdetail .pnote{border:0;border-radius:4px;padding:8px 10px}
+.finder .pv .pmore{margin:0;padding:12px 16px;font-size:12.5px;color:var(--ink3)}
+
+/* ---------- list rows ---------- */
+.finder .prow{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,clamp(90px,32%,200px)) minmax(0,1fr);gap:2px 14px;width:100%;padding:9px 16px;border-bottom:1px solid var(--line);cursor:pointer}
 .finder .prow:hover{background:var(--hover)}
 .finder .prow:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
-.finder .prow[aria-selected="true"]{background:var(--accent);color:var(--cream)}
-.finder .prow[aria-selected="true"] .pn,.finder .prow[aria-selected="true"] .ds{color:var(--cream)}
+.finder .prow[aria-selected="true"]{background:var(--sel);box-shadow:inset 3px 0 0 var(--accent)}
+.finder .prow .mk{font-size:13.5px;font-weight:600;overflow-wrap:anywhere}
 .finder .prow .ds{grid-column:2}
 .finder .prow .tag,.finder .prow .utag{margin-left:6px}
 .finder .prow .utag{vertical-align:1px}
-.finder .pdetail{position:sticky;top:0;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px 14px;display:grid;gap:10px;min-width:0}
-.finder #main .pdetail h2{margin:0;font:500 18px/1.3 var(--mono);color:var(--accent);overflow-wrap:anywhere}
-.finder .pdetail h3{margin:4px 0 0;font:500 10.5px var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--ink3)}
-.finder .pdetail .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
-.finder table.st.pf{min-width:0;width:100%;font-size:12.5px}
-.finder table.st.pf td{overflow-wrap:anywhere}
-.finder table.st.pf td:first-child{color:var(--ink3);white-space:nowrap;width:1%}
-.finder table.st.pf td.v{font-family:var(--mono)}
-.finder table.st.pf td.v span.cv{display:inline-block;background:var(--sel);padding:1px 6px;max-width:100%}
-.finder .plist mark,.finder .pdetail mark{background:var(--sel);color:var(--accent);font-weight:700}
-.finder .prow[aria-selected="true"] mark{background:rgba(255,255,255,.22);color:var(--cream)}
-.finder .pbtns{display:flex;flex-wrap:wrap;gap:6px}
-.finder pre.cmd{margin:0;font:12px/1.5 var(--mono);background:var(--sel);border:1px solid var(--line);padding:8px 10px;white-space:pre-wrap;overflow-wrap:anywhere}
-@media (max-width:900px){.finder .psplit{grid-template-columns:1fr}.finder .pdetail{position:static}}
+.finder .plist mark,.finder .pdetail mark{background:color-mix(in srgb,var(--accent) 22%,transparent);color:inherit;font-weight:700}
+
+/* ---------- details panel ---------- */
+.finder #main .pv h2.pname{margin:0 0 6px;font:600 19px/1.25 var(--mono);color:var(--cream);overflow-wrap:anywhere}
+.finder .pv .pdesc{font-size:13.5px;margin:0 0 14px;opacity:.92}
+.finder .pv .pdetail{display:flex;flex-direction:column;gap:10px}
+.finder .pv .pdetail>.lab{margin-top:10px}
+.finder .pv .pdetail .utags.big{margin:0}
+.finder .pv .pdetail .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.finder .pv .psm{margin:0;font-size:12.5px}
+.finder .pv .kv.pf{font-size:12.5px}
+.finder .pv .kv.pf dt{color:var(--ink3);text-transform:none;letter-spacing:0}
+.finder .pv .kv.pf dd .mono{font-size:12px}
+.finder pre.cmd{margin:0;font:12px/1.5 var(--mono);background:var(--sel);border:1px solid var(--line);border-radius:4px;padding:8px 10px;white-space:pre-wrap;overflow-wrap:anywhere}
+
+@media (max-width:1100px){.finder .pv{grid-template-columns:minmax(0,1fr) 300px}}
+@media (max-width:900px){
+  .finder #main:has(>.pv){overflow:auto}
+  .finder .pv{grid-template-columns:1fr;height:auto}
+  .finder .pv .plcell{max-height:70vh}
+  .finder .pv .pside,.finder .pv .pdetail{overflow:visible}
+}

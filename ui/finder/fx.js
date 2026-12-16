@@ -1,18 +1,18 @@
-/* Field examples tab (#26): the past-jobs index (/fx/data.json, built by tools\sd-history) as a grid of shape types and a detail panel.
- * Was a page of its own in an iframe; now a tab on the finder page sharing its search box, theme and tags.
- *   Fx.init()          build the tab's frame in #fx
- *   Fx.show(slug)      open the tab (route "#fx" or "#fx/<slug>"), opening that type's panel
+/* Field examples tab (#26, Jobs look #29): the past-jobs index (/fx/data.json, built by tools\sd-history) as a grid of shape-type
+ * cards in the centre (Jobs card style) and the selected type's details in the right column (summary, tags, examples, wiring, parts, jobs).
+ *   Fx.init()          build the tab's frame in #fx, plus its header bits (count by the search box, "With drawings only" in the tools)
+ *   Fx.show(slug)      open the tab (route "#fx" or "#fx/<slug>"), opening that type's details
  *   Fx.query(q)        search box changed while on this tab
  * Opening a type sets #fx/<slug> (replaceState); an example's sheet opens in Jobs at /jobs/#fx/<type>/<n>. */
 (function () {
   "use strict";
-  const { $, esc } = Shell;
-  let D = null, cur = null, exI = 0, q0 = "", loading = null, want = "";
+  const { $, $$, esc, ib, cp } = Shell;
+  let D = null, ERR = "", cur = null, exI = 0, q0 = "", loading = null, want = "", shown = 0;
   const on = () => App.tab === "fx";
   const tk = m => Tags.shapeKey(m);
   const asset = u => /^(data:|\/|https?:)/.test(u) ? u : "/fx/" + u;   // data.json paths are relative to /fx/
+  const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-  const chips = m => { const h = Tags.mini(tk(m)); return h ? `<span class="utags">${h}</span>` : ""; };
   function slug(m) { return "t-" + m.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); }
   function hay0(t) { return (t.m + " " + t.cat + " " + t.tags.join(" ") + " " + t.parts.map(p => p[0] + " " + p[4] + " " + p[5]).join(" ")).toLowerCase(); }
   // aliases (labels + point names from past jobs), with drawing abbreviations spelled out so "outside air" finds "OA Damper"
@@ -25,65 +25,80 @@
     return q.every(w => h.includes(w)) || t._ak.some(k => q.every(w => h.includes(w) || k.includes(w)));
   }
 
+  /* ---------------- centre: the card grid ---------------- */
+  function card(t, q) {
+    const th = t.ex.find(e => e.th), h = t._h0 + " " + Tags.text(tk(t.m));
+    // matched only through an alias: show the first alias that completes the match
+    const ai = !q.length || q.every(w => h.includes(w)) ? -1 : t._ak.findIndex(k => q.every(w => h.includes(w) || k.includes(w)));
+    const mini = Tags.mini(tk(t.m));
+    return `<button type="button" class="fcard" role="listitem" data-m="${esc(t.m)}" aria-pressed="${!!cur && cur.m === t.m}">
+      <span class="th">${th ? `<img src="${esc(asset(th.th))}" alt="" loading="lazy" decoding="async">` : `<i>No drawing</i>`}</span>
+      <span class="meta"><span class="nm">${esc(t.m)}</span>
+        <span class="sub">${[plural(t.nj, "job"), "last " + t.last, t.tags.join(", ")].filter(Boolean).map(esc).join(" · ")}</span>
+        ${ai >= 0 ? `<span class="al">as “${esc(t.al[ai])}”</span>` : ""}${mini ? `<span class="utags">${mini}</span>` : ""}</span></button>`;
+  }
   function render() {
-    if (!D) return;
     const grid = $("#fxgrid");
+    if (!D) { grid.innerHTML = `<p class="empty">${esc(ERR || "Loading…")}</p>`; return; }
     const q = q0.trim().toLowerCase().split(/\s+/).filter(Boolean), only = $("#exonly").checked;
     const L = D.types.filter(t => (!only || t.ex.length) && hit(t, q));
-    $("#fxcnt").textContent = `${L.length} shown`;
-    // matched only through an alias: show the first alias that completes the match
-    const viaAl = t => {
-      const h = t._h0 + " " + Tags.text(tk(t.m)); if (!q.length || q.every(w => h.includes(w))) return "";
-      const i = t._ak.findIndex(k => q.every(w => h.includes(w) || k.includes(w))); return i < 0 ? "" : t.al[i];
-    };
-    grid.innerHTML = L.length ? L.map(t => {
-      const th = t.ex.find(e => e.th), va = viaAl(t);
-      return `<button type="button" class="card" role="listitem" data-m="${esc(t.m)}" aria-pressed="${!!cur && cur.m === t.m}">
-        <div class="im">${th ? `<img src="${esc(asset(th.th))}" alt="" loading="lazy">` : "<i>no drawing in pilot</i>"}</div>
-        <div class="tx"><b>${esc(t.m)}</b>${chips(t.m)}<small>${t.nj} job${t.nj > 1 ? "s" : ""} · last ${esc(t.last)}${t.tags.length ? " · " + esc(t.tags.join(", ")) : ""}</small>${va ? `<small class="al">Labelled “${esc(va)}”</small>` : ""}</div></button>`;
-    }).join("")
-      : `<p class="empty">Nothing matches. Try a tag prefix (MTE) or part of a part number.</p>`;
+    shown = L.length; count();
+    grid.innerHTML = L.length ? `<div class="fgrid">${L.map(t => card(t, q)).join("")}</div>` : `<p class="empty">No shape matches.</p>`;
+  }
+  function count() { $("#fxcnt").textContent = D ? `${shown} shown` : ""; }
+
+  /* ---------------- right column: overview, or the selected type ---------------- */
+  function side() {
+    const a = $("#fxside");
+    if (!cur) {
+      a.innerHTML = `<div class="cell band pad"><div class="lab">Shape types</div><div class="stat">${D ? D.types.length : "…"}</div>
+        <div class="bsub">${D ? `${esc(D.jobs)} SystemDraw jobs · ${D.rendered.length} with drawings` : esc(ERR || "Loading…")}</div></div>
+        <div class="cell pad hint"><div class="lab">Field examples</div><p>Pick a card for its examples, wiring and typical parts.</p></div>`;
+      return;
+    }
+    const t = cur, tr = t.traced || {}, tot = t.n, wired = (tr.glue || 0) + (tr.inferred || 0) + (tr.linked || 0);
+    const row = (k, v) => (v ? `<dt>${k}</dt><dd>${v}</dd>` : "");
+    const noPart = t.no_part >= tot / 2 ? "Usually no part." : t.no_part ? `No part on ${t.no_part} of ${tot}.` : "";
+    a.innerHTML = `<div class="cell hd pad fxhead"><div class="hrow"><span class="lab">Shape</span>${ib("x", "fxclose", "Close (Esc)")}</div>
+        <h2 class="dname">${esc(t.m)}</h2>${Tags.row(tk(t.m), true)}
+        <dl class="kv">${row("Placed", `${tot}× in ${plural(t.nj, "job")}`)}${row("Last", esc(t.last))}
+          ${row("Tag", t.tags.length ? `<b>${esc(t.tags[0])}</b>${t.tags.length > 1 ? " (also " + esc(t.tags.slice(1).join(", ")) + ")" : ""}` : "")}
+          ${row("Wired", `${wired} of ${tot} to a controller`)}
+          ${row("Labels", esc((t.al || []).join(", ")))}${row("Stencil", esc(t.where || ""))}</dl></div>
+      <div class="cell grow scroll fxbody">
+        <div class="ch"><b>Examples</b><span class="muted">${t.ex.length || ""}</span></div>
+        ${t.ex.length ? `<div class="exs">${t.ex.map((e, i) => `<div class="ex${i === exI ? " sel" : ""}" data-i="${i}">
+          <button type="button" class="zm" data-i="${i}" aria-label="Open the sheet in Jobs" title="Open the sheet in Jobs">${e.th ? `<img src="${esc(asset(e.th))}" alt="">` : ""}</button>
+          <div class="em"><b>${esc(e.tag || "untagged")} · ${esc(e.page)}</b><span>${esc(e.job)} · ${esc(e.date)} · ${esc(e.by)}</span>
+          ${cp(e.path, short(e.path))}</div></div>`).join("")}</div>`
+          : `<p class="note">No drawing yet; see every job below.</p>`}
+        <div id="fxtr"></div>
+        <div class="ch"><b>Typical parts</b></div>
+        ${t.parts.length ? `<div class="tw"><table><thead><tr><th>Part</th><th>Description</th><th class="n">Jobs</th><th class="n">Last</th></tr></thead><tbody>
+          ${t.parts.map(p => `<tr><td><code>${esc(p[0])}</code><br><span class="mfr">${esc(p[5])}</span>${p[6] ? "" : ' <span class="gone" title="Not in the current parts export">not in catalog</span>'}</td><td>${esc(p[4])}</td><td class="n">${p[1]}</td><td class="n">${esc(p[3])}</td></tr>`).join("")}
+          </tbody></table></div>` : ""}
+        <p class="note">${noPart ? noPart + " " : ""}Checked against ${esc(D.parts_source)}.</p>
+        <div class="ch"><b>Every job</b><span class="muted">${t.cites.length}</span></div>
+        <details class="all"><summary>${plural(t.cites.length, "job")}, newest first</summary>
+          ${t.cites.map(c => `<div class="cite"><b>${esc(c.job)}</b> <span>${esc(c.date)} · ${esc(c.by)}</span><ul>${c.sheets.map(s => `<li>${esc(s.file.replace(".vsdx", ""))} › ${esc(s.page)}${s.n > 1 ? ` (${s.n})` : ""}</li>`).join("")}</ul></div>`).join("")}
+        </details></div>`;
+    showTrace();
   }
 
   function short(p) { const a = p.split("\\"); return "…\\" + a.slice(-2).join("\\"); }
   function openType(m, fromHash) {
-    cur = D.types.find(t => t.m === m); exI = 0; if (!cur) return;
+    const t = D.types.find(t => t.m === m); if (!t) return;
+    cur = t; exI = 0;
     if (!fromHash) history.replaceState(null, "", "#fx/" + slug(m));
-    $("#fxgrid").querySelectorAll(".card").forEach(c => c.setAttribute("aria-pressed", String(c.dataset.m === m)));
-    const t = cur, tr = t.traced || {}, tot = t.n;
-    const usual = t.no_part >= tot / 2 ? "Usually no part assigned." : "";
-    const panel = $("#fxpanel");
-    panel.innerHTML = `<div class="ph"><h2>${esc(t.m)}</h2><button type="button" class="x" id="pclose">Close</button></div>
-    <div class="pb">
-      ${Tags.row(tk(t.m), true)}
-      <p class="lead">Placed ${tot} time${tot > 1 ? "s" : ""} in ${t.nj} job${t.nj > 1 ? "s" : ""}, last ${esc(t.last)}${t.tags.length ? `. Usually tagged <b>${esc(t.tags[0])}</b>${t.tags.length > 1 ? " (also " + esc(t.tags.slice(1).join(", ")) + ")" : ""}` : ""}. ${(tr.glue || 0) + (tr.inferred || 0) + (tr.linked || 0)} of ${tot} wired back to a controller.</p>
-      ${(t.al || []).length ? `<div class="where" title="Nearby text labels and controller point names on past jobs">Also labelled: ${esc(t.al.join(", "))}</div>` : ""}
-      ${t.where ? `<div class="where">${esc(t.where)}</div>` : ""}
-      <h3>Examples</h3>
-      ${t.ex.length ? `<div class="exs">${t.ex.map((e, i) => `<div class="ex${i === 0 ? " sel" : ""}" data-i="${i}">
-        <button type="button" class="zm" data-i="${i}" aria-label="Open the full sheet">${e.th ? `<img src="${esc(asset(e.th))}" alt="">` : ""}</button>
-        <div class="meta"><b>${esc(e.tag || "untagged")} · ${esc(e.page)}</b>${esc(e.job)} · ${esc(e.date)} · ${esc(e.by)}<br>
-        <span class="path" tabindex="0" data-copy="${esc(e.path)}" title="Click to copy the full path">${esc(short(e.path))}</span></div></div>`).join("")}</div>`
-        : `<p class="note">No pilot drawing yet: see the job list below.</p>`}
-      <div id="fxtr"></div>
-      <h3>Typical parts</h3>
-      ${t.parts.length ? `<div class="tw"><table><thead><tr><th>Part</th><th>Description</th><th class="n">Jobs</th><th class="n">Last</th></tr></thead><tbody>
-        ${t.parts.map(p => `<tr><td><code>${esc(p[0])}</code><br><span class="mfr">${esc(p[5])}</span>${p[6] ? "" : ' <span class="gone" title="Not in the current parts export">not in catalog</span>'}</td><td>${esc(p[4])}</td><td class="n">${p[1]}</td><td class="n">${esc(p[3])}</td></tr>`).join("")}
-        </tbody></table></div>` : ""}
-      <p class="note">${usual || (t.no_part ? `${t.no_part} of ${tot} placements had no part assigned.` : "")} Parts checked against ${esc(D.parts_source)}.</p>
-      <h3>Every job</h3>
-      <details class="all"><summary>${t.cites.length} job${t.cites.length > 1 ? "s" : ""}, newest first</summary>
-        ${t.cites.map(c => `<div class="cite"><b>${esc(c.job)}</b> <span>${esc(c.date)} · ${esc(c.by)}</span><ul>${c.sheets.map(s => `<li>${esc(s.file.replace(".vsdx", ""))} › ${esc(s.page)}${s.n > 1 ? ` (${s.n})` : ""}</li>`).join("")}</ul></div>`).join("")}
-      </details>
-    </div>`;
-    panel.hidden = false; $("#fxmain").classList.add("open"); panel.scrollTop = 0; showTrace();
-    $("#pclose").addEventListener("click", closePanel);
+    pressed(); side(); $("#fx").classList.add("open");
+    const b = $(".fxbody"); if (b) b.scrollTop = 0;
   }
   function closePanel() {
-    $("#fxpanel").hidden = true; $("#fxmain").classList.remove("open"); cur = null;
+    cur = null; $("#fx").classList.remove("open");
     if (on()) history.replaceState(null, "", "#fx");
-    $("#fxgrid").querySelectorAll(".card").forEach(c => c.setAttribute("aria-pressed", "false"));
+    pressed(); side();
   }
+  function pressed() { $$("#fxgrid .fcard").forEach(c => c.setAttribute("aria-pressed", String(!!cur && c.dataset.m === cur.m))); }
   function showTrace() {
     const e = cur.ex[exI], box = $("#fxtr"); if (!e) { box.innerHTML = ""; return; }
     const ps = e.paths || (e.steps && e.steps.length ? [{ pt: "", io: "", steps: e.steps }] : []);
@@ -97,36 +112,42 @@
       return `<span class="n ${s.k}${s.inf ? " inf" : ""}"${tip ? ` title="${esc(tip)}"` : ""}><b>${esc(s.t)}${s.n > 1 ? ` <i>×${s.n}</i>` : ""}</b>${s.s ? `<small>${esc(s.s)}</small>` : ""}</span>`;
     };
     const segs = st => { const o = [`<li>${node(st[0])}</li>`]; for (let i = 1; i + 1 < st.length; i += 2) o.push(`<li>${arrow(st[i])}${node(st[i + 1])}</li>`); return o.join(""); };
-    box.innerHTML = `<h3>Wiring back to the controller</h3>${ps.length ? `<div class="trace">${ps.map(p => `<div>
+    box.innerHTML = `<div class="ch"><b>Wiring</b><span class="muted ell">${esc(e.tag || "untagged")}</span></div>${ps.length ? `<div class="trace">${ps.map(p => `<div>
       ${p.pt || ps.length > 1 ? `<p class="pt"><b>${esc(p.pt || "Point")}</b>${p.io ? ` <code>${esc(p.io)}</code>` : ""}</p>` : ""}
       <ol>${segs(p.steps)}</ol></div>`).join("")}</div>`
-      : `<p class="note">Not wired to a controller on these sheets (often a mechanical symbol or a power item).</p>`}`;
+      : `<p class="note">Not wired to a controller here (often mechanical or power).</p>`}`;
   }
-  function sel() { $("#fxpanel").querySelectorAll(".ex").forEach(x => x.classList.toggle("sel", +x.dataset.i === exI)); showTrace(); }
+  function sel() { $$("#fxside .ex").forEach(x => x.classList.toggle("sel", +x.dataset.i === exI)); showTrace(); }
   // the Jobs tab's viewer opens the example at its sheet, boxes drawn (#3)
   function openSheet(m, i) { location.href = "/jobs/#fx/" + encodeURIComponent(m) + "/" + i; }
 
   function openSlug(sl) { const t = sl && D.types.find(t => slug(t.m) === sl); if (t) openType(t.m, true); }
   function load() {
     return loading || (loading = fetch("/fx/data.json").then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(d => {
-      D = d; $("#fxsub").textContent = `${d.types.length} shapes from ${d.jobs} SystemDraw jobs · drawings from all ${d.rendered.length} rendered jobs`;
-      render();
-    }, () => { $("#fxsub").textContent = "Could not load /fx/data.json"; }));
+      D = d; render(); side();
+    }, () => { ERR = "Could not load /fx/data.json"; render(); side(); }));
   }
   function show(sl) {
     App.setTab("fx"); App.q.value = q0; want = sl || "";
+    if (!want && cur) closePanel();
     load().then(() => { if (D && on() && want) openSlug(want); want = ""; });
   }
   function query(v) { q0 = v; render(); }
 
   function init() {
-    $("#fx").innerHTML = `<div class="cell fxbar"><div class="sub" id="fxsub">Loading the index…</div><span id="fxcnt" class="muted"></span>
-        <label class="tog"><input type="checkbox" id="exonly" checked> With drawings only</label></div>
-      <div class="cell fxmain" id="fxmain"><div class="grid scroll" id="fxgrid" role="list"></div><aside class="panel scroll" id="fxpanel" hidden aria-live="polite"></aside></div>`;
+    $("#fx").innerHTML = `<div class="cell fxgrid scroll" id="fxgrid" role="list" aria-label="Shape types"></div>
+      <aside class="col fxside" id="fxside" aria-live="polite"></aside>`;
+    // header bits for this tab: shown only while #fx is
+    $(".top .sbox").insertAdjacentHTML("beforeend", `<span class="lab" id="fxcnt" style="white-space:nowrap" aria-live="polite"></span>`);
+    $("#sdToggle").insertAdjacentHTML("afterend", `<label class="toggle" id="fxToggle"><input type="checkbox" id="exonly" checked> With drawings only</label>`);
+    const sync = () => { const h = $("#fx").hidden; $("#fxcnt").hidden = h; $("#fxToggle").hidden = h; };
+    new MutationObserver(sync).observe($("#fx"), { attributes: true, attributeFilter: ["hidden"] }); sync();
+    render(); side();
     $("#exonly").addEventListener("change", render);
-    $("#fxgrid").addEventListener("click", e => { const c = e.target.closest(".card"); if (c) openType(c.dataset.m); });
-    $("#fxpanel").addEventListener("click", e => {
+    $("#fxgrid").addEventListener("click", e => { const c = e.target.closest(".fcard"); if (c && D) openType(c.dataset.m); });
+    $("#fxside").addEventListener("click", e => {
       if (e.target.closest("[data-copy],.utags")) return;   // copy is the shell's, tags are Tags'
+      if (e.target.closest("[data-act=fxclose]")) { closePanel(); return; }
       const z = e.target.closest(".zm"); if (z) { exI = +z.dataset.i; sel(); openSheet(cur.m, exI); return; }
       const x = e.target.closest(".ex"); if (x) { exI = +x.dataset.i; sel(); }
     });
