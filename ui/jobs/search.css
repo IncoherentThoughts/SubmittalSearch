@@ -21,7 +21,7 @@
 
 /* ---------- on the sheet ---------- */
 /* stroke widths in screen pixels at any zoom (SheetView sets --zs = 1 / scale on the overlay) */
-.sv-box.sr-hit{stroke-width:calc(var(--zs,1) * 1.75px);animation:sr-pulse .9s ease-out 1}
+.sv-box.sr-hit{stroke-width:calc(var(--zs,1) * 1.75px);animation:sr-pulse .6s ease-out 1}
 .sv-box.sr-cur{stroke-width:calc(var(--zs,1) * 2.75px)}
 .sv-box.sr-typo{stroke-width:calc(var(--zs,1) * 1.25px);stroke-opacity:.55}
 .sv-box.sr-typo.sr-cur{stroke-width:calc(var(--zs,1) * 2.25px);stroke-opacity:.8}

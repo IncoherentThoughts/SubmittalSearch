@@ -79,9 +79,14 @@
   });
 
   try { setNav(localStorage.getItem("sf-nav") !== "0"); } catch (e) { setNav(true); }
-  $("#navBtn").addEventListener("click", () => setNav($("#finder").classList.contains("navoff")));
+  $("#navBtn").addEventListener("click", () => { const on = $("#finder").classList.contains("navoff"); Shell.morph(() => setNav(on)); });
   Shapes.init(); Parts.init(); Fx.init();
-  Shell.init({ onTheme: Shapes.sendTheme });
-  window.addEventListener("hashchange", () => { App.q.value = ""; route(); $("#main").focus({ preventScroll: true }); });
+  Shell.init({ onTheme: Shapes.sendTheme, onShow: () => { App.q.value = ""; route(); } });
+  // another tab morphs in (Shell.morph); a move within a tab paints at once
+  const tabOf = h => (h === "#parts" ? "parts" : h === "#fx" || h.startsWith("#fx/") ? "fx" : "shapes");
+  window.addEventListener("hashchange", () => {
+    const go = () => { App.q.value = ""; route(); $("#main").focus({ preventScroll: true }); };
+    if (tabOf(location.hash) !== App.tab) Shell.morph(go); else go();
+  });
   route();
 })();

@@ -20,6 +20,7 @@ Routes
   /jobs/                 ui/jobs/ (Jobs tab: job list, TOC, sheet viewer)
   /shell/<file>          ui/shell/ (the shared shell every tab is built on: look, header, theme, helpers)
   /api/jobs..., /jobs-data/...   the job library, read-only: see jobsapi.py
+  /api/jobs.js           the job list as a script (window.JOBS_PRELOAD), so the Jobs page's first frame has it
   /api/mates/<job id>    cable mates for jump to mate (matesapi.py)
   /api/search            GET ?q=&scope=&job=&section=&sheet=&together=&limit=  (engine/search_api.py)
   /api/refresh           GET progress; POST [?dry_run=1] start a refresh (refreshapi.py, pipeline/refresh.py)
@@ -249,6 +250,14 @@ class Handler(BaseHTTPRequestHandler):
     def jobs_api(self, path, q, head):
         if path == '/api/jobs':
             return self.send_file(JOBS.index_path(), head)
+        if path == '/api/jobs.js':                     # the same list as a script: the Jobs page paints its first frame with it
+            b = b'window.JOBS_PRELOAD=' + json.dumps(JOBS.index(), ensure_ascii=False).encode('utf-8') + b';\n'
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/javascript; charset=utf-8')
+            self.send_header('Content-Length', str(len(b)))
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            return None if head else self.wfile.write(b)
         if path.startswith('/api/jobs/') and path.endswith('/shapes'):
             r = JOBS.shapes(path[len('/api/jobs/'):-len('/shapes')])
             return self.send_json(r) if r is not None else self.send_error(404)

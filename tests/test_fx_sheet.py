@@ -52,7 +52,8 @@ class EveryJob(unittest.TestCase):
 class RightColumn(unittest.TestCase):
     def test_order_job_then_shape_then_wiring(self):
         app = read('jobs', 'app.js')
-        self.assertIn('detailsHTML(m, x) + Search.panel() + shapeHTML() + fh', app)
+        # search results (when there is a search) sit on top, so their arrows keep their place from sheet to sheet
+        self.assertIn('Search.panel() + detailsHTML(m, x) + shapeHTML() + fh', app)
         self.assertNotIn('fxband', app)          # the field example band became the Shape cell
         self.assertNotIn('class="fxl"', app)     # the example's sheets: the TOC marks them
         self.assertNotIn('class="fxs${', app)   # other examples / every job stay on Field examples

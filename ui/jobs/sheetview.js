@@ -3,13 +3,15 @@
  *
  *   const v = new SheetView(hostEl, {onShapeClick(hit, event)});
  *   await v.load(url)           fetch + show one sheet (only that sheet); resolves false if it failed or was superseded
- *   v.fit()  v.zoomTo([x,y,w,h], frac)  v.zoomBy(f)  v.fullscreen()
- *   v.boxes(list)               outline boxes around sheet-unit boxes: {b:[x,y,w,h], cls, color, pad, dash}
+ *   v.fit(anim)  v.zoomTo([x,y,w,h], frac)  v.zoomBy(f)  v.fullscreen()
+ *                               zoomTo, zoomBy and fit(true) ease to the new view (--t-zoom); wheel, drag and pinch follow at once
+ *   v.boxes(list, name, keep)   outline boxes around sheet-unit boxes: {b:[x,y,w,h], cls, color, pad, dash}
+ *                               keep: the same boxes already drawn stay as they are (a re-render doesn't pulse them again)
  *   v.veil(list, strength)      dim everything outside the given boxes under the page colour (search hits)
  *   v.shapeBox(id)              [x,y,w,h] of the shape whose data-s (or data-m) is id, in sheet units
  * Highlights never restyle the drawing itself: they are outlines on the overlay, drawn in screen pixels (padding,
  * corner, stroke and dash stay the same size at any zoom; --zs = 1 / scale), so they stay fine when zoomed in.
- *   v.view() / v.setView(s)     pan / zoom state, to come back to (mate Back)
+ *   v.view() / v.setView(s, anim)  pan / zoom state, to come back to (mate Back eases there)
  * Shape ids: the slimmed SVGs keep Visio ids as data-s (shape) / data-m (master).
  */
 (function () {
@@ -58,6 +60,8 @@
       this.svg = svg;
       this._msg("");
       this.fit();
+      // a new sheet fades in rather than popping (opacity only, so reduced motion keeps it)
+      this.sheet.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "cubic-bezier(.16,1,.3,1)" });
       return true;
     }
     _msg(t) { this.msg.textContent = t; this.msg.hidden = !t; }
@@ -65,7 +69,7 @@
     /* ---- view ---- */
     _apply(anim) {
       const pz = this.pz;
-      pz.style.transition = anim ? "transform .3s ease" : "";
+      pz.style.transition = anim ? "transform var(--t-zoom,240ms) var(--ease,ease-out)" : "";   // shell.css › motion
       pz.style.transform = `translate(${this.x}px,${this.y}px) scale(${this.s})`;
       this.ov.style.setProperty("--zs", 1 / this.s);   // overlay CSS: calc(var(--zs) * Npx) = N screen pixels
       // promote while moving (smooth), drop afterwards so the drawing re-rasterises crisp at the new scale
@@ -74,20 +78,20 @@
       this._wc = setTimeout(() => { pz.style.willChange = ""; }, anim ? 400 : 160);
       if (this.opts.onView) this.opts.onView(this);
     }
-    fit() {
+    fit(anim) {
       const r = this.el.getBoundingClientRect();
       if (!this.vw || !r.width || !r.height) return;
       const pad = 16;
       this.fitS = this.s = Math.min((r.width - 2 * pad) / this.vw, (r.height - 2 * pad) / this.vh);
       this.x = (r.width - this.vw * this.s) / 2; this.y = (r.height - this.vh * this.s) / 2;
-      this._apply();
+      this._apply(anim);
     }
     isFit() { return Math.abs(this.s - this.fitS) < 1e-6; }
-    zoomAt(f, cx, cy) {
+    zoomAt(f, cx, cy, anim) {
       const ns = Math.min(Math.max(this.s * f, this.fitS * 0.5), this.fitS * 24);
-      f = ns / this.s; this.x = cx - (cx - this.x) * f; this.y = cy - (cy - this.y) * f; this.s = ns; this._apply();
+      f = ns / this.s; this.x = cx - (cx - this.x) * f; this.y = cy - (cy - this.y) * f; this.s = ns; this._apply(anim);
     }
-    zoomBy(f) { const r = this.el.getBoundingClientRect(); this.zoomAt(f, r.width / 2, r.height / 2); }
+    zoomBy(f) { const r = this.el.getBoundingClientRect(); this.zoomAt(f, r.width / 2, r.height / 2, true); }
     zoomTo(b, frac = 0.35) {
       const r = this.el.getBoundingClientRect(); if (!this.vw) return;
       const [x, y, w, h] = b;
@@ -96,7 +100,7 @@
       this._apply(true);
     }
     view() { return { s: this.s, x: this.x, y: this.y }; }
-    setView(v) { Object.assign(this, v); this._apply(); }
+    setView(v, anim) { Object.assign(this, v); this._apply(anim); }
     fullscreen() {
       if (document.fullscreenElement) document.exitFullscreen();
       else if (this.el.requestFullscreen) this.el.requestFullscreen().then(() => setTimeout(() => this.fit(), 60), () => {});
@@ -131,8 +135,10 @@
       if (name) { const g = this._layers[name]; if (g) g.innerHTML = ""; return; }
       this.ov.innerHTML = ""; this._layers = {};
     }
-    boxes(list, name = "boxes") {
-      const g = this.layer(name); g.innerHTML = "";
+    boxes(list, name = "boxes", keep = false) {
+      const g = this.layer(name), sig = JSON.stringify(list);
+      if (keep && g.firstChild && g.dataset.sig === sig) return;
+      g.innerHTML = ""; g.dataset.sig = sig;
       for (const x of list) {
         const r = document.createElementNS(NS, "rect");
         this._frame(r, x.b, x.pad ?? 3);
@@ -225,7 +231,7 @@
       el.addEventListener("dblclick", e => {
         if (e.shiftKey) return;   // Shift+double-click selects a word
         const r = el.getBoundingClientRect();
-        if (this.isFit()) this.zoomAt(2.5, e.clientX - r.left, e.clientY - r.top); else this.fit();
+        if (this.isFit()) this.zoomAt(2.5, e.clientX - r.left, e.clientY - r.top, true); else this.fit(true);
       });
       new ResizeObserver(() => { if (this.isFit()) this.fit(); }).observe(el);
       document.addEventListener("fullscreenchange", () => setTimeout(() => this.fit(), 60));

@@ -142,10 +142,10 @@
       ${row("Job no.", cp(m.number))}${row("PM", esc(m.project_manager || ""))}
       ${x ? `<span class="sep"></span>${row("Drawing", cp(x.sec.source || x.sec.file, x.sec.file))}${row("Sheet", esc(x.name || x.label))}${row("Number", esc(x.number || ""))}${row("Saved", esc(x.sec.saved || ""))}` : ""}
       </dl>${x && !x.sec.source ? '<p class="muted" style="font-size:12px;margin:12px 0 0">Set <span class="mono">source_root</span> in the config to copy the full drawing path.</p>' : ""}
-      <div class="jmore"><div class="fhd" data-act="fold" data-k="jobmore" role="button" tabindex="0" aria-expanded="${more}" title="${more ? "Hide" : "Show"} more job details"><span class="lab">More</span><span class="fch">${svgI("next")}</span></div>
-      ${more ? `<dl class="kv">${row("Design", esc(m.design_engineer || ""))}
+      <div class="jmore${more ? "" : " folded"}"><div class="fhd" data-act="fold" data-k="jobmore" role="button" tabindex="0" aria-expanded="${more}" title="${more ? "Hide" : "Show"} more job details"><span class="lab">More</span><span class="fch">${svgI("next")}</span></div>
+      <dl class="kv">${row("Design", esc(m.design_engineer || ""))}
       ${row("Issued", esc(m.first_issued || ""))}${m.latest_issued && m.latest_issued !== m.first_issued ? row("Latest", esc(m.latest_issued)) : ""}
-      ${row("Status", m.in_progress ? "In progress" : "")}${row("Saved", esc(m.last_saved || ""))}${row("Sheets", String(m.sheets ?? flat(m).length))}</dl>` : ""}</div></div>`;
+      ${row("Status", m.in_progress ? "In progress" : "")}${row("Saved", esc(m.last_saved || ""))}${row("Sheets", String(m.sheets ?? flat(m).length))}</dl></div></div>`;
   }
   // the Shape cell (it replaced the field example band): the clicked shape's master name, click to copy, and its pages.
   // Nothing clicked: the open field example's type, else a hint. A field example keeps its close button here.
@@ -180,15 +180,14 @@
     paintPick(); paintShape();
   }
   function paintPick() {
-    view.clear("pick");
-    if (!PICK || PICK.key !== S.key || !view.svg) return;
-    const b = view.shapeBox(PICK.sid);
-    if (b) view.boxes([{ b, color: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(), pad: 5, cls: "pick" }], "pick");
+    const b = PICK && PICK.key === S.key && view.svg ? view.shapeBox(PICK.sid) : null;
+    if (b) view.boxes([{ b, color: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(), pad: 5, cls: "pick" }], "pick", true);
+    else view.clear("pick");
   }
   function paintShape() { const c = $("#shapecell"); if (c) c.outerHTML = shapeHTML(); }
   function tocBody(m) {
     return `<main class="body contents"><div class="cell scroll"><div class="ch">${ib("back", "home", "All jobs (Esc)")}<b class="ell">${esc(m.name)}</b><span class="muted mono" style="font-size:12px">${esc(m.number || "")}</span><span style="flex:1"></span><span class="muted" style="font-size:12.5px">${m.sections.length} drawings · ${flat(m).length} sheets</span></div>${tocHTML(m, true)}</div>
-      <aside class="col">${Guide.cell() ?? Refresh.cell() ?? detailsHTML(m, null) + Search.panel()}</aside></main>`;
+      <aside class="col">${Guide.cell() ?? Refresh.cell() ?? Search.panel() + detailsHTML(m, null)}</aside></main>`;
   }
   function sheetBody(m) {
     const L = flat(m), i = L.findIndex(x => x.key === S.key), x = L[i], fh = fxHTML();
@@ -197,11 +196,41 @@
       <section class="cell stagecell"><div class="ch">${ib("prev", "prev", "Previous sheet (←)", i <= 0 ? "disabled" : "")}${ib("next", "next", "Next sheet (→)", i >= L.length - 1 ? "disabled" : "")}
         <div class="t"><b class="ell">${esc(x ? x.label : "Sheet not found")}</b><span class="muted ell" style="font-size:12.5px">${x ? esc(x.sec.label) + ` · ${i + 1} / ${L.length}` : ""}</span></div>
         ${ib("minus", "zout", "Zoom out (−)")}${ib("plus", "zin", "Zoom in (+)")}${ib("fit", "fit", "Fit (0)")}${ib("full", "full", "Fullscreen (F)")}</div><div class="slot" id="slot"></div></section>
-      <aside class="col">${Guide.cell() ?? Refresh.cell() ?? detailsHTML(m, x) + Search.panel() + shapeHTML() + fh}</aside></main>`;
+      <aside class="col">${Guide.cell() ?? Refresh.cell() ?? Search.panel() + detailsHTML(m, x) + shapeHTML() + fh}</aside></main>`;
   }
 
   /* ---------------- render ---------------- */
+  // a change of layout (view, job, sheets panel, grid / rows, a fold, the guide, refresh or search panel) morphs (Shell.morph);
+  // anything else, e.g. the next sheet or a sort, paints at once
+  let lastLayout = null;
+  const layout = () => [S.view, S.id, S.toc, S.grid, JSON.stringify(FOLD), Guide.isOpen(), Refresh.isOpen(), !!Search.panel()].join("|");
   function render() {
+    const lay = layout();
+    const morph = lastLayout !== null && lay !== lastLayout;
+    lastLayout = lay;
+    if (morph) Shell.morph(paint); else paint();
+  }
+  // folds and the sheets panel change in place (no re-render: the drawing, the scroll positions and the focus stay put)
+  function fold(t) {
+    const k = t.dataset.k, box = t.parentElement;
+    FOLD[k] = !FOLD[k]; store("sj-fold", FOLD); lastLayout = layout();
+    const open = k === "jobmore" ? FOLD[k] : !FOLD[k];   // "More" is shut until opened; the cells are open until folded
+    Shell.morph(() => {
+      box.classList.toggle("folded", !open); t.setAttribute("aria-expanded", open);
+      t.title = k === "jobmore" ? `${open ? "Hide" : "Show"} more job details` : open ? "Fold" : "Unfold";
+    });
+  }
+  function toggleToc() {
+    S.toc = !S.toc; store("sj-toc", S.toc);
+    const main = $("main.body.sheet"); if (!main) { render(); return; }
+    lastLayout = layout();
+    Shell.morph(() => {
+      main.classList.toggle("notoc", !S.toc);
+      const b = $("[data-act=toc]"); if (b) b.setAttribute("aria-pressed", S.toc);
+      const on = S.toc && $(".toc .sh.on"); if (on) on.scrollIntoView({ block: "center", container: "nearest" });
+    });
+  }
+  function paint() {
     const m = man();
     let body = "";
     if (S.view === "list") body = listBody();
@@ -212,7 +241,8 @@
     Search.rendered();
     const slot = $("#slot");
     if (slot && m) { slot.append(view.el); showSheet(m); }
-    const on = $(".toc .sh.on"); if (on) on.scrollIntoView({ block: "center" });
+    const on = $(".toc .sh.on"); if (on) on.scrollIntoView({ block: "center", container: "nearest" });   // the TOC only, never the page
+    const g = $("#jobs"); if (g && S.view === "list" && S.listScroll) { g.scrollTop = S.listScroll; S.listScroll = 0; }   // back on all jobs: where the user was
   }
   async function showSheet(m) {
     const x = flat(m).find(x => x.key === S.key);
@@ -236,12 +266,15 @@
     const v = f.views.find(v => v.key === S.key); if (!v) return;
     const col = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
     const bx = v.hl.map(h => ({ b: h.b || view.shapeBox(h.id), color: col, pad: h.k === "dev" ? 5 : 3, dash: !!h.inf })).filter(x => x.b);
-    view.boxes(bx, "fx");   // outlines only
+    view.boxes(bx, "fx", true);   // outlines only
     // an Every job sheet carries shape ids only: focus on what they box
     const fo = v.focus || (bx.length ? (() => { const x0 = Math.min(...bx.map(x => x.b[0])), y0 = Math.min(...bx.map(x => x.b[1]));
       return [x0, y0, Math.max(...bx.map(x => x.b[0] + x.b[2])) - x0, Math.max(...bx.map(x => x.b[1] + x.b[3])) - y0]; })() : null);
-    if (fo) view.zoomTo(fo, 0.5);
+    // once per sheet: a re-render (a panel toggled) leaves the view where the user has it
+    const zk = S.id + "/" + S.key + "/" + f.m + "/" + S.fx.ex;
+    if (fo && fxZoomed !== zk) { fxZoomed = zk; view.zoomTo(fo, 0.5); }
   }
+  let fxZoomed = "";
 
   /* ---------------- routing ---------------- */
   async function route() {
@@ -259,7 +292,6 @@
     }
     if (!p[0] || p[0] === "jobs" || !JBY[p[0]]) {
       S.view = "list"; S.id = S.key = null; S.fx = null; S.tf = ""; render();
-      const g = $("#jobs"); if (g && S.listScroll) g.scrollTop = S.listScroll;
       return;
     }
     if (S.id !== p[0]) { S.tf = ""; view.url = null; }
@@ -310,16 +342,16 @@
       case "jobtoc": up(); break;
       case "prev": step(-1); break;
       case "next": step(1); break;
-      case "fit": view.fit(); break;
+      case "fit": view.fit(true); break;
       case "zin": view.zoomBy(1.25); break;
       case "zout": view.zoomBy(0.8); break;
       case "full": view.fullscreen(); break;
-      case "toc": S.toc = !S.toc; store("sj-toc", S.toc); render(); break;
+      case "toc": toggleToc(); break;
       case "grid": case "rows": S.grid = d.act === "grid"; store("sj-grid", S.grid); render(); break;
       case "guide": Guide.toggle(); break;   // guide (#8)
       case "refresh": Refresh.toggle(); break;   // refresh (#9)
       case "fxclose": go(sheetHash(S.id, S.key, null)); break;
-      case "fold": FOLD[d.k] = !FOLD[d.k]; store("sj-fold", FOLD); render(); break;
+      case "fold": fold(t); break;
     }
   });
   document.addEventListener("click", e => { if (e.target.closest(".jcard,.jrow")) { const g = $("#jobs"); if (g) S.listScroll = g.scrollTop; } }, true);
@@ -364,17 +396,18 @@
     else if (e.key === "Escape") { if (document.fullscreenElement) return; up(); }
     else if (S.view !== "sheet") return;
     else if (e.key === "f" || e.key === "F") view.fullscreen();
-    else if (e.key === "0") view.fit();
+    else if (e.key === "0") view.fit(true);
     else if (e.key === "+" || e.key === "=") view.zoomBy(1.25);
     else if (e.key === "-") view.zoomBy(0.8);
-    else if (e.key === "t" || e.key === "T") { S.toc = !S.toc; store("sj-toc", S.toc); render(); }
+    else if (e.key === "t" || e.key === "T") toggleToc();
   });
   window.addEventListener("hashchange", route);
 
   /* ---------------- boot ---------------- */
   (async () => {
-    Shell.init({ onTheme: render });
-    try { JOBS = await getJSON("/api/jobs"); } catch (e) { ERR = "Could not load the job list: " + (e.message || e); }
+    Shell.init({ onTheme: render, onShow: route });
+    // the list came with the page (/api/jobs.js), so all jobs paints in its first frame (the crossfade from another tab)
+    try { JOBS = window.JOBS_PRELOAD || await getJSON("/api/jobs"); } catch (e) { ERR = "Could not load the job list: " + (e.message || e); }
     JBY = Object.fromEntries(JOBS.map(j => [j.id, j]));
     Guide.init({ render });
     Refresh.init({ render, esc, async reload() {      // refresh (#9): the rebuilt list and manifests
