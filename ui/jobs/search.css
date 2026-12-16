@@ -32,25 +32,38 @@
 
 /* ---------- results panel ---------- */
 .col>.sr-res{flex:1;display:flex;flex-direction:column;min-height:180px;overflow:hidden}
-.sr-ch{gap:4px;padding:8px 8px 8px 16px;flex:none}
-.sr-total{font:600 20px/1 var(--sans);color:var(--accent);letter-spacing:-.01em}
-.sr-sub{font-size:12.5px;margin-left:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.sr-pos{font-size:11.5px;margin-right:2px;white-space:nowrap}
+.sr-ch{gap:2px;padding:8px 6px 8px 16px;flex:none}
+.sr-ch .ico{width:28px;height:28px}
+/* "599 hits across 39 jobs   125 / 599": one baseline; the buttons centre on the row. In a narrow panel the
+   position drops under the count (right-aligned) and the count wraps between words rather than being cut short */
+.sr-txt{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:10px}
+.sr-sum{flex:0 1 auto;min-width:0;font-size:13px;line-height:20px;color:var(--ink2)}
+.sr-sum b{font-weight:650;color:var(--ink)}
+.sr-sum b.sr-total{font-size:15px;color:var(--accent);letter-spacing:-.01em}
+.sr-pos{flex:none;margin-left:auto;margin-right:4px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--ink3);white-space:nowrap}
 .sr-err{margin:0;padding:14px 16px;color:var(--accent);font-size:13px}
 .sr-list{flex:1;padding:4px 6px 12px}
-.sr-job{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:10px 10px 4px;font-weight:650;font-size:13.5px}
-.sr-job:hover{text-decoration:underline}
+.sr-job{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:8px 10px;margin-top:2px;border-radius:4px;font-weight:700;font-size:14px;letter-spacing:-.005em}
+.sr-job::before{content:"";width:6px;height:6px;border-right:1.5px solid var(--ink3);border-bottom:1.5px solid var(--ink3);transform:rotate(-45deg);transition:transform var(--t) var(--ease);flex:none}
+.sr-job[aria-expanded=true]::before{transform:rotate(45deg)}
+.sr-job:hover{background:var(--hover)}
+.sr-job>.ell{flex:1}
 .sr-job.here{color:var(--accent)}
+.sr-job>.sr-c{font-size:11.5px}
 .sr-sec{font:500 10.5px/1 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--ink3);padding:12px 10px 5px}
-.sr-sh{display:flex;align-items:center;gap:5px;width:100%;text-align:left;padding:6px 10px;border-radius:4px;font-weight:600;font-size:13px}
+.sr-sh{position:relative;display:flex;align-items:center;gap:5px;width:100%;text-align:left;padding:6px 10px;border-radius:4px;font-weight:600;font-size:13px}
 .sr-sh:hover{background:var(--hover)}
-.sr-sh.here{background:var(--sel);box-shadow:inset 3px 0 0 var(--accent)}
+/* selected rows: a straight bar at the left edge (a pseudo-element, so the row's rounding can't curl it) */
+.sr-sh.here,.sr-it.on{border-radius:0 4px 4px 0}
+.sr-sh.here::before,.sr-it.on::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent)}
+.sr-sh.here{background:var(--sel)}
 .sr-sh>.ell{flex:1}
 .sr-sh i{flex:none;width:7px;height:7px;border-radius:2px;background:var(--c)}
 .sr-c{flex:none;font:600 11px/1 var(--mono);color:var(--accent);margin-left:4px}
-.sr-it{display:flex;gap:8px;width:100%;text-align:left;padding:5px 10px 5px 18px;border-radius:4px;font-size:12.5px;line-height:1.4;color:var(--ink2)}
+.sr-it{position:relative;display:flex;gap:8px;width:100%;text-align:left;padding:5px 10px 5px 18px;border-radius:4px;font-size:12.5px;line-height:1.4;color:var(--ink2)}
 .sr-it:hover{background:var(--hover);color:var(--ink)}
-.sr-it.on{background:var(--sel);color:var(--ink);box-shadow:inset 3px 0 0 var(--c)}
+.sr-it.on{background:var(--sel);color:var(--ink)}
+.sr-it.on::before{background:var(--c)}
 .sr-it i{flex:none;width:8px;height:8px;margin-top:5px;border-radius:2px;background:var(--c)}
 .sr-it.typo i{background:transparent;box-shadow:inset 0 0 0 1.5px var(--c)}
 .sr-it.more{color:var(--ink3)}
@@ -65,7 +78,7 @@
 .sr-tc{display:inline-flex;align-items:center;gap:3px;align-self:start;flex:none}
 .sr-tc b{min-width:18px;padding:2px 6px;border-radius:999px;background:var(--accent);color:var(--cream);font:600 10.5px/1.2 var(--mono);text-align:center}
 .sr-tc i{width:6px;height:6px;border-radius:2px;background:var(--c)}
-.sr-tc.sec{padding:2px 6px;border-radius:999px;font:600 10.5px/1.2 var(--mono);color:var(--accent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 55%,transparent)}
+.sr-tc.sec{align-self:flex-start;margin-top:2px;padding:2px 6px;border-radius:999px;font:600 10.5px/1.2 var(--mono);color:var(--accent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 55%,transparent)}
 .sr-badge{position:absolute;left:8px;top:8px;z-index:2;background:var(--accent);color:var(--cream);font:600 12px/1 var(--mono);padding:5px 8px;border-radius:999px;box-shadow:0 2px 8px -3px var(--shc)}
 .jrow .sr-rowhits{color:var(--accent)!important;font-weight:600}
 /* where a job's hits are (All-jobs result): the sheets with the most hits, one line at one size on every card and row,
