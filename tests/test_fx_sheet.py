@@ -50,6 +50,21 @@ class EveryJob(unittest.TestCase):
         self.assertIn('c${ci}.${si}', app)
 
 
+class RightColumn(unittest.TestCase):
+    def test_order_job_then_example_then_wiring(self):
+        app = read('jobs', 'app.js')
+        self.assertIn('detailsHTML(m, x) + Search.panel() + fh', app)
+        self.assertIn('return band + lists + wiring;', app)
+
+    def test_job_and_example_fold(self):
+        app, css = read('jobs', 'app.js'), read('jobs', 'jobs.css')
+        self.assertIn('store("sj-fold")', app)
+        self.assertIn('foldHd("job", "Job")', app)
+        self.assertIn('foldHd("fx",', app)
+        self.assertIn('case "fold":', app)
+        self.assertRegex(css, r'\.folded \.kv[^{]*\{display:none\}')
+
+
 class TypicalParts(unittest.TestCase):
     def test_list_not_table(self):
         fx, css = read('finder', 'fx.js'), read('finder', 'fx.css')

@@ -13,6 +13,7 @@
   const month = d => (d || "").slice(0, 7);
 
   /* ---------------- state ---------------- */
+  const FOLD = store("sj-fold") || {};   // right column sections folded to their header: job, fx (#40)
   const S = { view: "list", id: null, key: null, fx: null, jf: "", tf: "", sort: store("sj-sort") || "new",
     grid: store("sj-grid") !== false, toc: store("sj-toc") !== false };
   let JOBS = [], JBY = {}, ERR = "";
@@ -119,9 +120,14 @@
     }).join("");
     return `<div class="toc${wide ? " tocwide" : ""}" id="toc">${secs || '<p class="empty">No sheet matches.</p>'}</div>`;
   }
+  // a foldable section's header row: label, then a chevron (the whole row folds), then any extra buttons
+  function foldHd(k, lab, extra = "") {
+    const open = !FOLD[k];
+    return `<div class="fhd" data-act="fold" data-k="${k}" role="button" tabindex="0" aria-expanded="${open}" title="${open ? "Fold" : "Unfold"}"><span class="lab">${lab}</span><span class="fch">${svgI("next")}</span>${extra}</div>`;
+  }
   function detailsHTML(m, x) {
     const row = (k, v) => (v ? `<dt>${k}</dt><dd>${v}</dd>` : "");
-    return `<div class="cell hd pad" id="details"><div class="lab" style="margin-bottom:8px">Job</div><h2 class="dname">${esc(m.name)}</h2><dl class="kv">
+    return `<div class="cell hd pad${FOLD.job ? " folded" : ""}" id="details">${foldHd("job", "Job")}<h2 class="dname">${esc(m.name)}</h2><dl class="kv">
       ${row("Job no.", cp(m.number))}${row("Design", esc(m.design_engineer || ""))}${row("PM", esc(m.project_manager || ""))}
       ${row("Issued", esc(m.first_issued || ""))}${m.latest_issued && m.latest_issued !== m.first_issued ? row("Latest", esc(m.latest_issued)) : ""}
       ${row("Status", m.in_progress ? "In progress" : "")}${row("Saved", esc(m.last_saved || ""))}${row("Sheets", String(m.sheets ?? flat(m).length))}
@@ -134,18 +140,18 @@
     const cite = f.kind === "cite", cur = f.views.find(v => v.key === S.key);
     const vhref = pg => { const v = f.views.find(v => v.page === pg); return v ? sheetHash(S.id, v.key, S.fx) : ""; };
     const fxh = ex => "#fx/" + encodeURIComponent(f.m) + "/" + ex;
-    const band = `<div class="cell band pad fxband"><div style="display:flex;align-items:center;gap:6px"><span class="lab" style="flex:1">${cite ? "Field examples · every job" : "Field example"}</span>${ib("x", "fxclose", "Close the example")}</div>
-      <div style="font-weight:650;font-size:16px;margin:4px 0 2px">${esc(f.m)}</div><div style="font-size:13px;opacity:.9">${cite ? esc(f.page) : esc(f.tag || "untagged") + " · " + esc(f.page)}</div>
+    const band = `<div class="cell band pad fxband${FOLD.fx ? " folded" : ""}">${foldHd("fx", cite ? "Field examples · every job" : "Field example", ib("x", "fxclose", "Close the example"))}
+      <div class="fxname">${esc(f.m)}</div><div class="fxsub">${cite ? esc(f.page) + ` · every ${esc(f.m)} boxed` : esc(f.tag || "untagged") + " · " + esc(f.page)}</div>
       ${f.views.length > 1 ? `<div class="fxl">${f.views.map((v, i) => `<button type="button" class="${v.key === S.key ? "on" : ""}" data-href="${sheetHash(S.id, v.key, S.fx)}"><i>${i + 1}</i><span>${esc(v.page)}</span></button>`).join("")}</div>` : ""}</div>`;
-    const wiring = cite ? `<p class="fxnote">Every ${esc(f.m)} on this sheet is boxed.${(f.examples || []).length ? " The traced examples are listed below." : ""}</p>`
-      : `<div class="ch"><b>Wiring</b><span class="muted ell">${esc(f.tag || "untagged")}</span></div><div class="fxtr">${Trace.html(f.paths, { page: cur ? cur.page : f.page, href: vhref })}</div>`;
     const exs = (f.examples || []).length ? `<div class="ch"><b>Examples</b><span class="muted">${f.examples.length}</span></div>
       <div class="fxjobs">${f.examples.map((x, i) => `<button type="button" class="fxs${!cite && String(i) === String(f.ex) ? " on" : ""}" data-href="${fxh(i)}"><b>${esc(x.tag || "untagged")} · ${esc(x.page)}</b><span>${esc(x.job)}</span></button>`).join("")}</div>` : "";
     const jobs = (f.cites || []).length ? `<div class="ch"><b>Every job</b><span class="muted">${f.cites.length}</span></div>
       <div class="fxjobs">${f.cites.map((c, ci) => `<div class="fxc"><div class="fxcj"><b>${esc(c.job)}</b> <span>${esc(c.date)} · ${esc(c.by)}</span></div>
         ${c.sheets.map((s, si) => s.open ? `<button type="button" class="fxs${cite && f.ex === `c${ci}.${si}` ? " on" : ""}" data-href="${fxh(`c${ci}.${si}`)}"><span>${esc(s.file.replace(".vsdx", ""))} › <b>${esc(s.page)}</b>${s.n > 1 ? ` <i>×${s.n}</i>` : ""}</span></button>`
           : `<span class="fxs off" title="Not in the job library"><span>${esc(s.file.replace(".vsdx", ""))} › ${esc(s.page)}</span></span>`).join("")}</div>`).join("")}</div>` : "";
-    return band + `<div class="cell grow scroll fxcell">${wiring}${exs}${jobs}</div>`;
+    const lists = FOLD.fx || !(exs || jobs) ? "" : `<div class="cell scroll fxcell${cite ? " grow" : ""}">${exs}${jobs}</div>`;
+    const wiring = cite ? "" : `<div class="cell grow scroll fxwire"><div class="ch"><b>Wiring</b><span class="muted ell">${esc(f.tag || "untagged")}</span></div><div class="fxtr">${Trace.html(f.paths, { page: cur ? cur.page : f.page, href: vhref })}</div></div>`;
+    return band + lists + wiring;
   }
   function tocBody(m) {
     return `<main class="body contents"><div class="cell scroll"><div class="ch">${ib("back", "home", "All jobs (Esc)")}<b class="ell">${esc(m.name)}</b><span class="muted mono" style="font-size:12px">${esc(m.number || "")}</span><span style="flex:1"></span><span class="muted" style="font-size:12.5px">${m.sections.length} drawings · ${flat(m).length} sheets</span></div>${tocHTML(m, true)}</div>
@@ -158,7 +164,7 @@
       <section class="cell stagecell"><div class="ch">${ib("prev", "prev", "Previous sheet (←)", i <= 0 ? "disabled" : "")}${ib("next", "next", "Next sheet (→)", i >= L.length - 1 ? "disabled" : "")}
         <div class="t"><b class="ell">${esc(x ? x.label : "Sheet not found")}</b><span class="muted ell" style="font-size:12.5px">${x ? esc(x.sec.label) + ` · ${i + 1} / ${L.length}` : ""}</span></div>
         ${ib("minus", "zout", "Zoom out (−)")}${ib("plus", "zin", "Zoom in (+)")}${ib("fit", "fit", "Fit (0)")}${ib("full", "full", "Fullscreen (F)")}</div><div class="slot" id="slot"></div></section>
-      <aside class="col">${Guide.cell() ?? Refresh.cell() ?? (fh ? fh + Search.panel() + detailsHTML(m, x) : detailsHTML(m, x) + Search.panel())}</aside></main>`;
+      <aside class="col">${Guide.cell() ?? Refresh.cell() ?? detailsHTML(m, x) + Search.panel() + fh}</aside></main>`;
   }
 
   /* ---------------- render ---------------- */
@@ -280,11 +286,12 @@
       case "guide": Guide.toggle(); break;   // guide (#8)
       case "refresh": Refresh.toggle(); break;   // refresh (#9)
       case "fxclose": go(sheetHash(S.id, S.key, null)); break;
+      case "fold": FOLD[d.k] = !FOLD[d.k]; store("sj-fold", FOLD); render(); break;
     }
   });
   document.addEventListener("click", e => { if (e.target.closest(".jcard,.jrow")) { const g = $("#jobs"); if (g) S.listScroll = g.scrollTop; } }, true);
   document.addEventListener("keydown", e => {
-    if (e.target.matches && e.target.matches("[data-roll]") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.target.click(); }
+    if (e.target.matches && e.target.matches("[data-roll],[data-act=fold]") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.target.click(); }
   });
   document.addEventListener("change", e => { if (e.target.dataset.act === "sort") { S.sort = e.target.value; store("sj-sort", S.sort); render(); } });
   let qT = null;
