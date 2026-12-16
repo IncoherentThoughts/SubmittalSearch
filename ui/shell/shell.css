@@ -7,6 +7,8 @@
   --p0:#c47455; --p1:#8b933e; --p2:#0fa196; --p3:#618dce; --p4:#b273ac;
   --blue:#2f5f86; --blue2:#86a9c4; --thumb-dk:#342e29; --shc:rgba(60,40,20,.35); --glass:rgba(254,251,249,.9);
   --r:6px; --gap:16px;
+  /* motion: short and decelerating (feedback / state change / layout and view); exits run at the fast step */
+  --t-fast:120ms; --t:180ms; --t-slow:240ms; --t-zoom:240ms; --ease:cubic-bezier(.16,1,.3,1);
   --caret:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%234a4749' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --sans:"Switzer","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
   --mono:"IBM Plex Mono","Cascadia Mono",Consolas,monospace;
@@ -41,7 +43,8 @@ input,select{font:inherit;color:inherit}
 .top{display:grid;grid-template-columns:auto auto 1fr auto;gap:var(--gap)}
 .top>.cell{display:flex;align-items:center;gap:4px;padding:0 12px;height:50px}
 .top .brand{padding:0 16px}
-.logo{display:block;height:22px;width:auto}
+.logo{display:block;height:22px}.logo:empty{width:120px}
+.logo>svg{display:block;height:100%;width:auto}
 /* narrow window: the search box gets its own full-width row under logo, tabs and tools (it was squeezed to nothing) */
 @media (max-width:1200px){
   .top{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"brand nav tools" "search search search"}
@@ -112,3 +115,31 @@ input,select{font:inherit;color:inherit}
 .jcard:hover .meta{background:color-mix(in srgb,var(--card) 84%,#000)}
 .jcard .nm{font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .jcard .sub{font:11.5px/1.3 var(--mono);color:color-mix(in srgb,var(--cream) 78%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- motion (impeccable animate: feedback 120ms, state 180ms, layout 240ms, decelerating, no bounce) ----------
+   Hover and press states ease their colours. Panel changes run as view transitions (Shell.morph): named cells slide and
+   resize, everything else crossfades. Pages of the same site crossfade too, the header held still. Reduced motion keeps the
+   fades and drops the movement. */
+.tab,.ico,.pill button,.sortsel,.jcard .meta,.jrow,.toc summary,.toc .sh,.fhd .fch,.cp,
+.node,.finder .card .cbody,.finder .copy,.finder .prow,.finder .qk,.fx .ex,.fx a.cs,.ut-add,.utag .ut-x,
+.sr-it,.sr-sh,.sr-soo,.sr-sooh,.rf-b,.mate-bar button{
+  transition:background-color var(--t-fast) ease-out,color var(--t-fast) ease-out,border-color var(--t-fast) ease-out,box-shadow var(--t-fast) ease-out,opacity var(--t-fast) ease-out}
+.fhd .fch{transition-property:background-color,color,opacity,transform;transition-duration:var(--t-fast),var(--t-fast),var(--t-fast),var(--t)}
+
+@view-transition{navigation:auto}
+/* clicks go to the page underneath while a transition plays (a quick second click still lands where it is aimed) */
+::view-transition{pointer-events:none}
+.top>.cell:nth-child(1){view-transition-name:vt-h1}
+.top>.cell:nth-child(2){view-transition-name:vt-h2}
+.top>.cell:nth-child(3){view-transition-name:vt-h3}
+.top>.cell:nth-child(4){view-transition-name:vt-h4}
+::view-transition-group(*){animation-duration:var(--t-slow);animation-timing-function:var(--ease)}
+::view-transition-old(*),::view-transition-new(*){animation-duration:var(--t);animation-timing-function:ease-out}
+::view-transition-old(*):only-child{animation-duration:var(--t-fast)}
+/* a cell that grows or shrinks keeps its content inside its corners while it does */
+::view-transition-image-pair(*){clip-path:inset(-1px round calc(var(--r) + 1px))}
+::view-transition-image-pair(root){clip-path:none}
+@media (prefers-reduced-motion:reduce){
+  :root{--t-zoom:0ms}
+  ::view-transition-group(*){animation-duration:0s}
+}

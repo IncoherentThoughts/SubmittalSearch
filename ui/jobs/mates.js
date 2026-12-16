@@ -65,7 +65,7 @@
   function goBack() {
     const e = back.pop(); if (!e) return;
     if (e.id !== cur.id) { back.length = 0; paintBar(); return; }
-    if (e.key === cur.key) { V.setView(e.view); select(e.sid); }
+    if (e.key === cur.key) { V.setView(e.view, true); select(e.sid); }
     else { pending = { key: e.key, sid: e.sid, view: e.view }; C.open(e.key); }
   }
 

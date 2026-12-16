@@ -26,7 +26,7 @@
 .node:hover{background:var(--hover)}
 .node.on{background:var(--accent);color:var(--cream);font-weight:600}
 .node.on .c{color:var(--cream)}
-.node .chev{width:12px;height:12px;flex:none;color:var(--ink3);transition:transform .15s ease-out}
+.node .chev{width:12px;height:12px;flex:none;color:var(--ink3);transition:transform var(--t) var(--ease)}
 .node[aria-expanded="true"] .chev{transform:rotate(90deg)}
 .node .n{flex:1;min-width:0;overflow-wrap:anywhere}
 .node .c{font-size:11px;font-variant-numeric:tabular-nums;color:var(--ink3)}
@@ -61,3 +61,6 @@
 .finder table.st th{font:500 10.5px var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--ink3)}
 .finder .tw{overflow-x:auto}
 @media (prefers-reduced-motion:reduce){.finder .node .chev{transition:none}}
+/* motion (shell.css › motion): the side panel and the main cell slide and resize when the panel button toggles */
+#finder>.side{view-transition-name:vt-side}
+#finder>#main{view-transition-name:vt-main}

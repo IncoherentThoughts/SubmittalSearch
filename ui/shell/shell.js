@@ -6,9 +6,15 @@
  *     nav     HTML after the tabs (e.g. a Guide button)
  *     search  HTML of the search box after its icon (the <input> and anything around it)
  *     tools   HTML before the theme toggle
- *   Shell.init({ onTheme })  paint the logo; onTheme() runs after the theme changes (re-render the page)
+ *   Shell.init({ onTheme, onShow })  paint the logo; onTheme() runs after the theme changes (re-render the page);
+ *                     onShow() runs when this page, prerendered, is shown (route the hash it was opened at)
+ * Jobs (/jobs/) and the finder (/) are two pages: each prerenders the other, so a tab switch between them shows a page
+ * that is already drawn, then crossfades like the tabs within a page. Browsers without prerendering load it as before.
  *   Shell.$, $$, esc, store, isDark, svgI(icon), ib(icon, act, label, extra), I (icons), TABS, cp(text, shown)
  *   Shell.fxSlug(m)   a field example's shape type as the finder's #fx/<slug>
+ *   Shell.morph(fn)   run fn (a DOM change) as a view transition: named cells slide and resize, the rest crossfades.
+ *                     fn runs later (next frame) where the browser has view transitions, so read nothing back from the DOM
+ *                     right after; a morph started inside another just runs fn. Durations and names: shell.css › motion.
  * Click-to-copy: any [data-copy] element copies its value on click / Enter / Space; no toast, the text ticks briefly (.cp.ok). */
 (function () {
   "use strict";
@@ -33,14 +39,23 @@
   const ib = (k, act, label, extra = "") => `<button class="ico" type="button" data-act="${act}" aria-label="${label}" title="${label}" ${extra}>${svgI(k)}</button>`;
   const cp = (text, shown) => text ? `<span class="cp" tabindex="0" role="button" data-copy="${esc(text)}" title="Click to copy">${esc(shown ?? text)}</span>` : "";
 
-  /* ---------------- logo, recoloured to the steel blue pair ---------------- */
-  let LOGO = "", LOGO_RAW = null;
-  async function paintLogo() {
-    if (LOGO_RAW === null) LOGO_RAW = await fetch("/brand/logo.svg").then(r => (r.ok ? r.text() : ""), () => "");
+  /* ---------------- logo, recoloured to the steel blue pair ----------------
+     Inline, from the copy kept in localStorage, so a page's first frame already has it (the tab-to-tab crossfade holds the
+     header still); paintLogo() fetches it afresh once per page and repaints if it changed. */
+  let LOGO_RAW = (() => { try { return localStorage.getItem("sf-logo") || ""; } catch (_) { return ""; } })(), fetched = false;
+  function logoSVG() {
+    if (!LOGO_RAW) return "";
     const [a, b] = isDark() ? ["#8db3d4", "#4f80a8"] : ["#2f5f86", "#86a9c4"];
-    if (LOGO) URL.revokeObjectURL(LOGO);
-    LOGO = LOGO_RAW ? URL.createObjectURL(new Blob([LOGO_RAW.replace(/#3F80D0/gi, a).replace(/#44B15B/gi, b)], { type: "image/svg+xml" })) : "";
-    $$("img.logo").forEach(i => { i.src = LOGO; i.hidden = !LOGO; });
+    return LOGO_RAW.replace(/#3F80D0/gi, a).replace(/#44B15B/gi, b).replace(/<svg\b[^>]*?(?=>)/i, t => t.replace(/\s(role|aria-label)="[^"]*"/g, "") + ' aria-hidden="true" focusable="false"');
+  }
+  async function paintLogo() {
+    if (!fetched) {
+      fetched = true;
+      const t = await fetch("/brand/logo.svg").then(r => (r.ok ? r.text() : ""), () => "");
+      if (t !== LOGO_RAW) { LOGO_RAW = t; try { t ? localStorage.setItem("sf-logo", t) : localStorage.removeItem("sf-logo"); } catch (_) {} }
+    }
+    const h = logoSVG();
+    $$(".logo").forEach(el => { if (el.innerHTML !== h) el.innerHTML = h; });
   }
 
   /* ---------------- header ---------------- */
@@ -49,7 +64,7 @@
   const TABS = [["Jobs", "/jobs/"], ["Shapes", "/"], ["Parts", "/#parts"], ["Field examples", "/#fx"]];
   function header({ tab, home = {}, nav = "", search = "", tools = "" } = {}) {
     return `<header class="top">
-      <div class="cell brand"><a href="${home.href || "#"}" aria-label="${home.label || "Home"}"><img class="logo" alt="" src="${LOGO}" ${LOGO ? "" : "hidden"}></a></div>
+      <div class="cell brand"><a href="${home.href || "#"}" aria-label="${home.label || "Home"}"><span class="logo">${logoSVG()}</span></a></div>
       <nav class="cell"><div class="tabs">${TABS.map(([l, h]) => `<a class="tab" href="${h}"${l === tab ? ' aria-current="page"' : ""}>${l}</a>`).join("")}${nav}</div></nav>
       <div class="cell"><div class="sbox"><span class="muted" style="display:grid">${svgI("search")}</span>
         ${search}</div></div>
@@ -67,9 +82,32 @@
     if (done) ok(); else if (navigator.clipboard) navigator.clipboard.writeText(t).then(ok, () => {});
   }
 
+  /* ---------------- motion: view transitions ---------------- */
+  let inMorph = false;
+  function morph(fn) {
+    if (inMorph || !document.startViewTransition || document.hidden) { fn(); return; }
+    const t = document.startViewTransition(() => { inMorph = true; try { fn(); } finally { inMorph = false; } });
+    t.ready.catch(() => {});   // a newer morph skips this one: not an error
+  }
+  // the page-to-page crossfade (shell.css @view-transition): a reload or an aborted one is not an error either
+  addEventListener("pagereveal", e => { if (e.viewTransition) e.viewTransition.ready.catch(() => {}); });
+
+  /* ---------------- the other page, prerendered ---------------- */
+  const prefDark = () => { const t = localStorage.getItem("sf-theme"); return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; };
+  if (window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports("speculationrules")) {
+    const s = document.createElement("script"); s.type = "speculationrules";
+    s.textContent = JSON.stringify({ prerender: [{ urls: [location.pathname.startsWith("/jobs/") ? "/" : "/jobs/"], eagerness: "immediate" }] });
+    document.head.append(s);
+  }
+  let onShow = () => {};
+  document.addEventListener("prerenderingchange", () => {   // shown at last: catch up with what changed since it was drawn
+    try { if (prefDark() !== isDark()) { document.documentElement.classList.toggle("dark"); paintLogo(); onTheme(); } } catch (_) {}
+    onShow();
+  });
+
   /* ---------------- theme + copy events ---------------- */
   let onTheme = () => {};
-  function setDark(dk) { document.documentElement.classList.toggle("dark", dk); paintLogo(); onTheme(); }
+  function setDark(dk) { morph(() => { document.documentElement.classList.toggle("dark", dk); paintLogo(); onTheme(); }); }
   document.addEventListener("click", e => {
     const t = e.target.closest("[data-copy],[data-act=theme]"); if (!t) return;
     if (t.dataset.copy != null) { copy(t); return; }
@@ -87,8 +125,9 @@
 
   function init(o = {}) {
     if (o.onTheme) onTheme = o.onTheme;
+    if (o.onShow) onShow = o.onShow;
     return paintLogo();
   }
 
-  window.Shell = { $, $$, esc, store, isDark, I, svgI, ib, cp, TABS, header, init, paintLogo, copy, fxSlug };
+  window.Shell = { $, $$, esc, store, isDark, I, svgI, ib, cp, TABS, header, init, paintLogo, copy, fxSlug, morph };
 })();
