@@ -139,8 +139,8 @@
       const sheets = words.length ? s.sheets.filter(x => words.every(w => (x.label + " " + s.label).toLowerCase().includes(w))) : s.sheets;
       if (!sheets.length) return "";
       const open = wide || words.length || sheets.some(x => x.key === S.key) || !S.key;
-      return `<details${open ? " open" : ""}><summary><span class="ell">${esc(s.label)}</span>${s.saved ? `<span class="sv" title="Drawing last saved">${esc(s.saved)}</span>` : ""}<span class="c">${sheets.length}</span></summary>${sheets.map(x =>
-        `<button class="sh${x.key === S.key ? " on" : ""}${fxKeys.has(x.key) ? " fx" : ""}" type="button" data-href="${sheetHash(S.id, x.key, S.fx)}"${x.key === S.key ? ' aria-current="true"' : ""}><span class="n">${esc(x.number || "")}</span><span>${esc(x.name || x.label)}${Search.tocBadge(x.key)}</span></button>`).join("")}</details>`;
+      return `<details${open ? " open" : ""}><summary><span class="ell">${esc(s.label)}</span>${Search.tocBadge(s)}${s.saved ? `<span class="sv" title="Drawing last saved">${esc(s.saved)}</span>` : ""}<span class="c">${sheets.length}</span></summary>${sheets.map(x =>
+        `<button class="sh${x.key === S.key ? " on" : ""}${fxKeys.has(x.key) ? " fx" : ""}" type="button" data-href="${sheetHash(S.id, x.key, S.fx)}"${x.key === S.key ? ' aria-current="true"' : ""}><span class="n">${esc(x.number || "")}</span><span>${esc(x.name || x.label)}</span>${Search.tocBadge(x.key)}</button>`).join("")}</details>`;
     }).join("");
     return `<div class="toc${wide ? " tocwide" : ""}" id="toc">${secs || '<p class="empty">No sheet matches.</p>'}</div>`;
   }
@@ -206,8 +206,7 @@
     if (!f || f.job_id !== S.id || !view.svg) return;
     const v = f.views.find(v => v.key === S.key); if (!v) return;
     const col = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
-    for (const h of v.hl) view.strokeShape(h.id, col, { dash: !!h.inf });
-    view.boxes(v.hl.filter(h => h.b && h.k !== "cab").map(h => ({ b: h.b, fill: h.k === "dev", pad: h.k === "dev" ? 5 : 3, dash: !!h.inf })), "fx");
+    view.boxes(v.hl.map(h => ({ b: h.b || view.shapeBox(h.id), color: col, pad: h.k === "dev" ? 5 : 3, dash: !!h.inf })).filter(x => x.b), "fx");   // outlines only
     if (v.focus) view.zoomTo(v.focus, 0.5);
   }
 

@@ -22,7 +22,6 @@
   let note = "";            // "mate not found on this sheet" after a jump whose target vanished
   let pending = null;       // what to do once a sheet loads: {key, sid, flash} or {key, sid, view}
   const back = [];          // [{id, key, sid, view}]
-  let painted = [];         // [[element, its inline style]] to undo the cable highlight
 
   function data(id) {
     if (!(id in DATA)) DATA[id] = fetch(`/api/mates/${id}`).then(r => (r.ok ? r.json() : null), () => null).then(d => (DATA[id] = d));
@@ -31,26 +30,14 @@
   const recs = () => { const d = DATA[cur.id]; return d && !(d instanceof Promise) ? (d.sheets || {})[cur.key] || {} : {}; };
 
   /* ---- highlight ---- */
-  function unpaint() {
-    for (const [el, css] of painted) el.style.cssText = css;
-    painted = [];
-    if (V) V.clear("mate");
-  }
-  function paint(sid) {
-    const g = V.findShape(sid); if (!g) return null;
-    const col = mateColor();
-    g.querySelectorAll("path,line,polyline,polygon,rect,ellipse,circle").forEach(el => {
-      const cs = getComputedStyle(el);
-      if (cs.stroke === "none" || cs.visibility === "hidden") return;
-      painted.push([el, el.style.cssText]);
-      el.style.stroke = col; el.style.strokeWidth = Math.max(parseFloat(cs.strokeWidth) || 0, 1.4) + "px";
-    });
+  function unpaint() { if (V) V.clear("mate"); }
+  function paint(sid) {   // an outline around the cable only: its own linework and bubble keep their look
     const b = V.shapeBox(sid);
-    if (b) V.boxes([{ b, color: col, pad: 4, cls: "mate-sel" }], "mate");
+    if (b) V.boxes([{ b, color: mateColor(), pad: 4, cls: "mate-sel" }], "mate");
     return b;
   }
   function flash(b) {
-    V.boxes([{ b, color: mateColor(), pad: 7, fill: true, cls: "mate-flash" }], "mateflash");
+    V.boxes([{ b, color: mateColor(), pad: 6, cls: "mate-flash" }], "mateflash");
     clearTimeout(flash.t); flash.t = setTimeout(() => V && V.clear("mateflash"), 2600);
   }
 
@@ -151,7 +138,7 @@
     if (!V) return;
     if (id === cur.id && key === cur.key && V.svg === cur.svg) return;   // a re-render of the same sheet
     if (id !== cur.id) back.length = 0;
-    painted = []; sel = null; note = "";
+    sel = null; note = "";
     cur = { id, key, svg: V.svg };
     await data(id);
     if (cur.key !== key || cur.svg !== V.svg) return;
