@@ -31,7 +31,7 @@
     // matched only through an alias: show the first alias that completes the match
     const ai = !q.length || q.every(w => h.includes(w)) ? -1 : t._ak.findIndex(k => q.every(w => h.includes(w) || k.includes(w)));
     const mini = Tags.mini(tk(t.m));
-    return `<button type="button" class="fcard" role="listitem" data-m="${esc(t.m)}" aria-pressed="${!!cur && cur.m === t.m}">
+    return `<button type="button" class="jcard fcard" role="listitem" data-m="${esc(t.m)}" aria-pressed="${!!cur && cur.m === t.m}">
       <span class="th">${th ? `<img src="${esc(asset(th.th))}" alt="" loading="lazy" decoding="async">` : `<i>No drawing</i>`}</span>
       <span class="meta"><span class="nm">${esc(t.m)}</span>
         <span class="sub">${[plural(t.nj, "job"), "last " + t.last, t.tags.join(", ")].filter(Boolean).map(esc).join(" · ")}</span>

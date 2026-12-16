@@ -6,11 +6,9 @@
 
 /* ---------- frame ---------- */
 .finder{grid-template-columns:minmax(260px,330px) minmax(0,1fr)}
-.finder.navoff{grid-template-columns:auto minmax(0,1fr)}
-.finder.navoff #nav{display:none}
+.finder.navoff{grid-template-columns:minmax(0,1fr)}
+.finder.navoff .side{display:none}
 .finder .side{display:flex;flex-direction:column;overflow:hidden}
-.finder .sidehead{padding:10px 8px 8px;border-bottom:1px solid var(--line)}
-.finder.navoff .sidehead{border-bottom:0}
 #nav{flex:1;padding:10px 8px 40px}
 #main{padding:18px 24px 60px}
 #main:focus{outline:none}
