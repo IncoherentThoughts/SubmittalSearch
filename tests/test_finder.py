@@ -150,7 +150,8 @@ class NothingDuplicated(unittest.TestCase):
             css = re.sub(r'@media[^{]*\{', '', css)
             for sel in re.findall(r'(?:^|\})\s*([^{}]+)\{', css):
                 for s in sel.split(','):
-                    self.assertTrue(s.strip().startswith(scope), (name, s.strip()))
+                    s = re.sub(r'^html(?:\.dark|:not\(\.dark\))\s+', '', s.strip())   # theme-qualified rules (thumbnail rule)
+                    self.assertTrue(s.startswith(scope), (name, s))
 
 
 if __name__ == '__main__':
