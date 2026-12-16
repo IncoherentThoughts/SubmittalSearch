@@ -1,6 +1,6 @@
 /* The finder page (#26): Shapes, Parts and Field examples on the shell. Builds the frame, routes the hash to a tab, and hands the
  * shared search box to the tab showing. Each tab's code is its own file (shapes.js, parts.js, fx.js); catalog.js and tags.js are shared.
- * Routes  ""  #/Folder/Stencil  #guide  #st-<n>  -> Shapes;   #parts -> Parts;   #fx  #fx/<slug> -> Field examples
+ * Routes  ""  #/Folder/Stencil  #shape/<name>  #guide  #st-<n>  -> Shapes;   #parts -> Parts;   #fx  #fx/<slug> -> Field examples
  *   App.tab            "shapes" | "parts" | "fx"
  *   App.q              the header search box
  *   App.setTab(t)      show tab t (header, placeholder, panes)

@@ -1,7 +1,8 @@
 /* Shapes tab (#27, Jobs look): More Shapes tree in the left cell (#nav), cards in the centre (#main), the picked shape's details
  * in a right panel (#shSide, added here). Opens on the common stencils list; no landing scene (DESIGN.md › UI › Look).
  *   Shapes.init()       wire the tree, the panel and the SystemDraw-only toggle (once, after the page is built)
- *   Shapes.route(hash)  "#guide", "#/Folder/Stencil", old "#st-<n>", or "" for home
+ *   Shapes.route(hash)  "#guide", "#/Folder/Stencil", "#shape/<name>" (that shape picked: Jobs' Shape panel links here),
+ *                       old "#st-<n>", or "" for home
  *   Shapes.search(q)    show the shapes matching q
  *   Shapes.card(s, ks, hl, here, nolink)  a shape card. On the Shapes tab a click shows it in the right panel; elsewhere (Parts
  *                                         shows them in a part's details) the click opens the same details inside the card
@@ -124,6 +125,22 @@
       `<div class="grid">${st.s.map(s => card(s, [k], null, k)).join("")}</div>`, ctxCell);
   }
 
+  // one shape by its exact name (a sheet's master name, from Jobs' Shape panel): its cards, the first one picked.
+  // Every stencil counts here, SystemDraw only or not; no exact name falls back to a search for it.
+  function showShape(name) {
+    const n = name.trim().toLowerCase();
+    const groups = new Map();
+    for (const r of C.INDEX) {
+      if (r.s[0].trim().toLowerCase() !== n) continue;
+      const g = sid(r.s); if (!groups.has(g)) groups.set(g, { s: r.s, ks: [] }); groups.get(g).ks.push(r.k);
+    }
+    const list = [...groups.values()];
+    if (!list.length) { App.q.value = name.trim(); search(name.trim()); return; }
+    current = null; REG = []; pick = sid(list[0].s); renderNav();
+    paint(`<h1 class="ell">${esc(list[0].s[0])}</h1>`, `<div class="grid">${list.map(g => card(g.s, g.ks)).join("")}</div>`,
+      band("Shape", list.length.toLocaleString(), list.length === 1 ? "card in the catalog" : "cards with this name (different pictures)"));
+  }
+
   function search(q) {
     const terms = q.toLowerCase().split(/\s+/).filter(Boolean), sd = sdOnly();
     const hits = C.INDEX.filter(r => terms.every(w => r.t.includes(w) || Tags.text(Tags.shapeKey(r.s[0])).includes(w)) && (!sd || isSD(r.k.split(" › "))));
@@ -175,6 +192,7 @@
   function route(h) {
     let k = null;
     if (h === "#guide") return guide();
+    if (h.startsWith("#shape/")) { let n = ""; try { n = decodeURIComponent(h.slice(7)); } catch (e) {} if (n.trim()) return showShape(n); }
     if (h.startsWith("#/")) { try { k = h.slice(2).split("/").map(decodeURIComponent).join(" › "); } catch (e) {} }
     else { const m = h.match(/^#st-(\d+)$/); if (m) k = C.stIds[+m[1]]; }   // old numeric links
     if (k && (DATA.st[k] || C.byKey[k])) showStencil(k); else home();
