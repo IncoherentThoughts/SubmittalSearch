@@ -11,6 +11,10 @@ Query language
   - p            drop containers that contain p
   no OR, no regex
 
+SOO: shapes the index marks as sequence-of-operation prose (engine/soo.py) are left out of every part, + and -,
+unless search(..., soo=True). Either way the result's soo_hits counts the hits that sit in SOO text when it is
+searched, so the UI can offer to turn it on.
+
 Scopes: all jobs, one job, one section (drawing file) of a job, one page (sheet).
 
 usage (CLI, for trying queries):  python -I engine/search.py "\"HPC\" + valve" [--scope all|job:<id>|...] [--together job]
@@ -99,6 +103,7 @@ class Engine:
         self.jobs = index['jobs']
         self.shapes = index['shapes']
         self.syn = synonyms or Synonyms([])
+        self.soo = [len(s) > 8 and bool(s[8]) for s in self.shapes]     # older indexes have no flag: nothing is SOO
         self.job_by_id = {j['id']: i for i, j in enumerate(self.jobs)}
         self.sheet_of = [0] * len(self.shapes)       # shape ordinal -> sheet ordinal
         self.sheets = []                             # sheet ordinal -> (job i, section i, sheet dict)
@@ -254,34 +259,43 @@ class Engine:
         return ji if lvl == 0 else (ji, si) if lvl == 1 else n
 
     # ---- search ----
-    def search(self, q, scope='all', together='job', max_items=2000):
+    def _combine(self, results, lvl):
+        """part results -> [(shape, + part index, kind)]: + part hits in containers holding every + part and no - part"""
+        pos = [r for r in results if r[0].sign == '+']
+        bad = set()
+        for r in results:
+            if r[0].sign == '-':
+                bad.update(self._container(s, lvl) for s in r[1])
+        cont_sets = [{self._container(s, lvl) for s in r[1]} - bad for r in pos]
+        ok = set.intersection(*cont_sets) if cont_sets else set()
+        return [(s, pidx, k) for pidx, r in enumerate(pos) for s, k in r[1].items() if self._container(s, lvl) in ok]
+
+    def search(self, q, scope='all', together='job', max_items=2000, soo=False):
+        """soo: also search sequence-of-operation text (left out by default)"""
         t0 = time.perf_counter()
         parts = parse(q)
         slvl, rng, _ = self._scope(scope)
         if together not in LEVELS:
             raise QueryError(f'unknown together-in level {together!r}')
         lvl = max(LEVELS[together], SCOPE_LEVEL[slvl])
-        results = []
+        every = []
         for p in parts:
             h, terms, lits, forms = self.part_hits(p, rng)
-            results.append((p, h, terms, lits, forms))
+            every.append((p, h, terms, lits, forms))
+        S = self.soo
+        with_soo = self._combine(every, lvl)
+        soo_hits = sum(1 for s, _, _ in with_soo if S[s])
+        if soo:
+            results, hits = every, with_soo
+        else:
+            results = [(p, {s: k for s, k in h.items() if not S[s]}, terms, lits, forms)
+                       for p, h, terms, lits, forms in every]
+            hits = self._combine(results, lvl)
         pos = [(i, r) for i, r in enumerate(results) if r[0].sign == '+']
         neg = [r for r in results if r[0].sign == '-']
-        bad = set()
-        for _, h, _, _, _ in neg:
-            bad.update(self._container(s, lvl) for s in h)
-        cont_sets = [{self._container(s, lvl) for s in r[1]} - bad for _, r in pos]
-        ok = set.intersection(*cont_sets) if cont_sets else set()
-        hits = []           # (shape, part index, kind)
-        for pi, (p, h, terms, lits, forms) in enumerate(results):
-            if p.sign != '+':
-                continue
-            pidx = [i for i, _ in pos].index(pi)
-            for s, k in h.items():
-                if self._container(s, lvl) in ok:
-                    hits.append((s, pidx, k))
         out = self._group(hits, [r for _, r in pos], max_items)
         out.update(query=q, scope=slvl, together=together, effective_together=[k for k, v in LEVELS.items() if v == lvl][0],
+                   soo=bool(soo), soo_hits=soo_hits,
                    parts=[dict(index=i, sign='+', mode=r[0].mode, text=r[0].raw, forms=r[4])
                           for i, (_, r) in enumerate(pos)] +
                          [dict(index=None, sign='-', mode=r[0].mode, text=r[0].raw, forms=r[4]) for r in neg],

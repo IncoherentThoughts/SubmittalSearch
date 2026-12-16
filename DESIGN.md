@@ -103,6 +103,12 @@ right panel: search syntax with one example each, highlight colors, keyboard sho
 - Results are always listed job › section › sheet so every hit of every part can be stepped through.
   In All-jobs scope, matching jobs show as cards (grid) with hit counts.
 
+**Sequence-of-operation text (decided 2026-12-16)**: left out of search by default; it matched almost every
+search and was almost never the wanted hit. A shape is SOO by its sheet's name or by its wording (engine/README.md
+› Sequence-of-operation text), so SOO blocks on controller and VFD sheets are left out too, their labels are not.
+An **SOO** toggle by the search box searches it as well (off on every page load); a result that left SOO hits out
+shows "+N in SOO text", which turns it on.
+
 **Synonyms (Q16)**
 - `synonyms.json`, editable, also from the UI.
 - Seeded from the team glossary.

@@ -11,6 +11,13 @@
 .sr-chip.neg{--c:var(--ink3);text-decoration:line-through;color:var(--ink3)}
 .sr-ctl{display:flex;align-items:center;gap:6px;flex:none}
 .sr-scope{padding:0 4px;white-space:nowrap}
+/* SOO toggle: a pill like the selects beside it; on = filled like a pressed pill button */
+.sr-soo{border:1px solid var(--line2);border-radius:999px;padding:4px 10px;font:500 11.5px/1.4 var(--mono);color:var(--ink2);cursor:pointer}
+.sr-soo:hover{color:var(--ink);border-color:var(--ink3)}
+.sr-soo[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--panel)}
+.sr-sooh{display:block;margin:0 0 6px 16px;padding:2px 0;font-size:12.5px;color:var(--ink3);text-decoration:underline dotted;cursor:pointer}
+.sr-sooh:hover{color:var(--ink)}
+.band .sr-sooh{margin:0 0 4px;color:inherit;opacity:.85}
 
 /* ---------- on the sheet ---------- */
 /* stroke widths in screen pixels at any zoom (SheetView sets --zs = 1 / scale on the overlay) */

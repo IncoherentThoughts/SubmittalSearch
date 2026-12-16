@@ -6,6 +6,9 @@ out:   <library>/search/index.json, <library>/search/report.md
 
 Text and boxes come from the raw Visio SVG renders (engine/svgtext.py), so the index holds exactly what the sheet
 shows, in the same coordinates the viewer draws in. Rerun after the render pipeline adds or redoes sheets.
+
+Each shape row is [text, el, mid, top, x, y, w, h, soo]: soo = 1 when the text is sequence-of-operation prose
+(engine/soo.py), which search leaves out unless asked. Every row is marked again on each build, reused jobs too.
 """
 import datetime
 import json
@@ -15,9 +18,9 @@ import time
 
 if __package__ in (None, ''):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from engine import config, sheets, svgtext  # noqa: E402
+from engine import config, sheets, soo, svgtext  # noqa: E402
 
-VERSION = 1
+VERSION = 2      # 2: shape rows carry an SOO flag (engine/soo.py) as their 9th field
 
 
 def reuse(old, old_shapes, shapes):
@@ -30,6 +33,20 @@ def reuse(old, old_shapes, shapes):
         return dict(x, s=[x['s'][0] + d, x['s'][1] + d])
     return dict(move(old), sections=[dict(move(sec), sheets=[move(sh) for sh in sec['sheets']])
                                      for sec in old['sections']])
+
+
+def mark_soo(jobs, shapes):
+    """set every shape row's SOO flag (its 9th field) from its text and its sheet's name. -> number of SOO shapes"""
+    n = 0
+    for j in jobs:
+        for sec in j['sections']:
+            for sh in sec['sheets']:
+                a, b = sh['s']
+                for k in range(a, b):
+                    f = 1 if soo.is_soo(shapes[k][0], sh.get('name', '')) else 0
+                    shapes[k] = shapes[k][:8] + [f]
+                    n += f
+    return n
 
 
 def build(cfg, log=print, only=None, prev=None):
@@ -80,10 +97,11 @@ def build(cfg, log=print, only=None, prev=None):
         job['s'] = [ja, len(shapes)]
         jobs.append(job)
     stats['shapes'] = len(shapes)
+    stats['soo_shapes'] = mark_soo(jobs, shapes)
     stats['missing'] = len(missing)
     stats['seconds'] = round(time.perf_counter() - t0, 1)
-    log(f"{stats['jobs']} jobs, {stats['sheets']} sheets, {stats['shapes']} text shapes, {stats['missing']} sheets "
-        f"without a raw render, {stats['seconds']} s")
+    log(f"{stats['jobs']} jobs, {stats['sheets']} sheets, {stats['shapes']} text shapes ({stats['soo_shapes']} SOO), "
+        f"{stats['missing']} sheets without a raw render, {stats['seconds']} s")
     return dict(version=VERSION, built=datetime.datetime.now().isoformat(timespec='seconds'), stats=stats,
                 jobs=jobs, shapes=shapes), missing
 
@@ -109,6 +127,11 @@ def write(cfg, idx, missing):
            '| count | n |', '|---|---|'] + [f'| {k} | {v} |' for k, v in s.items()]
     rep += ['', f'## Sheets without a raw render ({len(missing)})', '']
     rep += [f'- {j} / {f} / page {p}' for j, f, p in missing]
+    off = [(j['name'], sh['label'], idx['shapes'][k][0]) for j in idx['jobs'] for sec in j['sections']
+           for sh in sec['sheets'] if not soo.SHEET.search(sh.get('name', ''))
+           for k in range(*sh['s']) if idx['shapes'][k][8]]
+    rep += ['', f'## SOO text on other sheets ({len(off)}): left out of search unless SOO is on', '']
+    rep += [f'- {j} / {lab}: {t[:100]}' for j, lab, t in off]
     open(os.path.join(d, 'report.md'), 'w', encoding='utf-8').write('\n'.join(rep) + '\n')
     return os.path.join(d, 'index.json')
 
