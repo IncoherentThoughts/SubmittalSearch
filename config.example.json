@@ -3,6 +3,7 @@
   "data_dir": "C:/path/to/job-library",
   "parts_tool": "C:/path/to/sd-parts",
   "python": "",
+  "source_root": "C:/path/to/SystemDraw projects folder",
   "pipeline": {
     "sd_history": "C:\\path\\to\\tools\\sd-history",
     "sd_markup": "C:\\path\\to\\tools\\sd-markup",
