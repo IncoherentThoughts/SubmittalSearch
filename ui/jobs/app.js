@@ -6,24 +6,9 @@
  * Data: /api/jobs (index), /api/jobs/<id> (manifest), /api/jobs/fx, /jobs-data/<id>/… (SVGs, thumbnails). */
 (function () {
   "use strict";
-  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); } catch (_) { return null; } };
+  const { $, esc, store, svgI, ib, cp } = Shell;   // shared shell (#25): header, theme, logo, icons, click-to-copy
   const hashStr = s => { let h = 2166136261; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
   const month = d => (d || "").slice(0, 7);
-
-  const I = {
-    prev: '<path d="M10 3 5 8l5 5"/>', next: '<path d="m6 3 5 5-5 5"/>', back: '<path d="M7 4 3 8l4 4M3 8h10"/>',
-    grid: '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx=".8"/><rect x="9" y="2.5" width="4.5" height="4.5" rx=".8"/><rect x="2.5" y="9" width="4.5" height="4.5" rx=".8"/><rect x="9" y="9" width="4.5" height="4.5" rx=".8"/>',
-    list: '<path d="M2 4h12M2 8h12M2 12h12"/>', toc: '<rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M6 2.5v11"/>',
-    fit: '<rect x="1.5" y="3" width="13" height="10" rx="1"/><path d="M4 8h8M6 6 4 8l2 2M10 6l2 2-2 2"/>', full: '<path d="M6 2H2v4M14 6V2h-4M10 14h4v-4M2 10v4h4"/>',
-    plus: '<path d="M8 3v10M3 8h10"/>', minus: '<path d="M3 8h10"/>', x: '<path d="m4 4 8 8M12 4l-8 8"/>',
-    roll: '<path d="M13 8a5 5 0 1 1-1.5-3.5M13 2v3h-3"/>', search: '<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/>',
-    sun: '<circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/>',
-    moon: '<path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z"/>',
-  };
-  const svgI = k => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">${I[k]}</svg>`;
-  const ib = (k, act, label, extra = "") => `<button class="ico" type="button" data-act="${act}" aria-label="${label}" title="${label}" ${extra}>${svgI(k)}</button>`;
 
   /* ---------------- state ---------------- */
   const S = { view: "list", id: null, key: null, fx: null, jf: "", tf: "", sort: store("sj-sort") || "new",
@@ -34,7 +19,6 @@
   const view = new SheetView(document.createElement("div"), { onView: null });
   if (window.Mates) Mates.attach(view, { state: () => ({ id: S.id, key: S.key }), open: key => go(sheetHash(S.id, key, S.fx)),
     label: key => { const m = man(), x = m && flat(m).find(x => x.key === key); return x ? x.label : null; } });   // jump to mate (#4)
-  const isDark = () => document.documentElement.classList.contains("dark");
 
   async function getJSON(u) { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: HTTP ${r.status}`); return r.json(); }
   function manifest(id) {
@@ -51,18 +35,7 @@
   }
   const go = h => { if (location.hash !== h) location.hash = h; else route(); };
 
-  /* ---------------- logo, recoloured to the steel blue pair ---------------- */
-  let LOGO = "", LOGO_RAW = null;
-  async function paintLogo() {
-    if (LOGO_RAW === null) LOGO_RAW = await fetch("/brand/logo.svg").then(r => (r.ok ? r.text() : ""), () => "");
-    const [a, b] = isDark() ? ["#8db3d4", "#4f80a8"] : ["#2f5f86", "#86a9c4"];
-    if (LOGO) URL.revokeObjectURL(LOGO);
-    LOGO = LOGO_RAW ? URL.createObjectURL(new Blob([LOGO_RAW.replace(/#3F80D0/gi, a).replace(/#44B15B/gi, b)], { type: "image/svg+xml" })) : "";
-    $$("img.logo").forEach(i => { i.src = LOGO; i.hidden = !LOGO; });
-  }
-
   /* ---------------- header ---------------- */
-  const TABS = [["Jobs", "/jobs/"], ["Shapes", "/"], ["Parts", "/#parts"], ["Field examples", "/#fx"]];
   function header() {
     const ph = S.view === "list" ? "Filter jobs, or Enter to search every sheet" : "Filter sheets, or Enter to search this job";
     const tools = S.view === "list"
@@ -70,12 +43,10 @@
           .map(([k, l]) => `<option value="${k}"${S.sort === k ? " selected" : ""}>${l}</option>`).join("")}</select>
          <span class="pill"><button type="button" data-act="grid" aria-pressed="${S.grid}" title="Grid" aria-label="Grid">${svgI("grid")}</button><button type="button" data-act="rows" aria-pressed="${!S.grid}" title="List" aria-label="List">${svgI("list")}</button></span>`
       : S.view === "sheet" ? ib("toc", "toc", "Sheets panel (T)", `aria-pressed="${S.toc}"`) : "";
-    return `<header class="top">
-      <div class="cell brand"><a href="#" aria-label="All jobs"><img class="logo" alt="" src="${LOGO}" ${LOGO ? "" : "hidden"}></a></div>
-      <nav class="cell"><div class="tabs">${TABS.map(([l, h]) => `<a class="tab" href="${h}"${l === "Jobs" ? ' aria-current="page"' : ""}>${l}</a>`).join("")}<button class="tab gd-link" type="button" data-act="guide" aria-pressed="${Guide.isOpen()}" title="Search syntax and keys (?)">Guide</button></div></nav>
-      <div class="cell"><div class="sbox"><span class="muted" style="display:grid">${svgI("search")}</span>
-        ${Search.before()}<input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="${ph}" aria-label="${ph}" value="${esc(Search.value() ?? (S.view === "list" ? S.jf : S.tf))}">${Search.after()}<button class="ico gd-q" type="button" data-act="guide" aria-pressed="${Guide.isOpen()}" aria-label="Guide (?)" title="Guide (?)">?</button></div></div>
-      <div class="cell">${tools}${Refresh.button()}${ib(isDark() ? "sun" : "moon", "theme", isDark() ? "Light mode" : "Dark mode")}</div></header>`;
+    return Shell.header({ tab: "Jobs", home: { href: "#", label: "All jobs" },
+      nav: `<button class="tab gd-link" type="button" data-act="guide" aria-pressed="${Guide.isOpen()}" title="Search syntax and keys (?)">Guide</button>`,
+      search: `${Search.before()}<input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="${ph}" aria-label="${ph}" value="${esc(Search.value() ?? (S.view === "list" ? S.jf : S.tf))}">${Search.after()}<button class="ico gd-q" type="button" data-act="guide" aria-pressed="${Guide.isOpen()}" aria-label="Guide (?)" title="Guide (?)">?</button>`,
+      tools: tools + Refresh.button() });
   }
 
   /* ---------------- job list ---------------- */
@@ -146,7 +117,6 @@
     }).join("");
     return `<div class="toc${wide ? " tocwide" : ""}" id="toc">${secs || '<p class="empty">No sheet matches.</p>'}</div>`;
   }
-  const cp = (text, shown) => text ? `<span class="cp" tabindex="0" role="button" data-copy="${esc(text)}" title="Click to copy">${esc(shown ?? text)}</span>` : "";
   function detailsHTML(m, x) {
     const row = (k, v) => (v ? `<dt>${k}</dt><dd>${v}</dd>` : "");
     return `<div class="cell hd pad" id="details"><div class="lab" style="margin-bottom:8px">Job</div><h2 class="dname">${esc(m.name)}</h2><dl class="kv">
@@ -255,17 +225,6 @@
     if (n) go(sheetHash(S.id, n.key, S.fx));
   }
 
-  /* ---------------- copy (no toast: the text itself ticks briefly) ---------------- */
-  function copy(el) {
-    const t = el.dataset.copy;
-    const ok = () => { el.classList.add("ok"); setTimeout(() => el.classList.remove("ok"), 900); };
-    const ta = document.createElement("textarea"); ta.value = t; ta.style.cssText = "position:fixed;top:0;opacity:0";
-    document.body.append(ta); ta.select(); let done = false;
-    try { done = document.execCommand("copy"); } catch (_) {}
-    ta.remove();
-    if (done) ok(); else if (navigator.clipboard) navigator.clipboard.writeText(t).then(ok, () => {});
-  }
-
   /* ---------------- events ---------------- */
   document.addEventListener("click", e => {
     const t = e.target.closest("[data-act],[data-href],[data-copy],[data-roll]"); if (!t) return;
@@ -276,7 +235,7 @@
       const im = t.closest(".jcard").querySelector("img"); if (im) im.src = thumbSrc(JBY[d.roll]);
       return;
     }
-    if (d.copy != null) { copy(t); return; }
+    if (d.copy != null) return;   // click-to-copy and the theme toggle: Shell
     if (d.href) { go(d.href); return; }
     switch (d.act) {
       case "home": go("#"); break;
@@ -292,16 +251,11 @@
       case "guide": Guide.toggle(); break;   // guide (#8)
       case "refresh": Refresh.toggle(); break;   // refresh (#9)
       case "fxclose": go(sheetHash(S.id, S.key, null)); break;
-      case "theme": {
-        const dk = !isDark(); document.documentElement.classList.toggle("dark", dk);
-        try { localStorage.setItem("sf-theme", dk ? "dark" : "light"); } catch (_) {}
-        paintLogo(); render(); break;
-      }
     }
   });
   document.addEventListener("click", e => { if (e.target.closest(".jcard,.jrow")) { const g = $("#jobs"); if (g) S.listScroll = g.scrollTop; } }, true);
   document.addEventListener("keydown", e => {
-    if (e.target.matches && e.target.matches("[data-copy],[data-roll]") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.target.click(); }
+    if (e.target.matches && e.target.matches("[data-roll]") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.target.click(); }
   });
   document.addEventListener("change", e => { if (e.target.dataset.act === "sort") { S.sort = e.target.value; store("sj-sort", S.sort); render(); } });
   let qT = null;
@@ -341,14 +295,10 @@
     else if (e.key === "t" || e.key === "T") { S.toc = !S.toc; store("sj-toc", S.toc); render(); }
   });
   window.addEventListener("hashchange", route);
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", ev => {
-    if (localStorage.getItem("sf-theme")) return;
-    document.documentElement.classList.toggle("dark", ev.matches); paintLogo(); render();
-  });
 
   /* ---------------- boot ---------------- */
   (async () => {
-    paintLogo().then(() => $$("img.logo").forEach(i => { i.src = LOGO; i.hidden = !LOGO; }));
+    Shell.init({ onTheme: render });
     try { JOBS = await getJSON("/api/jobs"); } catch (e) { ERR = "Could not load the job list: " + (e.message || e); }
     JBY = Object.fromEntries(JOBS.map(j => [j.id, j]));
     Guide.init({ render });

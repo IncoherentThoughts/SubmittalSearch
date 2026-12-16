@@ -16,6 +16,7 @@ Routes
   /api/health            {"app": "sd-browser"}
   /api/tags              GET: [{k, t:[...]}];  PUT {k, t:[...]}: set one entry (empty t deletes it)
   /jobs/                 ui/jobs/ (Jobs tab: job list, TOC, sheet viewer)
+  /shell/<file>          ui/shell/ (the shared shell every tab is built on: look, header, theme, helpers)
   /api/jobs..., /jobs-data/...   the job library, read-only: see jobsapi.py
   /api/mates/<job id>    cable mates for jump to mate (matesapi.py)
   /api/search            GET ?q=&scope=&job=&section=&sheet=&together=&limit=  (engine/search_api.py)
@@ -196,6 +197,8 @@ class Handler(BaseHTTPRequestHandler):
             return os.path.join(UI, 'jobs', 'index.html')
         if path.startswith('/jobs/'):
             return inside(os.path.join(UI, 'jobs'), path[6:])
+        if path.startswith('/shell/'):
+            return inside(os.path.join(UI, 'shell'), path[7:])
         if path.startswith('/jobs-data/'):
             return JOBS.data_file(path[11:])
         if path.startswith('/fonts/'):

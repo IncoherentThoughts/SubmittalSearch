@@ -69,6 +69,12 @@ Jump to mate (`ui/jobs/mates.js`, data `/api/mates/<job>`): click a cable end, t
 the bar's Back returns. Unresolved mates show "mate unknown" with the stored grid hint.
 `ui/jobs/sheetview.js` is the pan / zoom sheet stage with an overlay for boxes, shared with search and mates.
 
+## Shared shell
+`ui/shell/` (served at `/shell/`), taken from the Jobs tab: `shell.css` holds the look (colour roles light / dark, bento
+frame, header widgets, `.kv`, `.cp`, `.scroll`, `.empty`); `shell.js` the header builder
+(`Shell.header({tab, home, nav, search, tools})`), theme with its pre-paint, logo recolour, icons, helpers and
+click-to-copy (`Shell.init({onTheme})`). A tab loads `shell.js` in `<head>` and `shell.css` before its own CSS.
+
 ## Job library pipeline
 `pipeline/` renders the sheets the library still needs (hidden Visio, 2 at a time) and builds `jobs/`:
 [pipeline/README.md](pipeline/README.md). Its `pipeline.library` is the same folder as `data_dir`.

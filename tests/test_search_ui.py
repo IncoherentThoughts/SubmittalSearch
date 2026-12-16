@@ -46,7 +46,7 @@ class SearchUi(unittest.TestCase):
             self.assertIn('Search.%s(' % hook, app)
 
     def test_part_colours_are_the_decided_ones(self):
-        css = read('jobs.css')
+        css = read(os.path.join('..', 'shell', 'shell.css'))   # the colour roles live in the shared shell (#25)
         light = re.search(r':root\{(.*?)\}', css, re.S).group(1)
         dark = re.search(r':root\.dark\{(.*?)\}', css, re.S).group(1)
         want = {'light': ['#c47455', '#8b933e', '#0fa196', '#618dce', '#b273ac'],
