@@ -1,4 +1,4 @@
-"""Machine paths for the engine, from the git-ignored config.local.json at the repo root.
+"""Machine paths for the engine, from the git-ignored config.local.json at the repo root ($SDB_CONFIG: another file).
 
 "engine" section (see config.example.json); any key missing there falls back to the "pipeline" section:
   sd_history  folder of the index / render pipeline (jobs.json, qc.json, idx/, render/)
@@ -13,7 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def load(need=('sd_history', 'library')):
-    p = os.path.join(ROOT, 'config.local.json')
+    p = os.environ.get('SDB_CONFIG') or os.path.join(ROOT, 'config.local.json')
     if not os.path.exists(p):
         sys.exit(f'missing {p}: copy config.example.json and fill in the paths')
     raw = json.load(open(p, encoding='utf-8'))

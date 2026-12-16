@@ -31,8 +31,9 @@ Requires Python 3.10+ (standard library only).
    - `parts_tool`: the parts tool folder. Its `data/catalog.json` is served as-is, after the tool's
      `catalog.py check` has run (once per server start).
    - `port` (default 8790); `python` (optional; defaults to the interpreter running the server).
-   - `source_root` (optional): the folder holding the job drawing folders. Only used to build the drawing path
-     the Jobs viewer copies on click; the app never opens or writes there.
+   - `source_root` (optional): the folder holding the job drawing folders. Used to build the drawing path the
+     Jobs viewer copies on click, and by Refresh to compare drawing dates and copy changed drawings (read only;
+     the app never writes there).
 2. Fill the data folder. The first time, split a saved copy of the old hosted page into it:
    `python -I tools/import_page.py <saved index.html> <data_dir>/shapefinder`
 3. Create the shortcuts: `powershell -NoProfile -ExecutionPolicy Bypass -File tools/make_shortcuts.ps1`
@@ -52,6 +53,13 @@ This repo holds code only. Everything below lives in `data_dir` and is never com
 | `jobs/` | Job library: per-job manifest, sheet SVGs, thumbnail; `index.json`. Built by `pipeline/` |
 | `report.md`, `_render/` | Library build report; render logs |
 | `search/`, `mates/`, `synonyms/` | Search index, cable mates and synonym list, built by `engine/` |
+
+## Refresh
+The Jobs tab's refresh button (top right) opens the Refresh panel: **Check for changes** compares the source
+drawings' dates with the local copies and lists what is new or changed (writes nothing); **Update** copies, renders
+and re-indexes only those drawings, adds new and in-progress jobs, and reloads the job list when done. The same from
+a terminal: `python -I pipeline/refresh.py --dry-run`, then without `--dry-run`. It never runs on its own. Each
+drawing's last-saved date shows beside it in the job's contents. Details: [pipeline/README.md](pipeline/README.md).
 
 ## Jobs tab
 `ui/jobs/` (served at `/jobs/`), data through `jobsapi.py`, read-only. Deep links: `#<job>` (TOC),
