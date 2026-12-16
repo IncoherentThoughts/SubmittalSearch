@@ -208,21 +208,25 @@ class Engine:
         return hits, terms
 
     def part_hits(self, part, rng):
-        """{shape: kind}, matched terms, literal string (for marks), expanded forms"""
+        """{shape: kind}, matched terms, literal string (for marks), expanded forms,
+        {shape: index into forms} for shapes found only through a synonym (the meaning the hit is labelled with)"""
         if part.mode == 'literal':
             a, b = rng
             hits = {s: 0 for s in range(a, b) if part.lit in self.normtext[s]}
-            return hits, set(), [part.lit], [part.raw]
+            return hits, set(), [part.lit], [part.raw], {}
         alts = self.syn.expand(part.words)
-        hits, terms = {}, set()
-        for alt in alts:
+        hits, terms, via = {}, set(), {}
+        for ai, alt in enumerate(alts):
             h, t = self._alt_hits(alt, part.mode == 'phrase', rng)
             if h:
                 terms |= t
             for s, k in h.items():
                 if hits.get(s, 9) > k:
                     hits[s] = k
-        return hits, terms, [], [' '.join(a) for a in alts]
+                    via[s] = ai
+                elif hits[s] == k and via.get(s, 0) > ai:
+                    via[s] = ai
+        return hits, terms, [], [' '.join(a) for a in alts], {s: ai for s, ai in via.items() if ai}
 
     # ---- scope ----
     def _scope(self, scope):
@@ -280,16 +284,15 @@ class Engine:
         lvl = max(LEVELS[together], SCOPE_LEVEL[slvl])
         every = []
         for p in parts:
-            h, terms, lits, forms = self.part_hits(p, rng)
-            every.append((p, h, terms, lits, forms))
+            every.append((p,) + self.part_hits(p, rng))
         S = self.soo
         with_soo = self._combine(every, lvl)
         soo_hits = sum(1 for s, _, _ in with_soo if S[s])
         if soo:
             results, hits = every, with_soo
         else:
-            results = [(p, {s: k for s, k in h.items() if not S[s]}, terms, lits, forms)
-                       for p, h, terms, lits, forms in every]
+            results = [(p, {s: k for s, k in h.items() if not S[s]}, terms, lits, forms, via)
+                       for p, h, terms, lits, forms, via in every]
             hits = self._combine(results, lvl)
         pos = [(i, r) for i, r in enumerate(results) if r[0].sign == '+']
         neg = [r for r in results if r[0].sign == '-']
@@ -354,10 +357,13 @@ class Engine:
             total += 1
             if shown < max_items:
                 shp = self.shapes[s]
-                _, _, terms, lits, _ = pos[pi]
+                _, _, terms, lits, forms, via = pos[pi]
                 snip, marks = self._snippet(s, terms, lits)
-                hr['items'].append(dict(part=pi, kind=KINDS[k], el=shp[1], mid=shp[2], top=shp[3], box=shp[4:8],
-                                        snippet=snip, marks=marks))
+                it = dict(part=pi, kind=KINDS[k], el=shp[1], mid=shp[2], top=shp[3], box=shp[4:8],
+                          snippet=snip, marks=marks)
+                if s in via:
+                    it['means'] = forms[via[s]]          # found through a synonym: the meaning it matched
+                hr['items'].append(it)
                 shown += 1
         for hr in (h for jr in jobs.values() for sr in jr['_secs'].values() for h in sr['_sh'].values()):
             hr['items'].sort(key=lambda it: (KINDS.index(it['kind']), it['box'][1], it['box'][0]))

@@ -1,0 +1,32 @@
+/* Synonym review (#5): one card in the right-hand Bento cell, same frame as the guide. */
+.col>.rv{flex:1;display:flex;flex-direction:column;min-height:0}
+.rv-ch{padding:8px 8px 8px 18px;flex:none;position:sticky;top:0;background:var(--panel);z-index:1;gap:8px}
+.rv-n{font-size:11px;color:var(--ink3);white-space:nowrap}
+.rv-body{padding:4px 18px 18px;font-size:13px;line-height:1.45}
+.rv-card{display:flex;flex-direction:column;gap:8px}
+.rv-acr{font-size:34px;font-weight:600;line-height:1.1;color:var(--ink);letter-spacing:.02em;margin-top:6px}
+.rv-seen{font-size:12px;color:var(--ink3);margin-top:-4px}
+.rv-means{display:flex;flex-direction:column;gap:2px;margin-top:6px}
+.rv-g{font-size:18px;font-weight:600;color:var(--accent)}
+.rv-g.muted{color:var(--ink3);font-weight:400;font-style:italic}
+.rv-from{font-size:12px;color:var(--ink3)}
+.rv-ex{display:flex;flex-direction:column;gap:1px;padding:6px 8px;border-radius:4px;background:var(--sel);font-size:12px}
+.rv-q{color:var(--ink2);word-break:break-word}
+.rv-w{font:11px var(--mono);color:var(--ink3);max-width:100%}
+.rv-said{font-size:12.5px;color:var(--mate)}
+.rv-btns,.rv-nav{display:flex;gap:8px;flex-wrap:wrap}
+.rv-btns{margin-top:6px}
+.rv-nav{justify-content:space-between;margin-top:6px}
+.rv-b{padding:7px 12px;border-radius:4px;box-shadow:0 0 0 1px var(--line2);font-weight:600;font-size:13px;display:inline-flex;gap:8px;align-items:center}
+.rv-b:hover:not(:disabled){background:var(--hover)}
+.rv-b:disabled{opacity:.45;cursor:default}
+.rv-b.pri{background:var(--accent);color:var(--cream);box-shadow:none}
+.rv-b.pri:hover:not(:disabled){filter:brightness(1.08)}
+.rv-b kbd{font:500 10px/1 var(--mono);padding:2px 4px;border-radius:3px;box-shadow:0 0 0 1px currentColor;opacity:.7}
+.rv-form{display:flex;gap:8px}
+.rv-form input{flex:1;min-width:0;padding:7px 10px;border-radius:4px;border:0;box-shadow:0 0 0 1px var(--line2);background:var(--page);color:var(--ink);font:inherit}
+.rv-form input:focus{outline:2px solid var(--accent);outline-offset:0}
+.rv-err{font-size:12px;color:var(--accent)}
+.rv-done p{margin:0}
+.gd-rv{margin:4px 0 8px}
+.hit-means{font:11px var(--mono);color:var(--ink3);margin-left:6px}

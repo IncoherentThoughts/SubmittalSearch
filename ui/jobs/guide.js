@@ -68,6 +68,12 @@
         <p class="gd-p">Click a cable end to see where its mate is.</p>
         ${key(`${k("M")}`, "go to the mate")}
         ${key(`${k("Alt+←")}`, "back to the cable")}`)}
+      ${sec("Synonyms", `<p class="gd-p">Approved acronym meanings expand searches both ways (<code>HPC</code> also finds “heat pump chiller”); a hit found that way shows the meaning it matched.</p>
+        <button class="rv-b gd-rv" type="button" data-act="review">Review synonyms</button>
+        ${key(`${k("A")}`, "approve the meaning shown")}
+        ${key(`${k("T")}`, "type what it means instead; Enter saves")}
+        ${key(`${k("D")}`, "I don't know: out of search, comes back last")}
+        ${key(`${k("S")} ${k("←")}`, "skip / back")}`)}
       ${sec("This guide", `${key(`${k("?")}`, "open / close")}${key(`${k("Esc")}`, "close")}`)}
       </div></div>`;
   }

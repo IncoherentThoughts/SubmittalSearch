@@ -111,7 +111,7 @@
     const L = visibleJobs(), sh = L.reduce((a, j) => a + (j.sheets || 0), 0);
     const newest = [...JOBS].sort(SORT.new).slice(0, 5);
     return `<main class="body list"><div class="cell jobsgrid scroll" id="jobs">${jobsHTML()}</div>
-      <aside class="col">${Guide.cell() ?? Refresh.cell() ?? `${Search.listBand() ?? `<div class="cell band pad"><div class="lab">Jobs</div><div class="stat" id="nj">${L.length}</div><div style="font-size:13px;opacity:.9" id="ns">${sh.toLocaleString()} sheets</div></div>`}
+      <aside class="col">${Review.cell() ?? Guide.cell() ?? Refresh.cell() ?? `${Search.listBand() ?? `<div class="cell band pad"><div class="lab">Jobs</div><div class="stat" id="nj">${L.length}</div><div style="font-size:13px;opacity:.9" id="ns">${sh.toLocaleString()} sheets</div></div>`}
         <div class="cell pad newest"><div class="lab" style="margin-bottom:10px">Newest</div>${newest.map(j => `<button type="button" data-href="#${j.id}" class="ell">${esc(j.name)}</button>`).join("")}</div>
         <div class="cell pad"><div class="lab" style="margin-bottom:10px">Keys</div><div class="keys">${KEYS.map(([ks, t]) => `<span class="ks">${ks.map(k => `<span class="kbd">${k}</span>`).join("")}</span><span>${t}</span>`).join("")}</div></div>`}</aside></main>`;
   }
@@ -187,7 +187,7 @@
   function paintShape() { const c = $("#shapecell"); if (c) c.outerHTML = shapeHTML(); }
   function tocBody(m) {
     return `<main class="body contents"><div class="cell scroll"><div class="ch">${ib("back", "home", "All jobs (Esc)")}<b class="ell">${esc(m.name)}</b><span class="muted mono" style="font-size:12px">${esc(m.number || "")}</span><span style="flex:1"></span><span class="muted" style="font-size:12.5px">${m.sections.length} drawings · ${flat(m).length} sheets</span></div>${tocHTML(m, true)}</div>
-      <aside class="col">${Guide.cell() ?? Refresh.cell() ?? Search.panel() + detailsHTML(m, null)}</aside></main>`;
+      <aside class="col">${Review.cell() ?? Guide.cell() ?? Refresh.cell() ?? Search.panel() + detailsHTML(m, null)}</aside></main>`;
   }
   function sheetBody(m) {
     const L = flat(m), i = L.findIndex(x => x.key === S.key), x = L[i], fh = fxHTML();
@@ -196,14 +196,14 @@
       <section class="cell stagecell"><div class="ch">${ib("prev", "prev", "Previous sheet (←)", i <= 0 ? "disabled" : "")}${ib("next", "next", "Next sheet (→)", i >= L.length - 1 ? "disabled" : "")}
         <div class="t"><b class="ell">${esc(x ? x.label : "Sheet not found")}</b><span class="muted ell" style="font-size:12.5px">${x ? esc(x.sec.label) + ` · ${i + 1} / ${L.length}` : ""}</span></div>
         ${ib("minus", "zout", "Zoom out (−)")}${ib("plus", "zin", "Zoom in (+)")}${ib("fit", "fit", "Fit (0)")}${ib("full", "full", "Fullscreen (F)")}</div><div class="slot" id="slot"></div></section>
-      <aside class="col">${Guide.cell() ?? Refresh.cell() ?? Search.panel() + detailsHTML(m, x) + shapeHTML() + fh}</aside></main>`;
+      <aside class="col">${Review.cell() ?? Guide.cell() ?? Refresh.cell() ?? Search.panel() + detailsHTML(m, x) + shapeHTML() + fh}</aside></main>`;
   }
 
   /* ---------------- render ---------------- */
   // a change of layout (view, job, sheets panel, grid / rows, a fold, the guide, refresh or search panel) morphs (Shell.morph);
   // anything else, e.g. the next sheet or a sort, paints at once
   let lastLayout = null;
-  const layout = () => [S.view, S.id, S.toc, S.grid, JSON.stringify(FOLD), Guide.isOpen(), Refresh.isOpen(), !!Search.panel()].join("|");
+  const layout = () => [S.view, S.id, S.toc, S.grid, JSON.stringify(FOLD), Guide.isOpen(), Review.isOpen(), Refresh.isOpen(), !!Search.panel()].join("|");
   function render() {
     const lay = layout();
     const morph = lastLayout !== null && lay !== lastLayout;
@@ -349,6 +349,7 @@
       case "toc": toggleToc(); break;
       case "grid": case "rows": S.grid = d.act === "grid"; store("sj-grid", S.grid); render(); break;
       case "guide": Guide.toggle(); break;   // guide (#8)
+      case "review": Review.toggle(); break;   // synonym review (#5)
       case "refresh": Refresh.toggle(); break;   // refresh (#9)
       case "fxclose": go(sheetHash(S.id, S.key, null)); break;
       case "fold": fold(t); break;
@@ -383,6 +384,7 @@
       return;
     }
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (Review.key(e)) return;   // synonym review (#5): its keys while open
     if (Guide.key(e)) return;   // ? and Esc (#8)
     if (e.key === "/") { e.preventDefault(); $("#q").focus(); return; }
     if (Search.key(e)) return;
@@ -410,6 +412,7 @@
     try { JOBS = window.JOBS_PRELOAD || await getJSON("/api/jobs"); } catch (e) { ERR = "Could not load the job list: " + (e.message || e); }
     JBY = Object.fromEntries(JOBS.map(j => [j.id, j]));
     Guide.init({ render });
+    Review.init({ render, esc });
     Refresh.init({ render, esc, async reload() {      // refresh (#9): the rebuilt list and manifests
       try { JOBS = await getJSON("/api/jobs"); JBY = Object.fromEntries(JOBS.map(j => [j.id, j])); } catch (_) {}
       for (const k of Object.keys(MAN)) delete MAN[k];

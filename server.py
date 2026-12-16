@@ -23,6 +23,7 @@ Routes
   /api/jobs.js           the job list as a script (window.JOBS_PRELOAD), so the Jobs page's first frame has it
   /api/mates/<job id>    cable mates for jump to mate (matesapi.py)
   /api/search            GET ?q=&scope=&job=&section=&sheet=&together=&limit=  (engine/search_api.py)
+  /api/synonyms          GET the review queue; PUT {id, action: approve|meaning|unknown|pending, meaning} (engine/synreview.py)
   /api/refresh           GET progress; POST [?dry_run=1] start a refresh (refreshapi.py, pipeline/refresh.py)
 """
 import email.utils, json, mimetypes, os, socket, subprocess, sys, threading, time
@@ -36,7 +37,7 @@ sys.path.insert(0, HERE)                          # -I leaves the script's folde
 import jobsapi  # noqa: E402
 import matesapi  # noqa: E402
 import refreshapi  # noqa: E402
-from engine import search_api  # noqa: E402
+from engine import search_api, synreview  # noqa: E402
 mimetypes.add_type('text/javascript', '.js')
 mimetypes.add_type('image/svg+xml', '.svg')
 mimetypes.add_type('image/webp', '.webp')
@@ -224,6 +225,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(*search_api.handle(CFG['data_dir'], urlsplit(self.path).query))
         if path == '/api/refresh':
             return self.send_json(REFRESH.status())
+        if path == '/api/synonyms':
+            return self.send_json(synreview.state(CFG['data_dir']))
         if path == '/api/tags':
             with TAGS_LOCK:
                 return self.send_json(read_tags())
@@ -282,13 +285,24 @@ class Handler(BaseHTTPRequestHandler):
     def do_PUT(self):
         if not self.host_ok() or not self.origin_ok():
             return self.send_error(403)
-        if urlsplit(self.path).path != '/api/tags':
+        path = urlsplit(self.path).path
+        if path not in ('/api/tags', '/api/synonyms'):
             return self.send_error(404)
         if not (self.headers.get('Content-Type') or '').startswith('application/json'):
             return self.send_error(415)
         n = int(self.headers.get('Content-Length') or 0)
         if n <= 0 or n > 64 * 1024:
             return self.send_error(413 if n else 400)
+        if path == '/api/synonyms':
+            try:
+                body = json.loads(self.rfile.read(n))
+                cid, act, mean = body['id'], body['action'], body.get('meaning', '')
+                if not isinstance(cid, str) or not isinstance(act, str) or not isinstance(mean, str):
+                    raise ValueError
+            except (ValueError, KeyError, TypeError, json.JSONDecodeError):
+                return self.send_error(400)
+            c, err = synreview.decide(CFG['data_dir'], cid, act, mean)
+            return self.send_json({'ok': True, 'card': c} if c else {'ok': False, 'error': err}, 200 if c else 400)
         try:
             body = json.loads(self.rfile.read(n))
             k, t = body['k'], body['t']

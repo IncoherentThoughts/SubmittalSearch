@@ -183,7 +183,8 @@
   function snip(it) {
     const s = it.snippet || ""; let o = "", p = 0;
     for (const [a, b] of it.marks || []) { if (a < p) continue; o += A.esc(s.slice(p, a)) + "<mark>" + A.esc(s.slice(a, b)) + "</mark>"; p = b; }
-    return o + A.esc(s.slice(p));
+    // found through a synonym (#5): the meaning it matched, so "HP" hits for heat pump and horsepower stay apart
+    return o + A.esc(s.slice(p)) + (it.means ? `<span class="hit-means">= ${A.esc(it.means)}</span>` : "");
   }
   function headHTML() {
     const r = R.res, n = R.hits.length;

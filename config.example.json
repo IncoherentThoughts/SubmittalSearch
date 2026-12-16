@@ -10,6 +10,8 @@
     "library": "C:\\path\\to\\job-library"
   },
   "engine": {
-    "glossary": "C:\\path\\to\\GLOSSARY.md"
+    "glossary": "C:\\path\\to\\GLOSSARY.md",
+    "doc_dirs": ["C:\\path\\to\\estimates-and-specs"],
+    "pdftotext": ""
   }
 }
