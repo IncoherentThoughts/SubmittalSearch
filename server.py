@@ -4,8 +4,9 @@ usage: python -I server.py [--config config.local.json]
 
 Binds 127.0.0.1 only. Paths come from config.local.json (git-ignored; copy config.example.json).
 Routes
-  /                      ui/index.html (Shape Finder)
-  /fx/index.html         ui/fx/index.html (Field examples, embedded in the finder)
+  /                      ui/index.html (Shapes, Parts and Field examples tabs: the finder page)
+  /finder/<file>         ui/finder/ (the finder page's scripts and styles, one set per tab)
+  /fx/, /fx/index.html   redirect to /#fx (Field examples was its own page)
   /fx/<file>             <data_dir>/fx/...          (data.json, svg/<key>.svg)
   /data/shapes.js        <data_dir>/shapefinder/data.js
   /data/site.js          <data_dir>/shapefinder/site.js
@@ -28,6 +29,7 @@ from urllib.parse import urlsplit, unquote, parse_qs
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 UI = os.path.join(HERE, 'ui')
+FX_PAGE = ('/fx', '/fx/', '/fx/index.html')     # the old Field examples page: now the finder's #fx tab
 sys.path.insert(0, HERE)                          # -I leaves the script's folder off sys.path
 import jobsapi  # noqa: E402
 import matesapi  # noqa: E402
@@ -181,8 +183,8 @@ class Handler(BaseHTTPRequestHandler):
         sf = os.path.join(d, 'shapefinder')
         if path in ('/', '/index.html'):
             return os.path.join(UI, 'index.html')
-        if path == '/fx/' or path == '/fx/index.html':
-            return os.path.join(UI, 'fx', 'index.html')
+        if path.startswith('/finder/'):
+            return inside(os.path.join(UI, 'finder'), path[8:])
         if path.startswith('/fx/'):
             return inside(os.path.join(d, 'fx'), path[4:])
         if path == '/data/shapes.js':
@@ -226,6 +228,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(r) if r is not None else self.send_error(404)
         if path.startswith('/api/jobs'):
             return self.jobs_api(path, parse_qs(urlsplit(self.path).query), head)
+        if path in FX_PAGE:                            # Field examples is a tab on the finder page now
+            self.send_response(302)
+            self.send_header('Location', '/#fx')
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+            return
         f = self.route(path)
         if path == '/fonts/fonts.css' and (f is None or not os.path.isfile(f)):
             self.send_response(200)                    # no local fonts: system fallbacks in the page's font stacks
