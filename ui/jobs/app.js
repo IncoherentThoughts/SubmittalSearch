@@ -32,6 +32,8 @@
   const MAN = {};                       // id -> manifest (or a promise of it)
   const ROLL = store("sj-roll") || {};  // id -> re-roll count for the card thumbnail
   const view = new SheetView(document.createElement("div"), { onView: null });
+  if (window.Mates) Mates.attach(view, { state: () => ({ id: S.id, key: S.key }), open: key => go(sheetHash(S.id, key, S.fx)),
+    label: key => { const m = man(), x = m && flat(m).find(x => x.key === key); return x ? x.label : null; } });   // jump to mate (#4)
   const isDark = () => document.documentElement.classList.contains("dark");
 
   async function getJSON(u) { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: HTTP ${r.status}`); return r.json(); }
@@ -196,6 +198,7 @@
     if (ok && view.isFit()) view.fit();
     drawFx();
     Search.paint();
+    if (window.Mates) Mates.sheet(S.id, key);
   }
   function drawFx() {
     const f = S.fx && S.fx.data;

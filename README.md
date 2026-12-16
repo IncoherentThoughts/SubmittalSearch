@@ -57,6 +57,8 @@ This repo holds code only. Everything below lives in `data_dir` and is never com
 `ui/jobs/` (served at `/jobs/`), data through `jobsapi.py`, read-only. Deep links: `#<job>` (TOC),
 `#<job>/<section>/<sheet>` (a sheet), plus `/fx/<shape type>/<n>` for a field example's boxes.
 Keys: `←` `→` sheet (across sections), `F` fullscreen, `0` fit, `+` `-` zoom, `T` sheets panel, `/` filter, `Esc` up.
+Jump to mate (`ui/jobs/mates.js`, data `/api/mates/<job>`): click a cable end, then the mate bar or `M`; `Alt+←` or
+the bar's Back returns. Unresolved mates show "mate unknown" with the stored grid hint.
 `ui/jobs/sheetview.js` is the pan / zoom sheet stage with an overlay for boxes, shared with search and mates.
 
 ## Job library pipeline

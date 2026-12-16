@@ -158,6 +158,7 @@ input,select{font:inherit;color:inherit}
 :root.dark .sv-sheet>svg{filter:brightness(.86) contrast(1.05)}
 .sv-ov{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
 .sv-msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink3);font-size:13px}
+.sv-msg[hidden]{display:none}
 .sv-veil{fill:var(--page)}
 .sv-box{fill:none;stroke:var(--c,var(--accent));stroke-width:2;animation:sv-pulse .9s ease-out 1}
 .sv-box.fill{fill:var(--c,var(--accent));fill-opacity:.12;stroke-width:2.4}

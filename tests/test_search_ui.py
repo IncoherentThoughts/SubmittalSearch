@@ -21,7 +21,10 @@ class SearchUi(unittest.TestCase):
     def test_page_loads_search_between_sheetview_and_app(self):
         html = read('index.html')
         scripts = re.findall(r'<script src="([^"]+)"', html)
-        self.assertEqual(scripts, ['/jobs/sheetview.js', '/jobs/search.js', '/jobs/app.js'])
+        # other modules (e.g. mates.js) may sit between them; only this order matters
+        order = [s for s in scripts if s in ('/jobs/sheetview.js', '/jobs/search.js', '/jobs/app.js')]
+        self.assertEqual(order, ['/jobs/sheetview.js', '/jobs/search.js', '/jobs/app.js'])
+        self.assertEqual(scripts[-1], '/jobs/app.js')
         self.assertIn('href="/jobs/search.css"', html)
 
     def test_server_routes_the_files(self):
