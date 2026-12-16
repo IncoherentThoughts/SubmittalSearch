@@ -69,6 +69,16 @@ class Plan:
             (skip.append((pg, why)) if why else keep.append(pg))
         return keep, skip
 
+    def render_item(self, job, fname):
+        """(job, file, [page names] or None = all, n pages) to render this drawing, or None: excluded / no kept pages"""
+        if (job, fname) in self.excluded:
+            return None
+        fe = self.idx(job)['files'].get(fname)
+        if not fe or 'pages' not in fe:
+            return None
+        keep, skip = self.kept_pages(job, fname, fe)
+        return (job, fname, [p['name'] for p in keep] if skip else None, len(keep)) if keep else None
+
     def render_todo(self):
         """drawings with kept pages but no render yet: [(job, file, [page names] or None = all, n pages)]"""
         todo = []

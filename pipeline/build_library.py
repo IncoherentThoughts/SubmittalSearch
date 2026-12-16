@@ -1,6 +1,6 @@
 """Build the job library from the index + renders: slimmed sheet SVGs, a manifest and a thumbnail per job, a report.
 
-usage: python build_library.py [--job "<job name>" ...] [--reroll "<job name>"]
+usage: python build_library.py [--job "<job name>" ...] [--reroll "<job name>"]   (refresh.py calls build())
 out (all under <library>/jobs, outside this repo):
   index.json                   every job: id, name, number, engineers, dates, sheet count, thumbnail
   <job id>/manifest.json       job metadata + sections (drawing files, in order) > sheets (in page order)
@@ -72,16 +72,12 @@ def no_shapes(pg):
     return s == 0 or s == []
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument('--job', action='append', default=[])
-    ap.add_argument('--reroll', action='append', default=[], help='pick a different thumbnail sheet for this job')
-    a = ap.parse_args()
-    cfg = config.load()
+def build(cfg, jobs=(), reroll=(), log=print):
+    """Build the library for the given job names (all included jobs when empty). -> counts"""
     sys.path.insert(0, cfg['sd_history'])
     import svgslim  # noqa: E402
     from PIL import Image  # noqa: E402
-
+    jobs, reroll = list(jobs), list(reroll)
     plan = coverage.Plan(cfg)
     H, JD = cfg['sd_history'], cfg['jobs_dir']
     os.makedirs(JD, exist_ok=True)
@@ -93,7 +89,7 @@ def main():
     counts = dict(jobs=0, sheets=0, slimmed=0, skipped_template=0, skipped_blank=0, missing_render=0)
 
     for job in sorted(plan.jobs):
-        if a.job and job not in a.job:
+        if jobs and job not in jobs:
             continue
         jid = job_id(job)
         jdir = os.path.join(JD, jid)
@@ -139,19 +135,19 @@ def main():
         # thumbnail: a random sheet outside 01 Submittal, fixed by seed + roll; the roll survives rebuilds
         tj = os.path.join(jdir, 'thumb.json')
         pick = json.load(open(tj)) if os.path.exists(tj) else {'roll': 0}
-        if job in a.reroll:
+        if job in reroll:
             pick['roll'] = pick.get('roll', 0) + 1
         pool = [s for sec in sections if not sec['submittal'] for s in sec['sheets']] or \
                [s for sec in sections for s in sec['sheets']]
         thumb = None
         if pool:
-            if pick.get('key') not in {s['key'] for s in pool} or job in a.reroll:
+            if pick.get('key') not in {s['key'] for s in pool} or job in reroll:
                 rng = random.Random(int(sha('thumb|' + job, 8), 16) + pick['roll'])
                 pick['key'] = rng.choice(pool)['key']
             sh = next(s for s in pool if s['key'] == pick['key'])
             tw = os.path.join(jdir, 'thumb.webp')
             if os.path.exists(sh['png']):
-                if not os.path.exists(tw) or job in a.reroll or os.path.getmtime(tw) < os.path.getmtime(sh['png']) \
+                if not os.path.exists(tw) or job in reroll or os.path.getmtime(tw) < os.path.getmtime(sh['png']) \
                         or pick.get('made_from') != pick['key']:
                     im = Image.open(sh['png']).convert('RGB')
                     im.thumbnail((THUMB_W, THUMB_W * 2))
@@ -170,12 +166,17 @@ def main():
                    design_engineer_initials=m.get('DesignEngineerInitials', ''), project_manager=m.get('ProjectManagerName', ''),
                    first_issued=m.get('first_issued', ''), latest_issued=m.get('latest_issued', ''),
                    date_source=m.get('date_source', ''), last_saved=max((s['saved'] for s in sections), default=''),
-                   sheets=nsheets, thumb=thumb, sections=sections)
+                   sheets=nsheets, thumb=thumb, in_progress=bool(plan.jobs[job].get('in_progress')), sections=sections)
         json.dump(man, open(os.path.join(jdir, 'manifest.json'), 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
         index[job] = {k: man[k] for k in ('id', 'name', 'number', 'design_engineer', 'design_engineer_initials',
                                           'project_manager', 'first_issued', 'latest_issued', 'last_saved', 'sheets')}
         index[job]['thumb'] = f'{jid}/thumb.webp' if thumb else None
         index[job]['sections'] = len(sections)
+        index[job]['in_progress'] = man['in_progress']
+        kept = {s['key'] + '.svg' for sec in sections for s in sec['sheets']}
+        for f in os.listdir(os.path.join(jdir, 'svg')):    # sheets a changed drawing no longer has
+            if f.endswith('.svg') and f not in kept:
+                os.remove(os.path.join(jdir, 'svg', f))
         counts['jobs'] += 1
         counts['sheets'] += nsheets
 
@@ -183,10 +184,10 @@ def main():
               open(idx_path, 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
     lib = cfg['library']
     rp = os.path.join(lib, 'report.json')
-    if a.job and os.path.exists(rp):     # partial build: keep the other jobs' rows from the last report
+    if jobs and os.path.exists(rp):     # partial build: keep the other jobs' rows from the last report
         old = json.load(open(rp, encoding='utf-8'))
         for k in ('skipped_files', 'skipped_pages', 'failures', 'thumb_missing'):
-            report[k] = [r for r in old.get(k, []) if r.get('job') not in a.job] + report[k]
+            report[k] = [r for r in old.get(k, []) if r.get('job') not in jobs] + report[k]
         counts = dict(old.get('counts', counts), jobs=len(index), sheets=sum(j['sheets'] for j in index.values()),
                       skipped_template=sum(1 for r in report['skipped_pages'] if r['reason'].startswith('submittal')),
                       skipped_blank=sum(1 for r in report['skipped_pages'] if not r['reason'].startswith('submittal')),
@@ -205,7 +206,16 @@ def main():
             md += ['| ' + ' | '.join(str(r.get(c, '')) for c in cols) + ' |' for r in rows]
         md.append('')
     open(os.path.join(lib, 'report.md'), 'w', encoding='utf-8').write('\n'.join(md))
-    print(json.dumps(counts))
+    log(json.dumps(counts))
+    return counts
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--job', action='append', default=[])
+    ap.add_argument('--reroll', action='append', default=[], help='pick a different thumbnail sheet for this job')
+    a = ap.parse_args()
+    build(config.load(), a.job, a.reroll)
 
 
 if __name__ == '__main__':

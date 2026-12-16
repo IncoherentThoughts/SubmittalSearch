@@ -12,6 +12,18 @@ to the source job folders, and renders come only from the local job copies.
 
 `build_library.py --job "<name>"` rebuilds one job; `--reroll "<name>"` picks a different thumbnail sheet.
 
+## Refresh (keeping it current)
+`python -I pipeline/refresh.py --dry-run` compares every job folder under config `source_root` with the local copies
+(`<sd_history>/_mirror`) by file time and size and lists new / changed / removed drawings with both dates. It writes
+nothing. Without `--dry-run` it redoes **only** those drawings: copy, read (index), render in hidden Visio (through
+`render_missing.render()`, at most 2 at once), then for the touched jobs only: slim + manifest (`build_library.build()`),
+cable mates and the search index (`engine/`; the other jobs are copied from the last index). New jobs are added;
+in-progress jobs (drawings, no issued submittal yet) are included and flagged `in_progress`; jobs left out on purpose
+in `jobs.json` stay out. A drawing gone from the source moves to `<sd_history>/_mirror_removed/`. A failed render keeps
+the old sheets. Source folders are only listed and read. Manual only: the Jobs tab's Refresh button runs the same
+command (`/api/refresh`, `refreshapi.py`); nothing schedules it. `--job "<name>"` limits it to one job, `--json` prints
+progress events. `$SDB_CONFIG` points every step at another config (a scratch library for checks).
+
 ## Coverage rules (`coverage.py`)
 - Every foreground page of every drawing file, except files in the QC exclude list.
 - 01 Submittal: cover and BOM only; table of contents, symbol legend, wire specifications and sample graphics pages

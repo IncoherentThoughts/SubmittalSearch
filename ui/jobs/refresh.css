@@ -1,0 +1,38 @@
+/* Refresh (#9): panel in the right-hand Bento cell, same frame as the guide. */
+.col>.rf{flex:1;display:flex;flex-direction:column;min-height:0}
+.rf-ch{padding:8px 8px 8px 18px;flex:none;position:sticky;top:0;background:var(--panel);z-index:1}
+.rf-body{padding:4px 18px 18px;font-size:13px;line-height:1.45}
+.rf-p{margin:0 0 10px;color:var(--ink2)}
+.rf-p.muted{color:var(--ink3);font-size:12.5px}
+.rf-btns{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px}
+.rf-b{padding:7px 12px;border-radius:4px;box-shadow:0 0 0 1px var(--line2);font-weight:600;font-size:13px}
+.rf-b:hover{background:var(--hover)}
+.rf-b.pri{background:var(--accent);color:var(--cream);box-shadow:none}
+.rf-b.pri:hover{filter:brightness(1.08)}
+.rf-prog{margin:0 0 14px}
+.rf-pl{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px}
+.rf-pl .mono{font-size:12px;color:var(--ink3)}
+.rf-bar{height:6px;border-radius:6px;background:var(--sel);overflow:hidden}
+.rf-bar i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.rf-bar.ind i{animation:rf-slide 1.2s ease-in-out infinite}
+@keyframes rf-slide{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
+.rf-msg{font-size:11.5px;color:var(--ink3);margin-top:6px}
+.rf-tot{display:flex;gap:12px;flex-wrap:wrap;font-size:13.5px}
+.rf-tot b{font-weight:650}
+.rf-sub{font-size:12px;margin:2px 0 10px}
+.rf-job{padding:8px 0;border-top:1px solid var(--line)}
+.rf-jn{display:flex;align-items:center;gap:6px;min-width:0}
+.rf-dr{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:6px;align-items:baseline;padding:2px 0 0 8px;font-size:12.5px;color:var(--ink2)}
+.rf-dt{font-size:11px;color:var(--ink3)}
+.rf-st{font:500 10px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:3px 5px;border-radius:3px;color:var(--ink3);box-shadow:0 0 0 1px var(--line2);justify-self:start;flex:none}
+.rf-st.new{color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.rf-st.changed{color:var(--mate);box-shadow:0 0 0 1px var(--mate)}
+.rf-ip{font:500 10px/1 var(--mono);color:var(--ink3);flex:none}
+.rf-sum{margin:0 0 14px;padding:10px 12px;border-radius:4px;background:var(--sel)}
+.rf-row{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
+.rf-bad{color:var(--accent)}
+.rf-log{font-size:11px;white-space:pre-wrap;background:var(--sel);padding:8px;border-radius:4px;max-height:220px;overflow:auto}
+.rf-open[aria-pressed=true]{background:var(--sel)}
+.toc summary .sv{margin-left:auto;font:11px var(--mono);color:var(--ink3);font-weight:400;flex:none}
+.toc summary .sv+.c{margin-left:8px}
+.jcard .ip,.jrow .ip{font:500 10px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;opacity:.8}

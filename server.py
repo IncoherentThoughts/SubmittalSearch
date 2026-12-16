@@ -19,6 +19,7 @@ Routes
   /api/jobs..., /jobs-data/...   the job library, read-only: see jobsapi.py
   /api/mates/<job id>    cable mates for jump to mate (matesapi.py)
   /api/search            GET ?q=&scope=&job=&section=&sheet=&together=&limit=  (engine/search_api.py)
+  /api/refresh           GET progress; POST [?dry_run=1] start a refresh (refreshapi.py, pipeline/refresh.py)
 """
 import email.utils, json, mimetypes, os, socket, subprocess, sys, threading, time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -29,6 +30,7 @@ UI = os.path.join(HERE, 'ui')
 sys.path.insert(0, HERE)                          # -I leaves the script's folder off sys.path
 import jobsapi  # noqa: E402
 import matesapi  # noqa: E402
+import refreshapi  # noqa: E402
 from engine import search_api  # noqa: E402
 mimetypes.add_type('text/javascript', '.js')
 mimetypes.add_type('image/svg+xml', '.svg')
@@ -52,6 +54,7 @@ def load_config(path):
 CFG = None
 JOBS = None           # jobsapi.Jobs, set in main()
 MATES = None          # matesapi.Mates, set in main()
+REFRESH = None        # refreshapi.Refresh, set in main()
 TAGS_LOCK = threading.Lock()
 PARTS_READY = threading.Event()
 PARTS_NOTE = {'status': 'pending'}
@@ -210,6 +213,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({'app': 'sd-browser', 'parts_check': PARTS_NOTE.get('status')})
         if path == '/api/search':
             return self.send_json(*search_api.handle(CFG['data_dir'], urlsplit(self.path).query))
+        if path == '/api/refresh':
+            return self.send_json(REFRESH.status())
         if path == '/api/tags':
             with TAGS_LOCK:
                 return self.send_json(read_tags())
@@ -239,6 +244,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_HEAD(self):
         return self.do_GET(head=True)
 
+    def do_POST(self):
+        if not self.host_ok() or not self.origin_ok():
+            return self.send_error(403)
+        u = urlsplit(self.path)
+        if u.path != '/api/refresh':
+            return self.send_error(404)
+        dry = (parse_qs(u.query).get('dry_run') or ['0'])[0] in ('1', 'true')
+        return self.send_json(*REFRESH.start(dry))
+
     def do_PUT(self):
         if not self.host_ok() or not self.origin_ok():
             return self.send_error(403)
@@ -266,7 +280,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    global CFG, JOBS, MATES
+    global CFG, JOBS, MATES, REFRESH
     args = sys.argv[1:]
     cfg = os.path.join(HERE, 'config.local.json')
     if args[:1] == ['--config'] and len(args) > 1:
@@ -277,6 +291,7 @@ def main():
     os.makedirs(CFG['data_dir'], exist_ok=True)
     JOBS = jobsapi.Jobs(CFG['data_dir'], CFG.get('source_root', ''))
     MATES = matesapi.Mates(CFG['data_dir'])
+    REFRESH = refreshapi.Refresh(CFG['python'], os.path.abspath(cfg))
     threading.Thread(target=parts_check, daemon=True).start()
     search_api.warm(CFG['data_dir'])
     ThreadingHTTPServer.allow_reuse_address = False   # on Windows, reuse would let a second copy share the port

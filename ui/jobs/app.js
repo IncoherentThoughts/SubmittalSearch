@@ -75,7 +75,7 @@
       <nav class="cell"><div class="tabs">${TABS.map(([l, h]) => `<a class="tab" href="${h}"${l === "Jobs" ? ' aria-current="page"' : ""}>${l}</a>`).join("")}<button class="tab gd-link" type="button" data-act="guide" aria-pressed="${Guide.isOpen()}" title="Search syntax and keys (?)">Guide</button></div></nav>
       <div class="cell"><div class="sbox"><span class="muted" style="display:grid">${svgI("search")}</span>
         ${Search.before()}<input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="${ph}" aria-label="${ph}" value="${esc(Search.value() ?? (S.view === "list" ? S.jf : S.tf))}">${Search.after()}<button class="ico gd-q" type="button" data-act="guide" aria-pressed="${Guide.isOpen()}" aria-label="Guide (?)" title="Guide (?)">?</button></div></div>
-      <div class="cell">${tools}${ib(isDark() ? "sun" : "moon", "theme", isDark() ? "Light mode" : "Dark mode")}</div></header>`;
+      <div class="cell">${tools}${Refresh.button()}${ib(isDark() ? "sun" : "moon", "theme", isDark() ? "Light mode" : "Dark mode")}</div></header>`;
   }
 
   /* ---------------- job list ---------------- */
@@ -108,7 +108,7 @@
   function jcard(j, big) {
     const src = thumbSrc(j);
     return `<a class="jcard${big ? " big" : ""}" href="#${j.id}" data-job="${j.id}"><span class="th">${src ? `<img loading="lazy" decoding="async" src="${src}" alt="">` : ""}</span>
-      <span class="meta"><span class="nm">${esc(j.name)}</span><span class="sub">${[j.number, j.design_engineer_initials, month(j.first_issued), `${j.sheets} sh`].filter(Boolean).map(esc).join(" · ")}</span></span>
+      <span class="meta"><span class="nm">${esc(j.name)}</span><span class="sub">${[j.number, j.design_engineer_initials, month(j.first_issued), `${j.sheets} sh`].filter(Boolean).map(esc).join(" · ")}${j.in_progress ? ' · <span class="ip">in progress</span>' : ""}</span></span>
       <span class="roll" role="button" tabindex="0" data-roll="${j.id}" title="Show another sheet" aria-label="Show another sheet">${svgI("roll")}</span></a>`;
   }
   function jrow(j) {
@@ -126,7 +126,7 @@
     const L = visibleJobs(), sh = L.reduce((a, j) => a + (j.sheets || 0), 0);
     const newest = [...JOBS].sort(SORT.new).slice(0, 5);
     return `<main class="body list"><div class="cell jobsgrid scroll" id="jobs">${jobsHTML()}</div>
-      <aside class="col">${Guide.cell() ?? `${Search.listBand() ?? `<div class="cell band pad"><div class="lab">Jobs</div><div class="stat" id="nj">${L.length}</div><div style="font-size:13px;opacity:.9" id="ns">${sh.toLocaleString()} sheets</div></div>`}
+      <aside class="col">${Guide.cell() ?? Refresh.cell() ?? `${Search.listBand() ?? `<div class="cell band pad"><div class="lab">Jobs</div><div class="stat" id="nj">${L.length}</div><div style="font-size:13px;opacity:.9" id="ns">${sh.toLocaleString()} sheets</div></div>`}
         <div class="cell pad newest"><div class="lab" style="margin-bottom:10px">Newest</div>${newest.map(j => `<button type="button" data-href="#${j.id}" class="ell">${esc(j.name)}</button>`).join("")}</div>
         <div class="cell pad grow"><div class="lab" style="margin-bottom:10px">Keys</div><div class="muted" style="font-size:13px;line-height:2"><span class="kbd">/</span> filter · <span class="kbd">Enter</span> search · <span class="kbd">n</span> <span class="kbd">N</span> hit · <span class="kbd">←</span> <span class="kbd">→</span> sheet · <span class="kbd">F</span> fullscreen · <span class="kbd">0</span> fit · <span class="kbd">T</span> sheets panel · <span class="kbd">Esc</span> up · <span class="kbd">?</span> guide</div></div>`}</aside></main>`;
   }
@@ -139,7 +139,7 @@
       const sheets = words.length ? s.sheets.filter(x => words.every(w => (x.label + " " + s.label).toLowerCase().includes(w))) : s.sheets;
       if (!sheets.length) return "";
       const open = wide || words.length || sheets.some(x => x.key === S.key) || !S.key;
-      return `<details${open ? " open" : ""}><summary><span class="ell">${esc(s.label)}</span><span class="c">${sheets.length}</span></summary>${sheets.map(x =>
+      return `<details${open ? " open" : ""}><summary><span class="ell">${esc(s.label)}</span>${s.saved ? `<span class="sv" title="Drawing last saved">${esc(s.saved)}</span>` : ""}<span class="c">${sheets.length}</span></summary>${sheets.map(x =>
         `<button class="sh${x.key === S.key ? " on" : ""}${fxKeys.has(x.key) ? " fx" : ""}" type="button" data-href="${sheetHash(S.id, x.key, S.fx)}"${x.key === S.key ? ' aria-current="true"' : ""}><span class="n">${esc(x.number || "")}</span><span>${esc(x.name || x.label)}${Search.tocBadge(x.key)}</span></button>`).join("")}</details>`;
     }).join("");
     return `<div class="toc${wide ? " tocwide" : ""}" id="toc">${secs || '<p class="empty">No sheet matches.</p>'}</div>`;
@@ -150,7 +150,7 @@
     return `<div class="cell hd pad" id="details"><div class="lab" style="margin-bottom:8px">Job</div><h2 class="dname">${esc(m.name)}</h2><dl class="kv">
       ${row("Job no.", cp(m.number))}${row("Design", esc(m.design_engineer || ""))}${row("PM", esc(m.project_manager || ""))}
       ${row("Issued", esc(m.first_issued || ""))}${m.latest_issued && m.latest_issued !== m.first_issued ? row("Latest", esc(m.latest_issued)) : ""}
-      ${row("Saved", esc(m.last_saved || ""))}${row("Sheets", String(m.sheets ?? flat(m).length))}
+      ${row("Status", m.in_progress ? "In progress" : "")}${row("Saved", esc(m.last_saved || ""))}${row("Sheets", String(m.sheets ?? flat(m).length))}
       ${x ? `<span class="sep"></span>${row("Drawing", cp(x.sec.source || x.sec.file, x.sec.file))}${row("Sheet", cp(x.name || x.label))}${row("Number", esc(x.number || ""))}${row("Saved", esc(x.sec.saved || ""))}` : ""}
       </dl>${x && !x.sec.source ? '<p class="muted" style="font-size:12px;margin:12px 0 0">Set <span class="mono">source_root</span> in the config to copy the full drawing path.</p>' : ""}</div>`;
   }
@@ -162,7 +162,7 @@
   }
   function tocBody(m) {
     return `<main class="body toc"><div class="cell scroll"><div class="ch">${ib("back", "home", "All jobs (Esc)")}<b class="ell">${esc(m.name)}</b><span class="muted mono" style="font-size:12px">${esc(m.number || "")}</span><span style="flex:1"></span><span class="muted" style="font-size:12.5px">${m.sections.length} drawings · ${flat(m).length} sheets</span></div>${tocHTML(m, true)}</div>
-      <aside class="col">${Guide.cell() ?? detailsHTML(m, null) + Search.panel()}</aside></main>`;
+      <aside class="col">${Guide.cell() ?? Refresh.cell() ?? detailsHTML(m, null) + Search.panel()}</aside></main>`;
   }
   function sheetBody(m) {
     const L = flat(m), i = L.findIndex(x => x.key === S.key), x = L[i];
@@ -171,7 +171,7 @@
       <section class="cell stagecell"><div class="ch">${ib("prev", "prev", "Previous sheet (←)", i <= 0 ? "disabled" : "")}${ib("next", "next", "Next sheet (→)", i >= L.length - 1 ? "disabled" : "")}
         <div class="t"><b class="ell">${esc(x ? x.label : "Sheet not found")}</b><span class="muted ell" style="font-size:12.5px">${x ? esc(x.sec.label) + ` · ${i + 1} / ${L.length}` : ""}</span></div>
         ${ib("minus", "zout", "Zoom out (−)")}${ib("plus", "zin", "Zoom in (+)")}${ib("fit", "fit", "Fit (0)")}${ib("full", "full", "Fullscreen (F)")}</div><div class="slot" id="slot"></div></section>
-      <aside class="col">${Guide.cell() ?? detailsHTML(m, x) + fxHTML() + Search.panel()}</aside></main>`;
+      <aside class="col">${Guide.cell() ?? Refresh.cell() ?? detailsHTML(m, x) + fxHTML() + Search.panel()}</aside></main>`;
   }
 
   /* ---------------- render ---------------- */
@@ -289,6 +289,7 @@
       case "toc": S.toc = !S.toc; store("sj-toc", S.toc); render(); break;
       case "grid": case "rows": S.grid = d.act === "grid"; store("sj-grid", S.grid); render(); break;
       case "guide": Guide.toggle(); break;   // guide (#8)
+      case "refresh": Refresh.toggle(); break;   // refresh (#9)
       case "fxclose": go(sheetHash(S.id, S.key, null)); break;
       case "theme": {
         const dk = !isDark(); document.documentElement.classList.toggle("dark", dk);
@@ -350,6 +351,12 @@
     try { JOBS = await getJSON("/api/jobs"); } catch (e) { ERR = "Could not load the job list: " + (e.message || e); }
     JBY = Object.fromEntries(JOBS.map(j => [j.id, j]));
     Guide.init({ render });
+    Refresh.init({ render, esc, async reload() {      // refresh (#9): the rebuilt list and manifests
+      try { JOBS = await getJSON("/api/jobs"); JBY = Object.fromEntries(JOBS.map(j => [j.id, j])); } catch (_) {}
+      for (const k of Object.keys(MAN)) delete MAN[k];
+      if (S.id && JBY[S.id]) { view.url = null; try { await manifest(S.id); } catch (_) {} }
+      render();
+    } });
     Search.init({ S, go, sheetHash, render, view, man, flat, jcard, jrow, esc, get JBY() { return JBY; } });
     route();
   })();

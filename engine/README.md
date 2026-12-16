@@ -15,6 +15,9 @@ python -I engine/build_synonyms.py   # <library>/synonyms/synonyms.json (seed) +
 python -I -m unittest discover -s tests
 ```
 
+`build_index.py --job <name>` / `build_mates.py --job <name>` redo only those jobs (refresh uses this): the index
+copies every other job's shapes from the last `index.json`, the mates report keeps the other jobs' rows.
+
 Try a query: `python -I engine/search.py "\"HPC\" + RIB" --scope all --together job`.
 
 ## Which sheets

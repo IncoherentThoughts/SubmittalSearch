@@ -1,6 +1,7 @@
 """Build the search index: every text-bearing shape of every sheet, with its sheet / section / job and box.
 
-usage: python -I engine/build_index.py      (paths from config.local.json)
+usage: python -I engine/build_index.py [--job <name> ...]   (paths from config.local.json; --job: only those jobs
+       are read again, the rest is copied from the last index)
 out:   <library>/search/index.json, <library>/search/report.md
 
 Text and boxes come from the raw Visio SVG renders (engine/svgtext.py), so the index holds exactly what the sheet
@@ -19,14 +20,40 @@ from engine import config, sheets, svgtext  # noqa: E402
 VERSION = 1
 
 
-def build(cfg, log=print):
+def reuse(old, old_shapes, shapes):
+    """Append a job of a previous index to shapes as it was, its [a, b) ranges moved to the new place. -> job"""
+    a, b = old['s']
+    d = len(shapes) - a
+    shapes.extend(old_shapes[a:b])
+
+    def move(x):
+        return dict(x, s=[x['s'][0] + d, x['s'][1] + d])
+    return dict(move(old), sections=[dict(move(sec), sheets=[move(sh) for sh in sec['sheets']])
+                                     for sec in old['sections']])
+
+
+def build(cfg, log=print, only=None, prev=None):
+    """only = job names to read again from their renders; every other job is copied from prev (the last index)
+    when prev has it. Default: read every job."""
     t0 = time.perf_counter()
     H = cfg['sd_history']
     shapes, jobs, missing = [], [], []
-    stats = dict(jobs=0, sheets=0, shapes=0, pictures=0, missing=0, library_jobs=0, render_jobs=0)
+    stats = dict(jobs=0, sheets=0, shapes=0, pictures=0, missing=0, library_jobs=0, render_jobs=0, reused_jobs=0)
+    old = {j['id']: j for j in (prev or {}).get('jobs', [])} if only is not None else {}
     for job in sheets.all_jobs(cfg):
         stats['jobs'] += 1
         stats[job['source'] + '_jobs'] += 1
+        if only is not None and job['name'] not in only and job['id'] in old:
+            j = reuse(old[job['id']], prev['shapes'], shapes)
+            for sec in j['sections']:
+                for sh in sec['sheets']:
+                    stats['sheets'] += 1
+                    stats['pictures'] += sh.get('pictures', 0)
+                    if sh.get('missing'):
+                        missing.append((j['name'], sec['file'], sh['page_id']))
+            jobs.append(j)
+            stats['reused_jobs'] += 1
+            continue
         ja = len(shapes)
         for sec in job['sections']:
             sa = len(shapes)
@@ -61,9 +88,17 @@ def build(cfg, log=print):
                 jobs=jobs, shapes=shapes), missing
 
 
-def main():
-    cfg = config.load()
-    idx, missing = build(cfg)
+def load_prev(cfg):
+    p = os.path.join(cfg['library'], 'search', 'index.json')
+    try:
+        with open(p, encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def write(cfg, idx, missing):
+    """index.json (atomic, so the server's reload never sees half a file) + report.md"""
     d = config.out_dir(cfg, 'search')
     tmp = os.path.join(d, 'index.json.tmp')
     with open(tmp, 'w', encoding='utf-8') as f:
@@ -75,7 +110,18 @@ def main():
     rep += ['', f'## Sheets without a raw render ({len(missing)})', '']
     rep += [f'- {j} / {f} / page {p}' for j, f, p in missing]
     open(os.path.join(d, 'report.md'), 'w', encoding='utf-8').write('\n'.join(rep) + '\n')
-    print('wrote', os.path.join(d, 'index.json'), round(os.path.getsize(os.path.join(d, 'index.json')) / 1e6, 1), 'MB')
+    return os.path.join(d, 'index.json')
+
+
+def main():
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--job', action='append', default=None, help='read only this job again; keep the rest as indexed')
+    a = ap.parse_args()
+    cfg = config.load()
+    idx, missing = build(cfg, only=set(a.job) if a.job else None, prev=load_prev(cfg) if a.job else None)
+    p = write(cfg, idx, missing)
+    print('wrote', p, round(os.path.getsize(p) / 1e6, 1), 'MB')
 
 
 if __name__ == '__main__':
