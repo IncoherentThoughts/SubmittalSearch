@@ -5,6 +5,7 @@
  *   await v.load(url)           fetch + show one sheet (only that sheet); resolves false if it failed or was superseded
  *   v.fit(anim)  v.zoomTo([x,y,w,h], frac)  v.zoomBy(f)  v.fullscreen()
  *                               zoomTo, zoomBy and fit(true) ease to the new view (--t-zoom); wheel, drag and pinch follow at once
+ *                               wheel scrolls, Shift+wheel scrolls sideways, Ctrl+wheel zooms (as in Visio); a left drag pans
  *   v.boxes(list, name, keep)   outline boxes around sheet-unit boxes: {b:[x,y,w,h], cls, color, pad, dash}
  *                               keep: the same boxes already drawn stay as they are (a re-render doesn't pulse them again)
  *   v.veil(list, strength)      dim everything outside the given boxes under the page colour (search hits)
@@ -263,10 +264,18 @@
       window.addEventListener("blur", () => sel(false));
       el.addEventListener("pointerenter", e => sel(e.shiftKey));
       el.addEventListener("dragstart", e => e.preventDefault());
+      /* Wheel, as in Visio: the wheel scrolls up / down, Shift+wheel scrolls sideways, Ctrl+wheel zooms at the
+       * pointer (a touchpad pinch arrives as Ctrl+wheel too). Ctrl+wheel never zooms the browser page here. */
       el.addEventListener("wheel", e => {
         e.preventDefault(); this._takeFocus();
-        const r = el.getBoundingClientRect(), dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
-        this.zoomAt(Math.exp(-dy * 0.0015), e.clientX - r.left, e.clientY - r.top);
+        const u = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1, dx = e.deltaX * u, dy = e.deltaY * u;
+        if (e.ctrlKey || e.metaKey) {
+          const r = el.getBoundingClientRect();
+          this.zoomAt(Math.exp(-(dy || dx) * 0.0015), e.clientX - r.left, e.clientY - r.top);
+          return;
+        }
+        if (e.shiftKey && !dx) { this.x -= dy; } else { this.x -= dx; this.y -= dy; }   // Shift+wheel: some browsers send it as deltaY
+        this._apply();
       }, { passive: false });
       el.addEventListener("pointerdown", e => {
         if (e.button === 2 && e.pointerType === "mouse" && !pts.size) {

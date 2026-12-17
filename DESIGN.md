@@ -42,6 +42,9 @@ at build time from sheets outside 01 Submittal, then fixed; a card action re-rol
 - Clicking a sheet loads **only that sheet**; the TOC docks to a collapsible left panel with the current sheet
   highlighted. Center: the sheet with pan / zoom (fullscreen available). Right panel: job details and search results.
 - ← / → (keys and buttons) go to the previous / next sheet, crossing section boundaries.
+- Navigation as in Visio (2026-12-17): the wheel scrolls up / down, Shift+wheel scrolls sideways, Ctrl+wheel zooms
+  at the pointer; a left drag still pans. PgDn / PgUp go to the next / previous sheet, alongside → / ←. Not
+  Visio's Ctrl+PgDn / Ctrl+PgUp or Ctrl+Shift+W: the browser keeps those (switch tab, close the window).
 - Details panel: click-to-copy (no toast) for the job number and the folder the source drawing is in (not the file), to open it in Visio by hand (Q20).
   The sheet name is plain text.
   No "open in Visio" button.
