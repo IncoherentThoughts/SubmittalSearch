@@ -4,6 +4,8 @@
  *             …/fx/<shape type>/<n>     the same, with field example n's highlight boxes and wiring
  *             #fx/<shape type>/<n>      a field example, resolved to its job and first sheet
  *             <n> = c<job>.<sheet>      instead of an example: that sheet of the type's Every job list, every placement boxed
+ *             …/shape/<master name>     a sheet with every placement of that stencil master boxed (the Shapes tab's "In past
+ *                                       jobs" list links here); it rides along to the job's other sheets, Esc goes back to Shapes
  * While a field example is open the header shows the Field examples tab, and going up (Esc, back) returns to it.
  * Shape panel (right column, sheet view): click a shape on the drawing for its stencil master name (click to copy) and a
  * link to its Shapes page (and its Field examples card when it has one); with nothing picked it shows the open example's type.
@@ -16,7 +18,7 @@
 
   /* ---------------- state ---------------- */
   const FOLD = store("sj-fold") || {};   // right column sections folded to their header: job, shape (#40)
-  const S = { view: "list", id: null, key: null, fx: null, jf: "", tf: "", sort: store("sj-sort") || "new",
+  const S = { view: "list", id: null, key: null, fx: null, sh: null, jf: "", tf: "", sort: store("sj-sort") || "new",
     grid: store("sj-grid") !== false, toc: store("sj-toc") !== false };
   let JOBS = [], JBY = {}, ERR = "";
   const MAN = {};                       // id -> manifest (or a promise of it)
@@ -35,10 +37,15 @@
   const man = () => (S.id && MAN[S.id] && !(MAN[S.id] instanceof Promise) ? MAN[S.id] : null);
   const flat = m => m.sections.flatMap((s, si) => s.sheets.map(x => ({ ...x, si, sec: s })));
   const secTok = (s, i) => (s.label.match(/^(\d+)/) || [])[1] || String(i + 1);
-  function sheetHash(id, key, fx) {
+  function sheetHash(id, key, fx, sh = id === S.id ? S.sh : null) {
     const m = MAN[id]; let tok = "0";
     if (m && !(m instanceof Promise)) { const x = flat(m).find(x => x.key === key); if (x) tok = secTok(x.sec, x.si); }
-    return `#${id}/${tok}/${key}` + (fx ? `/fx/${encodeURIComponent(fx.m)}/${fx.ex}` : "");
+    return `#${id}/${tok}/${key}` + (fx ? `/fx/${encodeURIComponent(fx.m)}/${fx.ex}` : sh ? `/shape/${encodeURIComponent(sh)}` : "");
+  }
+  // shape ids on this sheet whose master is S.sh (names compared as the server does: case and outer spaces ignored)
+  function placedIds() {
+    const d = SHP[S.id], recs = S.sh && d && !(d instanceof Promise) ? (d.sheets || {})[S.key] || {} : {}, n = (S.sh || "").trim().toLowerCase();
+    return Object.keys(recs).filter(id => (recs[id] || "").trim().toLowerCase() === n);
   }
   const go = h => { if (location.hash !== h) location.hash = h; else route(); };
   function shapeNames(id) {
@@ -56,7 +63,7 @@
           .map(([k, l]) => `<option value="${k}"${S.sort === k ? " selected" : ""}>${l}</option>`).join("")}</select>
          <span class="pill"><button type="button" data-act="grid" aria-pressed="${S.grid}" title="Grid" aria-label="Grid">${svgI("grid")}</button><button type="button" data-act="rows" aria-pressed="${!S.grid}" title="List" aria-label="List">${svgI("list")}</button></span>`
       : S.view === "sheet" ? ib("toc", "toc", "Sheets panel (T)", `aria-pressed="${S.toc}"`) : "";
-    return Shell.header({ tab: S.fx && S.view === "sheet" ? "Field examples" : "Jobs", home: { href: "#", label: "All jobs" },
+    return Shell.header({ tab: S.fx && S.view === "sheet" ? "Field examples" : S.sh && S.view === "sheet" ? "Shapes" : "Jobs", home: { href: "#", label: "All jobs" },
       nav: `<button class="tab gd-link" type="button" data-act="guide" aria-pressed="${Guide.isOpen()}" title="Search syntax and keys (?)">Guide</button>`,
       search: `${Search.before()}<input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="${ph}" aria-label="${ph}" value="${esc(S.view === "list" ? Search.value() ?? S.jf : Shell.sq())}">${Search.after()}<button class="ico gd-q" type="button" data-act="guide" aria-pressed="${Guide.isOpen()}" aria-label="Guide (?)" title="Guide (?)">?</button>`,
       tools: tools + Refresh.button() });
@@ -164,13 +171,18 @@
       name = names ? ((names.sheets || {})[S.key] || {})[pk.sid] || "" : "";
       if (!name) body = `<p class="shnote">${d === null ? "Shape names not built yet (engine/build_shapes.py)." : d instanceof Promise ? "Loading…" : "Not a stencil shape (drawn by hand, or a plain group)."}</p>`;
     } else if (f) { name = f.m; sub = f.kind === "cite" ? `${f.page} · every ${f.m} boxed` : `field example · ${f.tag || "untagged"} · ${f.page}`; }
+    else if (S.sh) {
+      name = S.sh;
+      const n = placedIds().length;
+      sub = !names ? "" : n ? `${n === 1 ? "1 placement" : n + " placements"} boxed on this sheet` : "none on this sheet";
+    }
     else body = `<p class="shnote">Click a shape on the drawing for its name.</p>`;
     if (name) {
       const fx = (f && f.m === name) || (names && (names.fx || []).includes(name));
       body = `<div class="shname">${cp(name.trim())}</div>${sub ? `<div class="fxsub">${esc(sub)}</div>` : ""}
         <p class="shlinks"><a class="lnk" href="/#shape/${encodeURIComponent(name.trim())}">Shape page</a>${fx ? `<a class="lnk" href="/#fx/${Shell.fxSlug(name)}">Field examples</a>` : ""}</p>`;
     }
-    return `<div class="cell band pad shcell${FOLD.shape ? " folded" : ""}" id="shapecell">${foldHd("shape", "Shape", f ? ib("x", "fxclose", "Close the example") : "")}<div class="shbody">${body}</div></div>`;
+    return `<div class="cell band pad shcell${FOLD.shape ? " folded" : ""}" id="shapecell">${foldHd("shape", "Shape", f ? ib("x", "fxclose", "Close the example") : S.sh ? ib("x", "shclose", "Stop boxing this shape") : "")}<div class="shbody">${body}</div></div>`;
   }
   // a field example (#3) or one sheet of the type's Every job list (#40): its wiring. The type's other examples and sheets
   // stay on the Field examples tab, not beside the drawing; the TOC marks the example's sheets.
@@ -263,7 +275,8 @@
     drawFx();
     paintPick();
     Search.paint();
-    if (!(S.id in SHP)) shapeNames(S.id).then(() => { if (S.key === key) paintShape(); });
+    if (!(S.id in SHP) || SHP[S.id] instanceof Promise) shapeNames(S.id).then(() => { if (S.key === key) { paintShape(); drawPlaced(); } });
+    else drawPlaced();
     if (window.Mates) Mates.sheet(S.id, key);
   }
   function drawFx() {
@@ -282,6 +295,21 @@
     if (fo && fxZoomed !== zk) { fxZoomed = zk; view.zoomTo(fo, 0.5); }
   }
   let fxZoomed = "";
+  // …/shape/<name>: every placement of that master on this sheet boxed; the view goes to them once per sheet
+  function drawPlaced() {
+    view.clear("placed");
+    if (!S.sh || !view.svg || S.view !== "sheet") return;
+    const col = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+    const bx = placedIds().map(id => ({ b: view.shapeBox(id), color: col, pad: 5 })).filter(x => x.b);
+    view.boxes(bx, "placed", true);
+    const zk = S.id + "/" + S.key + "/" + S.sh;
+    if (bx.length && plZoomed !== zk) {
+      plZoomed = zk;
+      const x0 = Math.min(...bx.map(x => x.b[0])), y0 = Math.min(...bx.map(x => x.b[1]));
+      view.zoomTo([x0, y0, Math.max(...bx.map(x => x.b[0] + x.b[2])) - x0, Math.max(...bx.map(x => x.b[1] + x.b[3])) - y0], 0.5);
+    }
+  }
+  let plZoomed = "";
 
   /* ---------------- routing ---------------- */
   async function route() {
@@ -305,6 +333,7 @@
     }
     if (S.id !== p[0]) { S.tf = ""; view.url = null; }
     if (S.id !== p[0] || S.key !== (p[2] || null)) PICK = null;
+    S.sh = p[3] === "shape" && p[4] && p[2] ? p[4] : null;
     S.id = p[0]; S.key = p[2] || null; S.view = S.key ? "sheet" : "toc";
     if (p[3] === "fx" && p[4]) {
       const ex = p[5] || "0";
@@ -323,6 +352,7 @@
   // up one level: sheet → contents → all jobs; a field example's sheet goes back to its card on Field examples
   function up() {
     if (S.view === "sheet" && S.fx) { location.href = "/#fx/" + Shell.fxSlug(S.fx.m); return; }
+    if (S.view === "sheet" && S.sh) { location.href = "/#shape/" + encodeURIComponent(S.sh.trim()); return; }
     go(S.view === "sheet" ? "#" + S.id : "#");
   }
 
@@ -361,6 +391,7 @@
       case "review": Review.toggle(); break;   // synonym review (#5)
       case "refresh": Refresh.toggle(); break;   // refresh (#9)
       case "fxclose": go(sheetHash(S.id, S.key, null)); break;
+      case "shclose": go(sheetHash(S.id, S.key, null, null)); break;
       case "fold": fold(t); break;
     }
   });

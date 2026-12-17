@@ -7,6 +7,8 @@
  *   Shapes.card(s, ks, hl, here, nolink)  a shape card. On the Shapes tab a click shows it in the right panel; elsewhere (Parts
  *                                         shows them in a part's details) the click opens the same details inside the card
  *   Shapes.details(s, ks, here, nolink)   the details HTML: path(s) with click-to-copy, open-stencil links, tags, part link
+ * The picked shape's panel also lists its placements in past jobs (/api/jobs/placed): a thumbnail cropped to the shape per
+ * sheet; a click opens that sheet in Jobs with every placement boxed (/jobs/#<job>/<section>/<sheet>/shape/<name>).
  *   Shapes.hilite(text, terms)            escape text, marking the terms */
 (function () {
   "use strict";
@@ -82,9 +84,44 @@
   function side() {
     const x = pick && REG.find(r => sid(r.s) === pick && !r.nolink);
     const det = x ? `<div class="cell hd pad shdet"><div style="display:flex;align-items:center;gap:6px"><span class="lab" style="flex:1">Shape</span>${ib("x", "shunpick", "Close")}</div>
-        <h2 class="dname">${esc(x.s[0])}</h2>${details(x.s, x.ks, x.here)}</div>`
+        <h2 class="dname">${esc(x.s[0])}</h2>${details(x.s, x.ks, x.here)}</div>${placedCell(x.s[0])}`
       : REG.length ? `<div class="cell pad"><p class="muted" style="margin:0;font-size:13px">Pick a shape for its path, tags and part.</p></div>` : "";
     $("#shSide").innerHTML = x ? det + ctx : ctx + det;   // the picked shape on top, like the Jobs details cell
+  }
+
+  /* ---------------- placements in past jobs (right panel) ---------------- */
+  const PLACED = {};             // master name -> /api/jobs/placed result (or its promise; null: failed)
+  const PL_FIRST = 8;            // sheets shown before "Show all"
+  let plAll = "";                // the name whose full list is open
+  function placed(name) {
+    if (!(name in PLACED)) PLACED[name] = fetch("/api/jobs/placed?m=" + encodeURIComponent(name)).then(r => r.ok ? r.json() : null, () => null)
+      .then(d => { PLACED[name] = d; const c = $("#shPlaced"); if (c && c.dataset.m === name) c.outerHTML = placedCell(name); return d; });
+    return PLACED[name];
+  }
+  // the thumbnail: the sheet's SVG with its view cropped round the first placement (SVG view fragment), 17:11 like Jobs' thumbs
+  function crop(r) {
+    const W = (+r.w || 17) * 72, H = (+r.h || 11) * 72, b = r.box;
+    if (!b) return [0, 0, W, H];
+    const pad = Math.max(36, 0.45 * Math.max(b[2], b[3]));
+    let w = b[2] + 2 * pad, h = b[3] + 2 * pad;
+    if (w / h < 17 / 11) w = h * 17 / 11; else h = w * 11 / 17;
+    if (w > W) { w = W; h = W * 11 / 17; } if (h > H) { h = H; w = H * 17 / 11; }
+    const cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2;
+    const x = Math.min(Math.max(cx - w / 2, 0), W - w), y = Math.min(Math.max(cy - h / 2, 0), H - h);
+    return [x, y, w, h].map(v => Math.round(v * 10) / 10);
+  }
+  const jobsHref = (r, name) => `/jobs/#${r.job_id}/${encodeURIComponent(r.tok)}/${r.key}/shape/${encodeURIComponent(name)}`;
+  function placedCell(name) {
+    const d = placed(name), wrap = body => `<div class="cell pad shplaced" id="shPlaced" data-m="${esc(name)}"><div class="ch"><b>In past jobs</b><span class="muted">${d && !(d instanceof Promise) && d.sheets.length ? d.sheets.length : ""}</span></div>${body}</div>`;
+    if (d instanceof Promise) return wrap(`<p class="plnote">Loading…</p>`);
+    if (!d) return wrap(`<p class="plnote">Could not load the placements.</p>`);
+    if (!d.sheets.length) return wrap(`<p class="plnote">Not placed on any sheet in the job library.</p>`);
+    const all = plAll === name, L = all ? d.sheets : d.sheets.slice(0, PL_FIRST);
+    return wrap(`<p class="plnote">${plural(d.n, "placement")} on ${plural(d.sheets.length, "sheet")} in ${plural(d.jobs, "job")}, newest first. A sheet opens in Jobs with each one boxed.</p>
+      <div class="exs">${L.map(r => `<a class="ex" href="${jobsHref(r, d.m)}" title="Open this sheet in Jobs, ${esc(d.m)} boxed">
+        <span class="zm"><img loading="lazy" decoding="async" src="/jobs-data/${r.job_id}/${r.svg}#svgView(viewBox(${crop(r).join(",")}))" alt=""></span>
+        <span class="em"><b>${esc(r.label)}</b><span>${esc(r.job)}${r.ids.length > 1 ? ` · ×${r.ids.length}` : ""}</span></span></a>`).join("")}</div>
+      ${d.sheets.length > PL_FIRST ? `<button class="lnk plmore" type="button" data-act="plall">${all ? "Show fewer" : `Show all ${d.sheets.length} sheets`}</button>` : ""}`);
   }
   function select(i) {
     const x = REG[i]; if (!x) return;
@@ -152,7 +189,7 @@
     const head = `<h1 class="ell">${list.length ? `${plural(list.length, "shape")} match “${esc(q)}”` : `No shapes match “${esc(q)}”`}</h1>`;
     const body = list.length ? `<div class="grid">${shown.map(g => card(g.s, g.ks, terms)).join("")}</div>`
       : `<p class="empty">Try a part number fragment (ZN2, 24V), a maker, or fewer words.${sd ? " Or turn off <b>SystemDraw only</b>." : ""}</p>`;
-    paint(head, body, band("Matches", list.length.toLocaleString(), list.length ? `${plural(hits.length, "placement")} across stencil copies` : "shapes",
+    paint(head, body, band("Matches", list.length.toLocaleString(), list.length ? `in ${hits.length.toLocaleString()} stencil cop${hits.length === 1 ? "y" : "ies"}` : "shapes",
       list.length > shown.length ? `<p class="shnote">First ${shown.length} shown; add a word to narrow it.</p>` : ""));
   }
 
@@ -217,6 +254,7 @@
     $("#sdOnly").addEventListener("change", () => { renderNav(); try { localStorage.setItem("sf-sd", sdOnly() ? "1" : "0"); } catch (e) {} });
     document.addEventListener("click", e => {
       const g = e.target.closest("[data-go]"); if (g) { go(g.dataset.go); return; }
+      if (e.target.closest("[data-act=plall]")) { const c = $("#shPlaced"); if (c) { plAll = plAll === c.dataset.m ? "" : c.dataset.m; c.outerHTML = placedCell(c.dataset.m); } return; }
       if (e.target.closest("[data-act=shunpick]")) { pick = null; $$("#main .card.on").forEach(c => { c.classList.remove("on"); c.querySelector(".hit").setAttribute("aria-pressed", false); }); side(); return; }
       const b = e.target.closest(".hit[data-ci]"); if (!b) return;
       if (App.tab === "shapes" && b.closest("#main") && !b.closest(".pdetail")) { select(+b.dataset.ci); return; }
