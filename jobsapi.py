@@ -2,8 +2,8 @@
 
 Routes (dispatched from server.py; JSON unless noted)
   /api/jobs                   the job list: <data_dir>/jobs/index.json as built, newest first
-  /api/jobs/<id>              one job's manifest, each section with `source` (the drawing's path under
-                              config `source_root`, for click-to-copy; '' when that is not set)
+  /api/jobs/<id>              one job's manifest, each section with `source` (the folder the drawing is in,
+                              under config `source_root`, for click-to-copy; '' when that is not set)
   /api/jobs/<id>/shapes       {id, sheets: {<sheet key>: {<shape id>: master name}}, fx: [names with a Field examples
                               card]} for the viewer's Shape panel (built by engine/build_shapes.py)
   /api/jobs/placed?m=         every placement of stencil master m in the library, newest job first: {m, n, jobs, sheets:
@@ -139,11 +139,12 @@ class Jobs:
         return out
 
     def source_path(self, job_name, file):
-        """Where the drawing lives (a string to copy; never opened). Empty without `source_root`."""
+        """The folder the drawing lives in, without the file name (a string to copy; never opened).
+        Empty without `source_root`."""
         if not self.source_root or not job_name or not file:
             return ''
         sep = '\\' if '\\' in self.source_root or re.match(r'^[A-Za-z]:', self.source_root) else '/'
-        return self.source_root.rstrip('\\/') + sep + job_name + sep + file
+        return self.source_root.rstrip('\\/') + sep + job_name
 
     def data_file(self, rel):
         """<data_dir>/jobs/<id>/<file> for a sheet SVG or thumbnail; None for anything else."""

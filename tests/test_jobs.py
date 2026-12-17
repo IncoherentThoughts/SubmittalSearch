@@ -53,7 +53,7 @@ class JobsApiTest(unittest.TestCase):
 
     def test_manifest_source_paths(self):
         m = self.j.manifest(JID)
-        self.assertEqual(m['sections'][1]['source'], 'C:\\Drawings\\Projects\\Job A\\02 - Plant.vsdx')
+        self.assertEqual(m['sections'][1]['source'], 'C:\\Drawings\\Projects\\Job A')
         self.assertNotIn('source', MANIFEST['sections'][1])          # cache is not mutated
 
     def test_no_source_root(self):
