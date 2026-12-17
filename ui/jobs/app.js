@@ -140,7 +140,7 @@
     return `<div class="jgrid">${L.map((j, i) => jcard(j, i === 0 && !S.jf.trim() && S.sort === "new")).join("")}</div>`;
   }
   const KEYS = [[["/"], "filter"], [["Enter"], "search"], [["n", "N"], "next / previous hit"], [["Ctrl+F"], "search in a job"], [["←", "→", "PgUp", "PgDn"], "previous / next sheet"],
-    [["F"], "fullscreen"], [["0"], "fit"], [["G"], "grid lines"], [["T"], "sheets panel"], [["Esc"], "up"], [["?"], "guide"]];
+    [["F"], "fullscreen"], [["0"], "fit"], [["G"], "grid lines"], [["Z"], "wheel zoom"], [["T"], "sheets panel"], [["Esc"], "up"], [["?"], "guide"]];
   function listBody() {
     const L = visibleJobs(), sh = L.reduce((a, j) => a + (j.sheets || 0), 0);
     const newest = [...JOBS].sort(SORT.new).slice(0, 5);
@@ -248,7 +248,7 @@
       <nav class="cell scroll toccell" aria-label="Sheets"><div class="ch">${ib("back", "jobtoc", "Contents (Esc)")}<b class="ell">${esc(m.name)}</b></div>${tocHTML(m, false)}</nav>
       <section class="cell stagecell"><div class="ch">${ib("prev", "prev", "Previous sheet (←)", i <= 0 ? "disabled" : "")}${ib("next", "next", "Next sheet (→)", i >= L.length - 1 ? "disabled" : "")}
         <div class="t"><b class="ell">${esc(x ? x.label : "Sheet not found")}</b><span class="muted ell" style="font-size:12.5px">${x ? esc(x.sec.label) + ` · ${i + 1} / ${L.length}` : ""}</span></div>
-        ${ib("lines", "vgrid", "Grid lines (G)", `aria-pressed="${SheetView.grid()}"`)}${ib("minus", "zout", "Zoom out (−)")}${ib("plus", "zin", "Zoom in (+)")}${ib("fit", "fit", "Fit (0)")}${ib("full", "full", "Fullscreen (F)")}</div><div class="slot" id="slot"></div></section>
+        ${ib("lines", "vgrid", "Grid lines (G)", `aria-pressed="${SheetView.grid()}"`)}${ib("wheel", "wzoom", "Wheel zooms (Z); off: Ctrl+wheel zooms", `aria-pressed="${SheetView.wheelZoom()}"`)}${ib("minus", "zout", "Zoom out (−)")}${ib("plus", "zin", "Zoom in (+)")}${ib("fit", "fit", "Fit (0)")}${ib("full", "full", "Fullscreen (F)")}</div><div class="slot" id="slot"></div></section>
       <aside class="col">${Review.cell() ?? Guide.cell() ?? Refresh.cell() ?? Search.panel() + detailsHTML(m, x) + shapeHTML() + fh}</aside></main>`;
   }
 
@@ -421,6 +421,7 @@
       case "zout": view.zoomBy(0.8); break;
       case "full": view.fullscreen(); break;
       case "vgrid": SheetView.setGrid(!SheetView.grid()); break;   // one setting for every sheet
+      case "wzoom": SheetView.setWheelZoom(!SheetView.wheelZoom()); break;   // likewise
       case "toc": toggleToc(); break;
       case "grid": case "rows": S.grid = d.act === "grid"; store("sj-grid", S.grid); render(); break;
       case "guide": Guide.toggle(); break;   // guide (#8)
@@ -485,6 +486,7 @@
     else if (e.key === "-") view.zoomBy(0.8);
     else if (e.key === "t" || e.key === "T") toggleToc();
     else if (e.key === "g" || e.key === "G") SheetView.setGrid(!SheetView.grid());
+    else if (e.key === "z" || e.key === "Z") SheetView.setWheelZoom(!SheetView.wheelZoom());
   });
   window.addEventListener("hashchange", route);
 

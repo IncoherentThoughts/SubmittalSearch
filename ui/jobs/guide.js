@@ -65,9 +65,10 @@
         ${key(`${k("0")}`, "fit the sheet")}
         ${key(`${k("F")}`, "fullscreen")}
         ${key(`${k("G")}`, "grid lines on / off, on every sheet (as SystemDraw's grid in Visio)")}
+        ${key(`${k("Z")}`, "wheel zooms / wheel scrolls (as in Visio), on every sheet")}
         ${key(`${k("T")}`, "show / hide the sheets panel")}
         ${key(`${k("Esc")}`, "up: sheet → contents → all jobs (a field example: back to Field examples); on all jobs, clear the search")}
-        <p class="gd-p gd-note">As in Visio: wheel scrolls up / down, Shift+wheel scrolls sideways, Ctrl+wheel zooms. Drag to pan, double-click to zoom in or fit. Hold Shift to select text: Shift+drag, or Shift+double-click a word.</p>`)}
+        <p class="gd-p gd-note">The wheel zooms and Shift+wheel scrolls sideways. With wheel zoom off (Z), as in Visio: the wheel scrolls up / down and Ctrl+wheel zooms. Drag to pan, double-click to zoom in or fit. Hold Shift to select text: Shift+drag, or Shift+double-click a word.</p>`)}
       ${sec("Cable mates", `
         <p class="gd-p">Click a cable end to see where its mate is.</p>
         ${key(`${k("M")}`, "go to the mate")}

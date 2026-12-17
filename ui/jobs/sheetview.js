@@ -5,7 +5,8 @@
  *   await v.load(url)           fetch + show one sheet (only that sheet); resolves false if it failed or was superseded
  *   v.fit(anim)  v.zoomTo([x,y,w,h], frac)  v.zoomBy(f)  v.fullscreen()
  *                               zoomTo, zoomBy and fit(true) ease to the new view (--t-zoom); wheel, drag and pinch follow at once
- *                               wheel scrolls, Shift+wheel scrolls sideways, Ctrl+wheel zooms (as in Visio); a left drag pans
+ *                               wheel zooms, Shift+wheel scrolls sideways, Ctrl+wheel zooms; a left drag pans
+ *                               (wheel zoom off: the wheel scrolls up / down, as in Visio)
  *   v.boxes(list, name, keep)   outline boxes around sheet-unit boxes: {b:[x,y,w,h], cls, color, pad, dash}
  *                               keep: the same boxes already drawn stay as they are (a re-render doesn't pulse them again)
  *   v.veil(list, strength)      dim everything outside the given boxes under the page colour (search hits)
@@ -17,6 +18,7 @@
  *   v.toSheet(clientX, clientY) a pointer position in sheet units
  * Grid lines: SystemDraw's on-screen grid, drawn under the sheet on a canvas (see _grid). One setting for every view:
  *   SheetView.grid() / SheetView.setGrid(on)   on by default; kept in localStorage, so it holds on every sheet and tab
+ * Wheel zoom: SheetView.wheelZoom() / SheetView.setWheelZoom(on), the same way (on by default)
  * Pointer: a left click calls opts.onShapeClick(hit, e) (Shift+click without moving too: e.shiftKey); a right drag
  * draws a box and calls opts.onMarquee([x,y,w,h] in sheet units, e); a right click without moving calls
  * opts.onMenu(hit, e). The browser's own context menu never shows on the stage.
@@ -35,7 +37,19 @@
     for (const v of VIEWS) v._grid();
     for (const b of document.querySelectorAll('[data-act="vgrid"]')) b.setAttribute("aria-pressed", String(on));
   };
-  window.addEventListener("storage", e => { if (e.key === GRID_KEY) showGrid(readGrid()); });   // turned on / off in another tab
+  /* Wheel zoom: on (the default), the plain wheel zooms at the pointer and Shift+wheel scrolls sideways; off, the wheel
+   * scrolls as in Visio. Ctrl+wheel zooms either way (a touchpad pinch arrives as Ctrl+wheel). One setting, like the grid. */
+  const WZ_KEY = "sj-wheelzoom";
+  const readWZ = () => { try { return JSON.parse(localStorage.getItem(WZ_KEY)) !== false; } catch (_) { return true; } };
+  let WZ = readWZ();
+  const showWZ = on => {
+    WZ = on;
+    for (const b of document.querySelectorAll('[data-act="wzoom"]')) b.setAttribute("aria-pressed", String(on));
+  };
+  window.addEventListener("storage", e => {   // turned on / off in another tab
+    if (e.key === GRID_KEY) showGrid(readGrid());
+    else if (e.key === WZ_KEY) showWZ(readWZ());
+  });
 
   class SheetView {
     constructor(host, opts = {}) {
@@ -264,12 +278,13 @@
       window.addEventListener("blur", () => sel(false));
       el.addEventListener("pointerenter", e => sel(e.shiftKey));
       el.addEventListener("dragstart", e => e.preventDefault());
-      /* Wheel, as in Visio: the wheel scrolls up / down, Shift+wheel scrolls sideways, Ctrl+wheel zooms at the
-       * pointer (a touchpad pinch arrives as Ctrl+wheel too). Ctrl+wheel never zooms the browser page here. */
+      /* Wheel: with wheel zoom on (SheetView.wheelZoom), the wheel zooms at the pointer and Shift+wheel scrolls
+       * sideways; off, as in Visio, the wheel scrolls up / down and Shift+wheel sideways. Ctrl+wheel zooms at the
+       * pointer either way (a touchpad pinch arrives as Ctrl+wheel too) and never zooms the browser page here. */
       el.addEventListener("wheel", e => {
         e.preventDefault(); this._takeFocus();
         const u = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1, dx = e.deltaX * u, dy = e.deltaY * u;
-        if (e.ctrlKey || e.metaKey) {
+        if (e.ctrlKey || e.metaKey || (WZ && !e.shiftKey && Math.abs(dy) >= Math.abs(dx))) {
           const r = el.getBoundingClientRect();
           this.zoomAt(Math.exp(-(dy || dx) * 0.0015), e.clientX - r.left, e.clientY - r.top);
           return;
@@ -365,5 +380,7 @@
   }
   SheetView.grid = () => GRID;
   SheetView.setGrid = on => { on = !!on; try { localStorage.setItem(GRID_KEY, JSON.stringify(on)); } catch (_) {} showGrid(on); };
+  SheetView.wheelZoom = () => WZ;
+  SheetView.setWheelZoom = on => { on = !!on; try { localStorage.setItem(WZ_KEY, JSON.stringify(on)); } catch (_) {} showWZ(on); };
   window.SheetView = SheetView;
 })();
