@@ -25,6 +25,7 @@ Routes
   /api/search            GET ?q=&scope=&job=&section=&sheet=&together=&limit=  (engine/search_api.py)
   /api/synonyms          GET the review queue; PUT {id, action: approve|meaning|unknown|pending, meaning} (engine/synreview.py)
   /api/refresh           GET progress; POST [?dry_run=1] start a refresh (refreshapi.py, pipeline/refresh.py)
+  /api/copy-shapes       POST {sheet, shapes:[ids]}: put those shapes on the clipboard for Visio (copyapi.py)
 """
 import email.utils, json, mimetypes, os, socket, subprocess, sys, threading, time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -34,6 +35,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 UI = os.path.join(HERE, 'ui')
 FX_PAGE = ('/fx', '/fx/', '/fx/index.html')     # the old Field examples page: now the finder's #fx tab
 sys.path.insert(0, HERE)                          # -I leaves the script's folder off sys.path
+import copyapi  # noqa: E402
 import jobsapi  # noqa: E402
 import matesapi  # noqa: E402
 import refreshapi  # noqa: E402
@@ -61,6 +63,7 @@ CFG = None
 JOBS = None           # jobsapi.Jobs, set in main()
 MATES = None          # matesapi.Mates, set in main()
 REFRESH = None        # refreshapi.Refresh, set in main()
+COPIER = None         # copyapi.Copier, set in main()
 TAGS_LOCK = threading.Lock()
 PARTS_READY = threading.Event()
 PARTS_NOTE = {'status': 'pending'}
@@ -279,10 +282,29 @@ class Handler(BaseHTTPRequestHandler):
         if not self.host_ok() or not self.origin_ok():
             return self.send_error(403)
         u = urlsplit(self.path)
+        if u.path == '/api/copy-shapes':
+            return self.copy_shapes()
         if u.path != '/api/refresh':
             return self.send_error(404)
         dry = (parse_qs(u.query).get('dry_run') or ['0'])[0] in ('1', 'true')
         return self.send_json(*REFRESH.start(dry))
+
+    def copy_shapes(self):
+        if not (self.headers.get('Content-Type') or '').startswith('application/json'):
+            return self.send_json({'ok': False, 'error': 'bad-request'}, 415)
+        n = int(self.headers.get('Content-Length') or 0)
+        if n <= 0 or n > 64 * 1024:
+            return self.send_json({'ok': False, 'error': 'bad-request'}, 413 if n else 400)
+        try:
+            body = json.loads(self.rfile.read(n))
+        except (ValueError, UnicodeDecodeError):
+            return self.send_json({'ok': False, 'error': 'bad-request'}, 400)
+        try:
+            r, code = COPIER.copy(body if isinstance(body, dict) else {})
+        except Exception as e:                       # a drawing the builder can't read: say so, keep serving
+            log(f'copy-shapes failed: {e!r}')
+            r, code = {'ok': False, 'error': 'build-failed'}, 500
+        return self.send_json(r, code)
 
     def do_PUT(self):
         if not self.host_ok() or not self.origin_ok():
@@ -322,7 +344,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    global CFG, JOBS, MATES, REFRESH
+    global CFG, JOBS, MATES, REFRESH, COPIER
     args = sys.argv[1:]
     cfg = os.path.join(HERE, 'config.local.json')
     if args[:1] == ['--config'] and len(args) > 1:
@@ -334,6 +356,8 @@ def main():
     JOBS = jobsapi.Jobs(CFG['data_dir'], CFG.get('source_root', ''))
     MATES = matesapi.Mates(CFG['data_dir'])
     REFRESH = refreshapi.Refresh(CFG['python'], os.path.abspath(cfg))
+    COPIER = copyapi.Copier(CFG['data_dir'], (CFG.get('engine') or {}).get('sd_history') or
+                            (CFG.get('pipeline') or {}).get('sd_history', ''))
     threading.Thread(target=parts_check, daemon=True).start()
     search_api.warm(CFG['data_dir'])
     ThreadingHTTPServer.allow_reuse_address = False   # on Windows, reuse would let a second copy share the port

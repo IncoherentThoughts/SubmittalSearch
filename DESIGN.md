@@ -56,6 +56,18 @@ at build time from sheets outside 01 Submittal, then fixed; a card action re-rol
 - Dangling / unresolved: show **"mate unknown"** plus the cable's stored `MateGridLocation` hint (e.g. `4.2, D2`).
   Never guess.
 
+**Copy to Visio (#66, decided 2026-12-17)**
+- Select shapes on one sheet in the viewer, press Copy, then Ctrl+V in Visio: the shapes paste as real shapes
+  (master, shape data, SystemDraw cells), without opening the source drawing. One sheet per selection.
+- A page can't write Visio's format to the clipboard, so the local server does (`ctypes`). It writes only
+  `Visio 15.0 Shapes`: a small `.vsdx` package (document part, the masters used, one page holding the shapes) built
+  from the drawing's local copy with no Visio, following the package's relationship files and slicing the raw XML.
+  Shapes keep their source IDs, UniqueIDs and position. Glue between copied shapes is kept; lines glued to shapes
+  outside the selection paste unglued, as with Visio's own copy.
+- Never copied: cables, cable far ends and cable zones (`User.ShapeClass` Cable / Cable Dup / Zone, the shape's own
+  row else its master's top shape), lists (embedded Excel objects) and page guides. The app says what was left out.
+- Writes nothing to disk; never touches the source folders.
+
 **Look (#12, decided 2026-12-15)**: chosen from the UI prototype on branch `prototype/ui-12`
 (`ui/proto/`, three layouts plus a palette tweak bar). It replaces the Shape Finder look above; the tabs and features stay.
 - Layout: **Bento**: hard-cornered cells (6px corners) on a 16px gap ("Airiest" spacing), Airy density.

@@ -41,13 +41,13 @@ class ShapeBoxes(unittest.TestCase):
         self.assertIsNone(build_shapes.shape_box({'PinX': '1'}, 11))
         self.assertIsNone(build_shapes.shape_box({'PinX': 'x', 'PinY': '1', 'Width': '1', 'Height': '1'}, 11))
 
-    def test_job_boxes_named_shapes_only(self):
+    def test_job_boxes_every_shape_with_cells(self):
         cells = {'PinX': '1', 'PinY': '1', 'Width': '1', 'Height': '1', 'LocPinX': '0.5', 'LocPinY': '0.5'}
         idx = {'files': {'02 - Plant.vsdx': {'pages': [{'id': '4', 'h': '11', 'shapes': [
             {'id': '10', 'master': 'Zone Sensor', 'cells': cells}, {'id': '11', 'master': '', 'cells': cells},
             {'id': '12', 'master': 'Pump'}]}]}}}
         k4 = sheets.sheet_key('Job A', '02 - Plant.vsdx', '4')
-        self.assertEqual(build_shapes.job_boxes('Job A', idx), {k4: {'10': [36.0, 684.0, 72.0, 72.0]}})
+        self.assertEqual(build_shapes.job_boxes('Job A', idx), {k4: {'10': [36.0, 684.0, 72.0, 72.0], '11': [36.0, 684.0, 72.0, 72.0]}})
 
 
 JID = 'abc1234567'

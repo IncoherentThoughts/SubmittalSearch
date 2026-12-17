@@ -5,7 +5,9 @@ Routes (dispatched from server.py; JSON unless noted)
   /api/jobs/<id>              one job's manifest, each section with `source` (the folder the drawing is in,
                               under config `source_root`, for click-to-copy; '' when that is not set)
   /api/jobs/<id>/shapes       {id, sheets: {<sheet key>: {<shape id>: master name}}, fx: [names with a Field examples
-                              card]} for the viewer's Shape panel (built by engine/build_shapes.py)
+                              card], boxes: {<sheet key>: {<shape id>: [x, y, w, h]}}, excluded: {<sheet key>:
+                              {<shape id>: reason}}} for the viewer's Shape panel and box-select (engine/build_shapes.py):
+                              boxes = every top-level shape but guides, in SVG points; excluded = never copied to Visio
   /api/jobs/placed?m=         every placement of stencil master m in the library, newest job first: {m, n, jobs, sheets:
                               [{job, job_id, key, tok, label, section, svg, w, h, ids, box}]}; box = [x, y, w, h] of the
                               sheet's first placement (reading order) in SVG points, null when not built: the thumbnail crop
@@ -78,7 +80,8 @@ class Jobs:
         fx = _load(os.path.join(self.data_dir, 'fx', 'data.json'))
         types = {t.get('m') for t in fx.get('types', [])} if isinstance(fx, dict) else set()
         names = {n for recs in sh.values() for n in recs.values()}
-        return dict(id=job_id, sheets=sh, fx=sorted(names & types))
+        return dict(id=job_id, sheets=sh, fx=sorted(names & types), boxes=d.get('boxes') or {},
+                    excluded=d.get('excluded') or {})
 
     def placed(self, m):
         """Every sheet that places master m (name match, case and outer spaces ignored), newest job first."""
