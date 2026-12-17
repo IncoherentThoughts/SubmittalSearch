@@ -42,20 +42,20 @@
   const ib = (k, act, label, extra = "") => `<button class="ico" type="button" data-act="${act}" aria-label="${label}" title="${label}" ${extra}>${svgI(k)}</button>`;
   const cp = (text, shown) => text ? `<span class="cp" tabindex="0" role="button" data-copy="${esc(text)}" title="Click to copy">${esc(shown ?? text)}</span>` : "";
 
-  /* ---------------- logo, recoloured to the steel blue pair ----------------
+  /* ---------------- logo: the app mark (orange figure in a stone cog), dark pair swapped in on the dark theme ----------------
      Inline, from the copy kept in localStorage, so a page's first frame already has it (the tab-to-tab crossfade holds the
      header still); paintLogo() fetches it afresh once per page and repaints if it changed. */
-  let LOGO_RAW = (() => { try { return localStorage.getItem("sf-logo") || ""; } catch (_) { return ""; } })(), fetched = false;
+  let LOGO_RAW = (() => { try { return localStorage.getItem("sf-mark") || ""; } catch (_) { return ""; } })(), fetched = false;
   function logoSVG() {
     if (!LOGO_RAW) return "";
-    const [a, b] = isDark() ? ["#8db3d4", "#4f80a8"] : ["#2f5f86", "#86a9c4"];
-    return LOGO_RAW.replace(/#3F80D0/gi, a).replace(/#44B15B/gi, b).replace(/<svg\b[^>]*?(?=>)/i, t => t.replace(/\s(role|aria-label)="[^"]*"/g, "") + ' aria-hidden="true" focusable="false"');
+    const t = isDark() ? LOGO_RAW.replace(/#ad5130/gi, "#b85a36").replace(/#aaa4a0/gi, "#5e564f") : LOGO_RAW;
+    return t.replace(/<svg\b[^>]*?(?=>)/i, s => s.replace(/\s(role|aria-label)="[^"]*"/g, "") + ' aria-hidden="true" focusable="false"');
   }
   async function paintLogo() {
     if (!fetched) {
       fetched = true;
-      const t = await fetch("/brand/logo.svg").then(r => (r.ok ? r.text() : ""), () => "");
-      if (t !== LOGO_RAW) { LOGO_RAW = t; try { t ? localStorage.setItem("sf-logo", t) : localStorage.removeItem("sf-logo"); } catch (_) {} }
+      const t = await fetch("/brand/mark.svg").then(r => (r.ok ? r.text() : ""), () => "");
+      if (t !== LOGO_RAW) { LOGO_RAW = t; try { t ? localStorage.setItem("sf-mark", t) : localStorage.removeItem("sf-mark"); } catch (_) {} }
     }
     const h = logoSVG();
     $$(".logo").forEach(el => { if (el.innerHTML !== h) el.innerHTML = h; });

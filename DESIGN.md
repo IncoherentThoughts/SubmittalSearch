@@ -87,7 +87,8 @@ at build time from sheets outside 01 Submittal, then fixed; a card action re-rol
   Text on the accent, card label, header, band and mate colours is cream `#f7efe3`; on part colours `#1c1714`.
 - Thumbnails: light mode shows them dark (dark-theme panel colour, linework inverted to light); dark mode shows them
   on light paper, dimmed. Full sheets in dark mode are dimmed, not inverted.
-- Logo and assets recoloured to the Steel blue pair (`#2f5f86` / `#86a9c4`; dark `#8db3d4` / `#4f80a8`).
+- Logo: the app mark, an accent-orange figure in a stone cog (`#ad5130` on `#aaa4a0`; dark `#b85a36` on `#5e564f`).
+  The same mark is the tab icon and the desktop shortcut icon. Other assets keep the Steel blue pair (`#2f5f86` / `#86a9c4`; dark `#8db3d4` / `#4f80a8`).
 - Type: Switzer (Segoe UI fallback) + IBM Plex Mono; small labels in mono caps.
 - Outside hits on a sheet: dimmed at medium strength (50%). Shapes tab opens without the landing scene.
 

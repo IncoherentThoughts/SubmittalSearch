@@ -45,7 +45,9 @@ This repo holds code only. Everything below lives in `data_dir` and is never com
 |---|---|
 | `shapefinder/data.js` | Shape catalog (`DATA`, `IMGS`), from `tools/import_page.py` |
 | `shapefinder/site.js` | Organization wording shown by the page (`SITE`): logo alt text, guide rows, etc. |
-| `shapefinder/logo.svg` | Header logo |
+| `shapefinder/mark.svg` | Header mark (light colours; the shell swaps in the dark pair) |
+| `shapefinder/favicon.svg`, `favicon.ico` | Tab icon (SVG follows the system theme) and the desktop shortcut icon |
+| `shapefinder/logo.svg` | The imported page's logo, from `tools/import_page.py` (no longer shown) |
 | `shapefinder/*-scene.html` | Landing-page animations |
 | `fx/data.json`, `fx/svg/` | Field examples index and sheet renders. Each Every job sheet needs a `key` and shape `hl` ids to open in Jobs (built outside this repo) |
 | `fonts/fonts.css` (+ font files) | Optional. Without it the page uses system fonts (Georgia, Consolas, Arial). |
@@ -82,7 +84,7 @@ box and which ones are excluded.
 ## Shared shell
 `ui/shell/` (served at `/shell/`), taken from the Jobs tab: `shell.css` holds the look (colour roles light / dark, bento
 frame, header widgets, `.kv`, `.cp`, `.scroll`, `.empty`); `shell.js` the header builder
-(`Shell.header({tab, home, nav, search, tools})`), theme with its pre-paint, logo recolour, icons, helpers and
+(`Shell.header({tab, home, nav, search, tools})`), theme with its pre-paint, mark recolour, icons, helpers and
 click-to-copy (`Shell.init({onTheme})`). A tab loads `shell.js` in `<head>` and `shell.css` before its own CSS.
 
 ## Job library pipeline
