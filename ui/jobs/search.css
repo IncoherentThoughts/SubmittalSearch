@@ -105,8 +105,10 @@
 .sr-ws b{flex:none;font-weight:600;color:var(--accent)}
 .sr-wm{flex:none;color:var(--ink3)}
 .jcard .sr-where{margin-top:3px}
-/* rows: .jrow span:not(.nm) sets mono 12px / ink3 / ellipsis on every span, so these name span.sr-* to win */
-.jrow span.sr-where{grid-column:1/-1;margin:-4px 0 0;padding:0;font:11.5px/1.4 var(--mono);color:var(--ink2);overflow:visible;background:transparent}
+/* rows: the line sits under the job name, in the Job column. .jrow span:not(.nm) sets mono 12px / ink3 / ellipsis
+   on every span, so these name span.jnm / span.sr-* to win */
+.jrow span.jnm{display:flex;flex-direction:column;gap:2px;min-width:0;font:inherit;color:inherit;white-space:normal;overflow:visible}
+.jrow span.sr-where{margin:0;padding:0;font:11.5px/1.4 var(--mono);color:var(--ink2);overflow:visible;background:transparent}
 .jrow span.sr-wl,.jrow span.sr-ws{font:inherit;color:inherit;overflow:hidden}
 .jrow span.sr-wn{font:inherit;color:inherit}
 .jrow span.sr-wm{font:inherit;color:var(--ink3);overflow:visible}
