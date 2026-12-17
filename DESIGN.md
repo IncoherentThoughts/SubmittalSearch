@@ -42,7 +42,7 @@ at build time from sheets outside 01 Submittal, then fixed; a card action re-rol
 - Clicking a sheet loads **only that sheet**; the TOC docks to a collapsible left panel with the current sheet
   highlighted. Center: the sheet with pan / zoom (fullscreen available). Right panel: job details and search results.
 - ← / → (keys and buttons) go to the previous / next sheet, crossing section boundaries.
-- Details panel: click-to-copy (no toast) for the job number and the source drawing path, to open it in Visio by hand (Q20).
+- Details panel: click-to-copy (no toast) for the job number and the folder the source drawing is in (not the file), to open it in Visio by hand (Q20).
   The sheet name is plain text.
   No "open in Visio" button.
 - Field examples open in this viewer at the right sheet, with their highlight boxes.
