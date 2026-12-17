@@ -117,6 +117,11 @@
   }
 
   /* ---------------- job: TOC + details ---------------- */
+  // a sheet with field examples: its name's last word and the dot stay together, so the dot never wraps onto a line of its own
+  function fxName(n) {
+    const k = n.lastIndexOf(" ");
+    return `${esc(n.slice(0, k + 1))}<span class="fxtail">${esc(n.slice(k + 1))}<i class="fxd" aria-hidden="true"></i></span>`;
+  }
   function tocHTML(m, wide) {
     const words = S.tf.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const fxKeys = new Set(S.fx && S.fx.data && S.fx.data.job_id === S.id ? S.fx.data.views.map(v => v.key) : []);
@@ -125,7 +130,7 @@
       if (!sheets.length) return "";
       const open = wide || words.length || sheets.some(x => x.key === S.key) || !S.key;
       return `<details${open ? " open" : ""}><summary><span class="ell">${esc(s.label)}</span>${Search.tocBadge(s)}${s.saved ? `<span class="sv" title="Drawing last saved">${esc(s.saved)}</span>` : ""}<span class="c">${sheets.length}</span></summary>${sheets.map(x =>
-        `<button class="sh${x.key === S.key ? " on" : ""}${fxKeys.has(x.key) ? " fx" : ""}" type="button" data-href="${sheetHash(S.id, x.key, S.fx)}"${x.key === S.key ? ' aria-current="true"' : ""}><span class="n">${esc(x.number || "")}</span><span>${esc(x.name || x.label)}</span>${Search.tocBadge(x.key)}</button>`).join("")}</details>`;
+        `<button class="sh${x.key === S.key ? " on" : ""}${fxKeys.has(x.key) ? " fx" : ""}" type="button" data-href="${sheetHash(S.id, x.key, S.fx)}"${x.key === S.key ? ' aria-current="true"' : ""}><span class="n">${esc(x.number || "")}</span><span>${fxKeys.has(x.key) ? fxName(x.name || x.label) : esc(x.name || x.label)}</span>${Search.tocBadge(x.key)}</button>`).join("")}</details>`;
     }).join("");
     return `<div class="toc${wide ? " tocwide" : ""}" id="toc">${secs || '<p class="empty">No sheet matches.</p>'}</div>`;
   }

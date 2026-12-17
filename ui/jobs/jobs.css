@@ -52,7 +52,9 @@
 .toc .sh.on{background:var(--sel);color:var(--ink);font-weight:600;border-radius:0 4px 4px 0}
 .toc .sh.on::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent)}
 .toc .sh .n{font:11.5px/1.6 var(--mono);color:var(--ink3)}
-.toc .sh.fx::after{content:"";grid-column:2;width:6px;height:6px;border-radius:2px;background:var(--accent);margin-top:-2px}
+/* a sheet with field examples: a small accent dot right after its name, on the name's last line */
+.toc .fxtail{white-space:nowrap}
+.toc .fxd{display:inline-block;width:6px;height:6px;margin:0 0 1px 7px;border-radius:2px;background:var(--accent);vertical-align:middle}
 /* docked TOC: drawing names and the job name wrap (two lines for the job) instead of cutting off in a narrow panel */
 .toc:not(.tocwide) summary .ell{white-space:normal;overflow-wrap:anywhere}
 .toccell .ch b.ell{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25}
