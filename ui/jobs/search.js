@@ -349,7 +349,7 @@
     const n = rec ? rec.pictures || 0 : v.svg.querySelectorAll("foreignObject").length;
     let el = v.el.querySelector(".sr-note");
     if (!n) { if (el) el.remove(); return; }
-    if (!el) { el = document.createElement("div"); el.className = "sr-note"; v.el.append(el); }
+    if (!el) { el = document.createElement("div"); el.className = "sr-note"; (v.dock || v.el).append(el); }   // under the mate / selection bars
     el.textContent = `${n} picture shape${n === 1 ? "" : "s"} on this sheet ${n === 1 ? "isn't" : "aren't"} searchable`;
   }
   function paint() {

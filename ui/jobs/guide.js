@@ -1,6 +1,6 @@
 /* Guide (#8, DESIGN.md › UI › Guide): a terse reference in the right-hand Bento cell: search syntax with one example
  * each, highlight colours, keyboard shortcuts. Built from what the app does: query language in engine/README.md and
- * engine/search.py; keys in app.js, search.js and mates.js (tests/test_guide.py fails if a bound key is missing here,
+ * engine/search.py; keys in app.js, search.js, mates.js and select.js (tests/test_guide.py fails if a bound key is missing here,
  * or if a key shown here is bound nowhere).
  *
  * Opens from the ? button by the search box, the header's Guide link (both data-act="guide") and the ? key (not while
@@ -70,6 +70,12 @@
         <p class="gd-p">Click a cable end to see where its mate is.</p>
         ${key(`${k("M")}`, "go to the mate")}
         ${key(`${k("Alt+←")}`, "back to the cable")}`)}
+      ${sec("Copy to Visio", `
+        <p class="gd-p">Select shapes on a sheet, copy, then Ctrl+V in Visio. Click a shape to select it, click off to clear, Shift+click to add or remove one; right-drag to box-select. Cables, cable zones and lists are never copied. Right-click for these as a menu.</p>
+        ${key(`${k("Ctrl+A")}`, "select every copyable shape; again: none")}
+        ${key(`${k("Ctrl+C")}`, "copy the selection to the clipboard")}
+        ${key(`${k("Esc")}`, "clear the selection (then up, as above)")}
+        ${key(`${k("↑")} ${k("↓")}`, "move through the right-click menu")}`)}
       ${sec("Synonyms", `<p class="gd-p">Approved acronym meanings expand searches both ways (<code>HPC</code> also finds “heat pump chiller”); a hit found that way shows the meaning it matched.</p>
         <button class="rv-b gd-rv" type="button" data-act="review">Review synonyms</button>
         ${key(`${k("A")}`, "approve the meaning shown")}

@@ -28,6 +28,7 @@
   const view = new SheetView(document.createElement("div"), { onView: null, onShapeClick: pickShape });
   if (window.Mates) Mates.attach(view, { state: () => ({ id: S.id, key: S.key }), open: key => go(sheetHash(S.id, key, S.fx)),
     label: key => { const m = man(), x = m && flat(m).find(x => x.key === key); return x ? x.label : null; } });   // jump to mate (#4)
+  if (window.Select) Select.attach(view, { state: () => ({ id: S.id, key: S.key }), shapes: id => shapeNames(id), onChange: () => paintPick() });   // copy to Visio (#66)
 
   async function getJSON(u) { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: HTTP ${r.status}`); return r.json(); }
   function manifest(id) {
@@ -202,7 +203,8 @@
     paintPick(); paintShape();
   }
   function paintPick() {
-    const b = PICK && PICK.key === S.key && view.svg ? view.shapeBox(PICK.sid) : null;
+    // a selected shape shows the selection outline instead (copy to Visio, #66)
+    const b = PICK && PICK.key === S.key && view.svg && !(window.Select && Select.has(PICK.sid)) ? view.shapeBox(PICK.sid) : null;
     if (b) view.boxes([{ b, color: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(), pad: 5, cls: "pick" }], "pick", true);
     else view.clear("pick");
   }
@@ -281,6 +283,7 @@
     if (!(S.id in SHP) || SHP[S.id] instanceof Promise) shapeNames(S.id).then(() => { if (S.key === key) { paintShape(); drawPlaced(); } });
     else drawPlaced();
     if (window.Mates) Mates.sheet(S.id, key);
+    if (window.Select) Select.sheet(S.id, key);
   }
   function drawFx() {
     const f = S.fx && S.fx.data;

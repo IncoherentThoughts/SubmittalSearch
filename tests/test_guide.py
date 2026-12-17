@@ -10,10 +10,10 @@ sys.path.insert(0, ROOT)
 import server  # noqa: E402
 
 UI = os.path.join(ROOT, 'ui', 'jobs')
-KEYED = ('app.js', 'search.js', 'mates.js', 'guide.js', 'review.js')   # every file with a keydown handler
+KEYED = ('app.js', 'search.js', 'mates.js', 'select.js', 'guide.js', 'review.js')   # every file with a keydown handler
 # keys bound only to activate a focused click-to-copy / re-roll control, like a button (not a shortcut)
 NOT_SHORTCUTS = {' '}
-SHOWN = {'ArrowLeft': '←', 'ArrowRight': '→', 'Escape': 'Esc', '-': '−'}
+SHOWN = {'ArrowLeft': '←', 'ArrowRight': '→', 'ArrowUp': '↑', 'ArrowDown': '↓', 'Escape': 'Esc', '-': '−'}
 
 
 def read(name):
@@ -84,6 +84,9 @@ class Guide(unittest.TestCase):
         self.assertIn('Alt+←', combos)
         self.assertRegex(read('mates.js'), r'e\.altKey && .*e\.key === "ArrowLeft"')
         self.assertIn('Ctrl+F', combos)
+        for c in ('Ctrl+A', 'Ctrl+C'):
+            self.assertIn(c, combos)
+        self.assertIn('(e.ctrlKey || e.metaKey)', read('select.js'))
         self.assertIn('(e.ctrlKey || e.metaKey)', read('search.js'))
 
     def test_one_example_per_operator(self):

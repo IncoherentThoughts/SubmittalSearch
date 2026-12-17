@@ -125,7 +125,7 @@
       const b = e.target.closest("[data-mate]"); if (!b) return;
       ({ go: jump, back: goBack, clear: () => select(null) })[b.dataset.mate]();
     });
-    V.el.append(bar);
+    (V.dock || V.el).append(bar);   // the stage's bottom-left dock (the selection bar stacks above it)
     const prev = V.opts.onShapeClick;
     V.opts.onShapeClick = (hit, e) => { if (prev) prev(hit, e); onClick(hit, e); };
     document.addEventListener("keydown", e => {
