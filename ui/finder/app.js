@@ -57,6 +57,7 @@
     const h = location.hash;
     $(".top .gd-link").toggleAttribute("aria-current", h === "#guide");
     if (h === "#parts") return Parts.show();
+    if (h.startsWith("#parts/")) return Parts.show(decodeURIComponent(h.slice(7)));   // one part (the Jobs viewer's shape panel links here)
     if (h === "#fx" || h.startsWith("#fx/")) return Fx.show(h.slice(4));
     setTab("shapes"); Shapes.route(h);
     const v = App.q.value.trim(); if (!h && v.length >= 2) Shapes.search(v);   // text from another tab
@@ -89,7 +90,7 @@
   Shapes.init(); Parts.init(); Fx.init();
   Shell.init({ onTheme: Shapes.sendTheme, onShow: () => { App.q.value = Shell.sq(); route(); } });
   // another tab morphs in (Shell.morph); a move within a tab paints at once
-  const tabOf = h => (h === "#parts" ? "parts" : h === "#fx" || h.startsWith("#fx/") ? "fx" : "shapes");
+  const tabOf = h => (h === "#parts" || h.startsWith("#parts/") ? "parts" : h === "#fx" || h.startsWith("#fx/") ? "fx" : "shapes");
   window.addEventListener("hashchange", () => {
     // another tab keeps the text and searches it; a move within Shapes (a stencil, home) leaves the search
     const other = tabOf(location.hash) !== App.tab;

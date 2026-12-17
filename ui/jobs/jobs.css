@@ -123,6 +123,8 @@
 .jmore.folded .kv{display:none}
 .shcell{flex:none}
 .shname{font-weight:650;font-size:16px;line-height:1.3;margin:2px 0 2px;overflow-wrap:anywhere}
+.shparts{margin:10px 0 0}
+.shparts dt{opacity:.85}
 .shlinks{display:flex;flex-wrap:wrap;gap:4px 14px;margin:10px 0 0;font-size:13px}
 .shcell .lnk{color:var(--cream);text-decoration:underline;text-underline-offset:2px}
 .shcell .lnk:hover{text-decoration-thickness:2px}
