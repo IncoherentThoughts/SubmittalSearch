@@ -1,0 +1,11 @@
+/* Jobs page background (dots.js; DESIGN.md › UI › Page background): the dot grid sits under the whole page. */
+#dots{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+#app{position:relative;z-index:1}
+:root{--halo:drop-shadow(0 0 1px var(--page)) drop-shadow(0 0 3px var(--page)) drop-shadow(0 0 6px var(--page)) drop-shadow(0 0 10px var(--page))}
+
+/* contact shadows: cards and panels sit above the grid and shade it (deeper in dark mode) */
+.jcard,.body>.cell:not(.jobsgrid),.body .col>.cell{box-shadow:0 0 0 1px var(--line2),0 2px 4px -1px rgba(0,0,0,.12),0 22px 38px -20px rgba(40,25,10,.45)}
+:root.dark .jcard,:root.dark .body>.cell:not(.jobsgrid),:root.dark .body .col>.cell{box-shadow:0 0 0 1px var(--line2),0 3px 6px -2px rgba(0,0,0,.45),0 26px 44px -18px rgba(0,0,0,.85)}
+
+/* halos on the header strip (logo, tabs, tools): drawn on the page, so a fuzz that follows their shapes, no box */
+.top .brand,.top nav,.top>.cell:last-child{filter:var(--halo)}

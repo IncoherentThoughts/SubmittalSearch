@@ -62,7 +62,7 @@ class SearchUi(unittest.TestCase):
         self.assertIn('function whereHTML(j)', js)
         # the line goes in through the cards' and rows' own slots, never by matching their markup, which broke
         # silently when the card markup changed
-        self.assertIn('A.jcard(A.JBY[j.id], false, { badge: badge(j), under: whereHTML(j) })', js)   # grid cards
+        self.assertIn('A.jcard(A.JBY[j.id], { badge: badge(j), under: whereHTML(j) })', js)   # grid cards
         self.assertIn('A.jrow(A.JBY[j.id], { under: whereHTML(j),', js)                            # list rows
         self.assertNotRegex(js, r'A\.j(card|row)\([^)]*\)\)?\.replace\(')
         # cards: under the subtitle, inside .meta; rows: under the job name, in the Job column

@@ -16,10 +16,6 @@
 .jcard .roll{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:999px;background:var(--glass);color:var(--ink2);display:grid;place-items:center;opacity:0;transition:opacity .15s;z-index:4}
 .jcard:hover .roll,.jcard .roll:focus-visible{opacity:1}
 .jcard .roll svg{width:14px;height:14px}
-.jcard.big{grid-column:span 2;grid-row:span 2}
-.jcard.big .th{aspect-ratio:auto;flex:1}
-.jcard.big .meta{flex:none}
-.jcard.big .nm{font-size:19px}
 .jlist{background:var(--panel);border-radius:var(--r);box-shadow:0 0 0 1px var(--line);overflow:hidden}
 .jrow{text-decoration:none;color:inherit;display:grid;grid-template-columns:minmax(0,2.6fr) 110px 70px minmax(0,1fr) 90px 60px;gap:12px;align-items:center;text-align:left;padding:10px 16px;border-bottom:1px solid var(--line);width:100%}
 .jrow:last-child{border-bottom:0}
