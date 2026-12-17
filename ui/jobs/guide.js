@@ -63,6 +63,7 @@
         ${key(`${k("+")} ${k("−")}`, "zoom in / out (<kbd>=</kbd> also zooms in)")}
         ${key(`${k("0")}`, "fit the sheet")}
         ${key(`${k("F")}`, "fullscreen")}
+        ${key(`${k("G")}`, "grid lines on / off, on every sheet (as SystemDraw's grid in Visio)")}
         ${key(`${k("T")}`, "show / hide the sheets panel")}
         ${key(`${k("Esc")}`, "up: sheet → contents → all jobs (a field example: back to Field examples); on all jobs, clear the search")}
         <p class="gd-p gd-note">Drag to pan, wheel to zoom, double-click to zoom in or fit. Hold Shift to select text: Shift+drag, or Shift+double-click a word.</p>`)}

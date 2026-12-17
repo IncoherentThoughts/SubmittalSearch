@@ -14,6 +14,8 @@
  *   v.view() / v.setView(s, anim)  pan / zoom state, to come back to (mate Back eases there)
  *   v.dock                      bottom-left bar dock inside the stage (mate bar, selection bar), stacked upwards
  *   v.toSheet(clientX, clientY) a pointer position in sheet units
+ * Grid lines: SystemDraw's on-screen grid, drawn under the sheet on a canvas (see _grid). One setting for every view:
+ *   SheetView.grid() / SheetView.setGrid(on)   on by default; kept in localStorage, so it holds on every sheet and tab
  * Pointer: a left click calls opts.onShapeClick(hit, e) (Shift+click without moving too: e.shiftKey); a right drag
  * draws a box and calls opts.onMarquee([x,y,w,h] in sheet units, e); a right click without moving calls
  * opts.onMenu(hit, e). The browser's own context menu never shows on the stage.
@@ -23,6 +25,16 @@
   "use strict";
   const NS = "http://www.w3.org/2000/svg";
   const sid = g => g.getAttribute("data-s") || g.getAttribute("data-m");
+  const GRID_KEY = "sj-vgrid", GRID_MIN = 12;   // grid setting (localStorage); smallest grid gap, screen pixels
+  const readGrid = () => { try { return JSON.parse(localStorage.getItem(GRID_KEY)) !== false; } catch (_) { return true; } };
+  let GRID = readGrid();
+  const VIEWS = new Set();
+  const showGrid = on => {
+    GRID = on;
+    for (const v of VIEWS) v._grid();
+    for (const b of document.querySelectorAll('[data-act="vgrid"]')) b.setAttribute("aria-pressed", String(on));
+  };
+  window.addEventListener("storage", e => { if (e.key === GRID_KEY) showGrid(readGrid()); });   // turned on / off in another tab
 
   class SheetView {
     constructor(host, opts = {}) {
@@ -30,18 +42,20 @@
       this.el = document.createElement("div");
       this.el.className = "sv-stage";
       this.el.tabIndex = -1;
-      this.el.innerHTML = '<div class="sv-pz"><div class="sv-sheet"></div></div><div class="sv-msg" hidden></div><div class="sv-marq" hidden></div><div class="sv-dock"></div>';
-      this.pz = this.el.firstChild;
+      this.el.innerHTML = '<canvas class="sv-grid" hidden></canvas><div class="sv-pz"><div class="sv-sheet"></div></div><div class="sv-msg" hidden></div><div class="sv-marq" hidden></div><div class="sv-dock"></div>';
+      this.cv = this.el.children[0];
+      this.pz = this.el.children[1];
       this.sheet = this.pz.firstChild;
-      this.msg = this.el.children[1];
-      this.marq = this.el.children[2];
-      this.dock = this.el.children[3];
+      this.msg = this.el.children[2];
+      this.marq = this.el.children[3];
+      this.dock = this.el.children[4];
       this.ov = document.createElementNS(NS, "svg");
       this.ov.setAttribute("class", "sv-ov");
       this.pz.append(this.ov);
       this.svg = null; this.url = null; this.vw = 0; this.vh = 0;
       this.s = 1; this.x = 0; this.y = 0; this.fitS = 1; this._seq = 0; this._layers = {};
       host.append(this.el);
+      VIEWS.add(this);
       this._wire();
     }
 
@@ -50,7 +64,7 @@
       if (url === this.url && this.svg) return true;
       const seq = ++this._seq;
       this.url = url; this.svg = null; this.vw = 0;
-      this.sheet.innerHTML = ""; this.clear();
+      this.sheet.innerHTML = ""; this.clear(); this._grid();
       this._msg("Loading…");
       let txt = "";
       try { const r = await fetch(url); if (r.ok) txt = await r.text(); } catch (_) {}
@@ -61,6 +75,8 @@
       if (!svg) { this._msg("Could not read this sheet."); return false; }
       const vb = (svg.getAttribute("viewBox") || "0 0 1224 792").split(/[\s,]+/).map(Number);
       this.vb = vb; this.vw = vb[2]; this.vh = vb[3];
+      const wi = /^([\d.]+)in$/.exec(svg.getAttribute("width") || "");
+      this.upi = wi && +wi[1] ? vb[2] / +wi[1] : 72;   // sheet units an inch, for the grid (Visio exports width="17in")
       svg.setAttribute("width", this.vw); svg.setAttribute("height", this.vh);
       this.ov.setAttribute("viewBox", vb.join(" "));
       this.ov.setAttribute("width", this.vw); this.ov.setAttribute("height", this.vh);
@@ -83,7 +99,57 @@
       pz.style.willChange = "transform";
       clearTimeout(this._wc);
       this._wc = setTimeout(() => { pz.style.willChange = ""; }, anim ? 400 : 160);
+      this._grid();
+      if (anim) this._gridFollow();
       if (this.opts.onView) this.opts.onView(this);
+    }
+
+    /* ---- grid lines, as SystemDraw shows them in Visio ----
+     * SystemDraw pages keep Visio's variable grid (Ruler & Grid: XGridDensity / YGridDensity 8 = Fine, minimum spacing
+     * 0, origin at the page's lower-left corner, drawing scale 1:1 in inches). A variable grid changes its spacing with
+     * zoom so the lines stay about the same distance apart on screen: here the spacing is the smallest power-of-two
+     * step of an inch (… 1/8, 1/4, 1/2, 1, 2 …) at least GRID_MIN screen pixels apart, with every 4th line a stronger
+     * major line, counted from the lower-left corner. Lines are 1 device pixel at any zoom, on the white page under the
+     * drawing (its own background turns transparent while the grid shows); never printed into the sheet itself. */
+    _grid(m) {
+      const c = this.cv, on = GRID && !!this.svg && this.vw > 0;
+      this.el.classList.toggle("grid", on);
+      c.hidden = !on;
+      if (!on) return;
+      const W = this.el.clientWidth, H = this.el.clientHeight, dpr = window.devicePixelRatio || 1;
+      const cw = Math.max(1, Math.round(W * dpr)), ch = Math.max(1, Math.round(H * dpr));
+      if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+      const [s, x, y] = m || [this.s, this.x, this.y];
+      const ctx = c.getContext("2d");
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cw, ch);
+      // the page, in device pixels
+      const L = x * dpr, T = y * dpr, R = (x + this.vw * s) * dpr, B = (y + this.vh * s) * dpr;
+      ctx.fillStyle = "#fff"; ctx.fillRect(L, T, R - L, B - T);
+      const ppi = this.upi * s * dpr;   // device pixels an inch
+      const step = 2 ** Math.ceil(Math.log2(GRID_MIN * dpr / ppi)), d = step * ppi;   // inches, device pixels
+      if (!(d > 0) || !isFinite(d)) return;
+      const x0 = Math.max(L, 0), x1 = Math.min(R, cw), y0 = Math.max(T, 0), y1 = Math.min(B, ch);
+      if (x1 <= x0 || y1 <= y0) return;
+      const minor = new Path2D(), major = new Path2D(), px = v => Math.round(v) + 0.5;
+      for (let i = Math.max(0, Math.ceil((x0 - L) / d)), n = Math.floor((x1 - L) / d + 1e-6); i <= n; i++) {
+        const v = px(L + i * d); (i % 4 ? minor : major).moveTo(v, y0); (i % 4 ? minor : major).lineTo(v, y1);
+      }
+      for (let j = Math.max(0, Math.ceil((B - y1) / d)), n = Math.floor((B - y0) / d + 1e-6); j <= n; j++) {   // up from the bottom edge
+        const v = px(B - j * d); (j % 4 ? minor : major).moveTo(x0, v); (j % 4 ? minor : major).lineTo(x1, v);
+      }
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = "rgba(0,0,0,.075)"; ctx.stroke(minor);
+      ctx.strokeStyle = "rgba(0,0,0,.16)"; ctx.stroke(major);
+    }
+    _gridFollow() {   // an eased zoom: follow the sheet's transform as it moves, so the grid never lags behind
+      cancelAnimationFrame(this._gf);
+      const end = performance.now() + 450, tick = () => {
+        if (!GRID || !this.svg) return;
+        const t = getComputedStyle(this.pz).transform, m = t && t !== "none" ? new DOMMatrix(t) : null;
+        this._grid(m ? [m.a, m.e, m.f] : null);
+        if (performance.now() < end) this._gf = requestAnimationFrame(tick); else this._grid();
+      };
+      this._gf = requestAnimationFrame(tick);
     }
     fit(anim) {
       const r = this.el.getBoundingClientRect();
@@ -280,7 +346,7 @@
         const r = el.getBoundingClientRect();
         if (this.isFit()) this.zoomAt(2.5, e.clientX - r.left, e.clientY - r.top, true); else this.fit(true);
       });
-      new ResizeObserver(() => { if (this.isFit()) this.fit(); }).observe(el);
+      new ResizeObserver(() => { if (this.isFit()) this.fit(); else this._grid(); }).observe(el);
       document.addEventListener("fullscreenchange", () => setTimeout(() => this.fit(), 60));
     }
     _pinch(pts) {
@@ -288,5 +354,7 @@
       return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     }
   }
+  SheetView.grid = () => GRID;
+  SheetView.setGrid = on => { on = !!on; try { localStorage.setItem(GRID_KEY, JSON.stringify(on)); } catch (_) {} showGrid(on); };
   window.SheetView = SheetView;
 })();
