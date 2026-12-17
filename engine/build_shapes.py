@@ -1,14 +1,22 @@
-"""Shape names for the Jobs viewer's Shape panel: which stencil master each top-level shape on a sheet comes from.
+"""Top-level shapes per sheet for the Jobs viewer: the Shape panel's master names, every shape's box (box-select and
+Copy to Visio) and which shapes are never copied.
 
 usage: python -I engine/build_shapes.py [--job <name> ...]   (paths from config.local.json)
 out:   <library>/shapes/<job id>.json  {"job", "id", "sheets": {<sheet key>: {<shape id>: <master name>}},
-                                       "boxes": {<sheet key>: {<shape id>: [x, y, w, h]}}}
+                                       "boxes": {<sheet key>: {<shape id>: [x, y, w, h]}},
+                                       "excluded": {<sheet key>: {<shape id>: <reason>}}}
 
-Read from the drawing index (no Visio): per foreground page, every top-level shape that has a master. Shape id = the
-top-level Visio shape ID, the data-s attribute of the slimmed SVG (as in mates). Shapes with no master (hand-drawn
-lines, text boxes, plain groups) are left out; the viewer says "not a stencil shape" for them. Only sheets the
-library holds are written. Boxes are in the slimmed SVG's units (points, y down: 72 per inch from the page's top left),
-from each shape's Pin / LocPin / Width / Height / Angle cells; they crop the Shapes tab's placement thumbnails.
+Read from the drawing index (no Visio): per foreground page, its top-level shapes. Shape id = the top-level Visio
+shape ID, the data-s attribute of the slimmed SVG (as in mates).
+  sheets    shapes that have a master (stencil shapes); hand-drawn lines, text boxes and plain groups are not named,
+            the viewer says "not a stencil shape" for them
+  boxes     every top-level shape but page guides, in the slimmed SVG's units (points, y down: 72 per inch from the
+            page's top left), from each shape's Pin / LocPin / Width / Height / Angle cells; they crop the Shapes tab's
+            placement thumbnails and are what the viewer box-selects
+  excluded  shapes Copy to Visio never copies (engine/vsclip.py): cable, cable-end, zone (User.ShapeClass, own row
+            else master, as the index resolves it) and list (an embedded Excel object, read from the drawing's local
+            copy <sd_history>/_mirror/<job>/<file>, only for pages that have a foreign object)
+Only sheets the library holds are written.
 """
 import json
 import math
@@ -17,7 +25,7 @@ import sys
 
 if __package__ in (None, ''):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from engine import config, sheets  # noqa: E402
+from engine import config, sheets, vsclip  # noqa: E402
 
 
 def job_shapes(job, idx, keep=None):
@@ -56,9 +64,8 @@ def shape_box(cells, page_h):
     return [round(x0 * 72, 1), round((ph - y1) * 72, 1), round((x1 - x0) * 72, 1), round((y1 - y0) * 72, 1)]
 
 
-def job_boxes(job, idx, keep=None):
-    """-> {sheet key: {shape id: [x, y, w, h]}} for the named shapes job_shapes reports (same pages)."""
-    out = {}
+def _pages(job, idx, keep):
+    """(file, page, sheet key, top-level shapes) for the kept foreground pages."""
     for f, fe in (idx.get('files') or {}).items():
         for p in fe.get('pages') or []:
             if p.get('background'):
@@ -66,16 +73,49 @@ def job_boxes(job, idx, keep=None):
             key = sheets.sheet_key(job, f, p['id'])
             if keep is not None and key not in keep:
                 continue
-            shapes = p.get('shapes') if isinstance(p.get('shapes'), list) else []
-            bx = {}
-            for s in shapes:
-                if s.get('id') is None or not (s.get('master') or '').strip() or not isinstance(s.get('cells'), dict):
-                    continue
-                b = shape_box(s['cells'], p.get('h'))
-                if b:
-                    bx[str(s['id'])] = b
-            if bx:
-                out[key] = bx
+            yield f, p, key, p.get('shapes') if isinstance(p.get('shapes'), list) else []
+
+
+def job_boxes(job, idx, keep=None):
+    """-> {sheet key: {shape id: [x, y, w, h]}} for every top-level shape but page guides."""
+    out = {}
+    for _, p, key, shapes in _pages(job, idx, keep):
+        bx = {}
+        for s in shapes:
+            if s.get('id') is None or s.get('type') == 'Guide' or not isinstance(s.get('cells'), dict):
+                continue
+            b = shape_box(s['cells'], p.get('h'))
+            if b:
+                bx[str(s['id'])] = b
+        if bx:
+            out[key] = bx
+    return out
+
+
+def job_excluded(job, idx, keep=None, lists=None):
+    """-> {sheet key: {shape id: reason}} for the shapes Copy to Visio never copies (cable, cable-end, zone, list).
+    lists(file, [page ids]) -> {page id: {list shape ids}}, asked only about pages with a foreign top-level shape;
+    None skips lists."""
+    out, foreign = {}, {}
+    for f, p, key, shapes in _pages(job, idx, keep):
+        ex = {}
+        for s in shapes:
+            c = s.get('cells') if isinstance(s.get('cells'), dict) else {}
+            if s.get('id') is not None and c.get('User.ShapeClass') in vsclip.CLASSES:
+                ex[str(s['id'])] = vsclip.CLASSES[c['User.ShapeClass']]
+            elif s.get('type') == 'Foreign':
+                foreign.setdefault(f, {})[str(p['id'])] = key
+        if ex:
+            out[key] = ex
+    if lists:
+        for f, pages in foreign.items():
+            try:
+                found = lists(f, sorted(pages))
+            except Exception:          # no local copy, or one the builder can't read: lists stay unknown
+                continue
+            for pid, ids in (found or {}).items():
+                for sid in ids:
+                    out.setdefault(pages[pid], {})[str(sid)] = 'list'
     return out
 
 
@@ -97,9 +137,12 @@ def build(cfg, only=None, log=print):
         keep = {sh['key'] for s in job['sections'] for sh in s['sheets']}
         m = job_shapes(job['name'], idx, keep)
         bx = job_boxes(job['name'], idx, keep)
+        mirror = os.path.join(H, '_mirror', job['name'])
+        ex = job_excluded(job['name'], idx, keep, lambda f, pids: vsclip.list_ids(os.path.join(mirror, f), pids))
         tmp = os.path.join(d, job['id'] + '.json.tmp')
         with open(tmp, 'w', encoding='utf-8') as f:
-            json.dump(dict(job=job['name'], id=job['id'], sheets=m, boxes=bx), f, ensure_ascii=False, separators=(',', ':'))
+            json.dump(dict(job=job['name'], id=job['id'], sheets=m, boxes=bx, excluded=ex), f, ensure_ascii=False,
+                      separators=(',', ':'))
         os.replace(tmp, os.path.join(d, job['id'] + '.json'))
         built[job['name']] = sum(len(v) for v in m.values())
     log(f"{len(built)} jobs, {sum(built.values())} named shapes")

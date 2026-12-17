@@ -54,6 +54,7 @@ This repo holds code only. Everything below lives in `data_dir` and is never com
 | `jobs/` | Job library: per-job manifest, sheet SVGs, thumbnail; `index.json`. Built by `pipeline/` |
 | `report.md`, `_render/` | Library build report; render logs |
 | `search/`, `mates/`, `synonyms/` | Search index, cable mates and synonym list, built by `engine/` |
+| `shapes/` | Per job: master names, every top-level shape's box, and the shapes Copy to Visio leaves out (`engine/build_shapes.py`) |
 
 ## Refresh
 The Jobs tab's refresh button (top right) opens the Refresh panel: **Check for changes** compares the source
@@ -69,6 +70,14 @@ Keys: `←` `→` sheet (across sections), `F` fullscreen, `0` fit, `+` `-` zoom
 Jump to mate (`ui/jobs/mates.js`, data `/api/mates/<job>`): click a cable end, then the mate bar or `M`; `Alt+←` or
 the bar's Back returns. Unresolved mates show "mate unknown" with the stored grid hint.
 `ui/jobs/sheetview.js` is the pan / zoom sheet stage with an overlay for boxes, shared with search and mates.
+
+## Copy to Visio
+`POST /api/copy-shapes {sheet, shapes: [ids]}` (`copyapi.py`) puts top-level shapes of one sheet on the Windows
+clipboard in Visio's own format (`Visio 15.0 Shapes`, a small `.vsdx` package built by `engine/vsclip.py` from the
+drawing's local copy in `<sd_history>/_mirror`, no Visio). Ctrl+V in Visio pastes them as real shapes, at their
+source position. Cables, cable far ends, cable zones, lists (embedded Excel) and guides are never copied; the
+response says what was left out and why. The shape index (`engine/build_shapes.py`) gives the viewer every shape's
+box and which ones are excluded.
 
 ## Shared shell
 `ui/shell/` (served at `/shell/`), taken from the Jobs tab: `shell.css` holds the look (colour roles light / dark, bento

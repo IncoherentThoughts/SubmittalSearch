@@ -121,3 +121,17 @@ Record: `status` (`same-page`, `cross-page`, `stale-cross-file`, `dangling`, `no
 Nothing is guessed. `report.md` / `report.json` give per job: cables, resolved (target found), unresolved, and why
 (dangling, stale, no mate id, target missing). The server serves a job's file slimmed at `/api/mates/<job id>`
 (`matesapi.py`): a `mate` only where `found`.
+
+## Shapes and Copy to Visio
+
+`python -I engine/build_shapes.py [--job <name>]` writes `<library>/shapes/<job id>.json`:
+`{"job", "id", "sheets": {<key>: {<id>: master name}}, "boxes": {<key>: {<id>: [x, y, w, h]}}, "excluded": {<key>: {<id>: reason}}}`.
+`sheets` names stencil shapes (the Shape panel, the Shapes tab's placements); `boxes` covers every top-level shape
+but page guides, in SVG points (box-select); `excluded` marks what Copy to Visio never copies: `cable`, `cable-end`,
+`zone` from the index's resolved `User.ShapeClass`, and `list` (embedded Excel) read from the drawing's local copy,
+only on pages with a foreign object. A full build takes about half a minute.
+
+`engine/vsclip.py` builds Visio's clipboard package (`Visio 15.0 Shapes`) for top-level shapes of one page of a
+`.vsdx`: parts found through the relationship files, shapes sliced from the raw page XML, masters and their parts,
+pictures and embeddings carried with their rels. The module docstring has the package layout. `copyapi.py` serves it
+at `POST /api/copy-shapes` and writes the clipboard.
