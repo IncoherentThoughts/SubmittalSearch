@@ -8,13 +8,14 @@ out (all under <library>/jobs, outside this repo):
   <job id>/thumb.webp          the job's thumbnail; thumb.json keeps the pick (seed + roll) so it can be re-rolled
 <library>/report.json, report.md  skipped files / pages with reasons, render failures, counts
 Sheet keys are sha1("job|file|page id")[:10], the same keys the field examples use.
-Rebuilds are incremental: a slimmed SVG is redone only when its render is newer.
+Rebuilds are incremental: a slimmed SVG is redone only when its render is newer. Each sheet's title block gets its
+own page name (pagename.py; Visio's export shows the background's), in the job SVG and its field-example copy.
 """
 import argparse, datetime as dt, hashlib, json, os, random, re, sys, zipfile
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import config, coverage  # noqa: E402
+import config, coverage, pagename  # noqa: E402
 
 THUMB_W = 480
 SVG_NS = '{http://www.w3.org/2000/svg}'
@@ -105,6 +106,7 @@ def build(cfg, jobs=(), reroll=(), log=print):
                 report['skipped_pages'].append(dict(job=job, file=f, page=pg['name'], reason=why))
                 counts['skipped_template'] += 1
             rdir = plan.render_dir(job, f)
+            bg_names = [p['name'] for p in fe['pages'] if p.get('background')]
             sheets = []
             for pg in keep:
                 src = os.path.join(rdir, pg['id'] + '.svg')
@@ -117,6 +119,9 @@ def build(cfg, jobs=(), reroll=(), log=print):
                 if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src):
                     svgslim.slim(src, dst)
                     counts['slimmed'] += 1
+                for p in (dst, os.path.join(cfg['library'], 'fx', 'svg', key + '.svg')):   # title block: own page name
+                    if os.path.exists(p) and pagename.fix_file(p, pg['name'], bg_names):
+                        counts['titled'] = counts.get('titled', 0) + 1
                 if no_shapes(pg) or is_blank(dst):
                     why = 'blank' if no_shapes(pg) else f"rendered empty ({len(pg['shapes'])} shapes in the index: check in Visio)"
                     report['skipped_pages'].append(dict(job=job, file=f, page=pg['name'], reason=why))
