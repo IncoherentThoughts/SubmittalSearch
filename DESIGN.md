@@ -91,6 +91,65 @@ tab. Hidden when there are none. Built by `engine/build_attached.py` (engine/REA
   to read `n shapes copied` (plus what was left out), then fades after about a second. The selection stays; the bar
   returns when it changes. No toast; errors show in the bar in the accent colour until dismissed.
 
+**Jobs home panel (decided 2026-12-17)**: chosen from a throwaway prototype on branch `prototype/home-stats` (three
+layouts, A Fetch / B Column / C Banner, plus a palette tweak panel). Layout A won; B and C were dropped.
+- What and when: a fetch-style stats panel (like a terminal's system-info banner) in place of the big first job card.
+  Shown on the grid with no filter and the Newest sort; hidden while filtering or under another sort. Not in list view.
+- Layout: no cell: it sits on the page colour (no panel, no shadow). Three cards wide and two rows tall, so the top
+  two rows keep one column of job cards beside it; two wide when the grid only has two columns. Side padding
+  `clamp(24px, 5%, 72px)`.
+- Top block, centred: the app mark (180px) above the company wordmark (320px wide, so its tagline reads), recoloured
+  to the palette (wordmark in `--ink2`, its swoosh in the accent); to the right, the title and the stat lines.
+- Title: `submittal@search`, like a fetch `user@host` line: bold mono 18px, `submittal` in the label colour, `@search`
+  in the text colour, one thin (1.5px) underline under the name only, then a blinking block cursor after a space.
+- Stat lines: label, value, then a grey detail. No `·` separators.
+
+  | Label | Value | Detail |
+  |---|---|---|
+  | Jobs | job count | `n in progress` |
+  | Sheets | sheet count | `n drawings` |
+  | Span | first → last issued month | |
+  | Latest | newest job's name (opens the job) | its job number |
+  | Shapes | stencil shapes in the catalog | `in stencils` |
+  | Search | shapes on sheets in the search index | `shapes on sheets` |
+  | Tags | tag count | `n synonyms to review` (opens the review) |
+  | Refreshed | date the library was last built | |
+
+  Not shown, by decision: design engineers (line or bars) and a cables line.
+- Type: the whole panel is monospace, the app's mono stack (IBM Plex Mono, else the system mono). Values 16px, labels
+  12.5px mono caps in the label colour (the accent), details 14px.
+- Under the lines, a strip of six swatches (the Rust & slate set below).
+- Bars, three across under a thin rule and smaller than the lines (10px headings, 6–7px bars, 11px legends):
+  Jobs per year (one bar per year, accent ramp, newest strongest); Cable mates, one stacked bar with a legend
+  (same sheet / other sheet in the mate ramp, unknown neutral); Sheets by kind, one stacked bar with a legend (the five
+  commonest drawing kinds in Rust & slate, Other neutral). Neutral is `--line2`.
+- Palettes (muted, a step off the app's; the bright part colours were tried and rejected here):
+
+  | Set | Light | Dark |
+  |---|---|---|
+  | Rust & slate | `#9a5b3e` `#b48b5e` `#52707c` `#7f8b8d` `#735c50` `#a98a63` | `#b77455` `#c7a176` `#7392a0` `#9eaaac` `#957b6e` `#c2a37c` |
+  | Accent ramp | accent mixed toward the page: 100 / 78 / 60 / 46 / 34 / 24% | same |
+  | Mate ramp | mate mixed toward the page: 100 / 72 / 50 / 34 / 24 / 16% | same |
+
+- Data: one server endpoint computes the numbers once per run from the job index, manifests, mates, search index,
+  shape catalog, tags, synonym queue and build report.
+
+**Page background (decided 2026-12-17, same prototype)**: a dot grid under the whole Jobs page, behind everything.
+- Dots every 22px, drawn on a canvas. At rest: cream at 15% on dark, ink at 16% on light.
+- Pointer light: dots within 150px of the pointer brighten softly (to 38% dark / 32% light), only over empty page:
+  never over a job card, a list row, a panel, a control or the sheet.
+- Animation: **cable trace**: a short run of dots lights along a row or column, turns 90° once or twice, and leaves a
+  fading trail; one every 2.5–4.5 s. Tried and not chosen: breathing, diagonal sweep, twinkle, pointer ripple, scan
+  line, search pulse, drift, constellations, wake trail, data rain, clock tick.
+- It reads as truly behind the page:
+  - Scroll parallax: the grid (and the traces on it) moves at a third of the job list's scroll speed.
+  - Contact shadows: job cards and panels cast a soft, wide shadow onto it (deeper in dark mode).
+  - Occlusion: every surface (cards, panels, the search box) and every piece of the home panel (mark, wordmark,
+    title, stat lines, swatches, bars) and header control hides the dots under it; dots near an edge fade toward it
+    (about 34px round cards and panels, 9px round text).
+  - A trace that runs under a card, or out from under one, leaves a short glow at the card's edge.
+- Open: what reduced motion turns off (the prototype ignores it).
+
 **Look (#12, decided 2026-12-15)**: chosen from the UI prototype on branch `prototype/ui-12`
 (`ui/proto/`, three layouts plus a palette tweak bar). It replaces the Shape Finder look above; the tabs and features stay.
 - Layout: **Bento**: hard-cornered cells (6px corners) on a 16px gap ("Airiest" spacing), Airy density.
