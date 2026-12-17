@@ -2,7 +2,8 @@
  * shared search box to the tab showing. Each tab's code is its own file (shapes.js, parts.js, fx.js); catalog.js and tags.js are shared.
  * Routes  ""  #/Folder/Stencil  #shape/<name>  #guide  #st-<n>  -> Shapes;   #parts -> Parts;   #fx  #fx/<slug> -> Field examples
  *   App.tab            "shapes" | "parts" | "fx"
- *   App.q              the header search box
+ *   App.q              the header search box; its text is shared with every tab (Shell.sq), and a tab switched to searches it
+ *   App.setQ(v)        put v in the box and keep it as the shared text
  *   App.setTab(t)      show tab t (header, placeholder, panes)
  *   App.refresh()      redraw the Shapes view for the current search or hash
  *   App.setNav(on)     show / hide the left cell (the header panel button) */
@@ -15,7 +16,7 @@
     parts: ["Search parts", "Search part number, maker or words (1900-5, AFB24, duct 12)"],
     fx: ["Search field examples", "Search shape, drawing label, tag or part number (MTE, outside air, HUH)"],
   };
-  const App = { tab: "shapes", q: null, setTab, refresh, setNav };
+  const App = { tab: "shapes", q: null, setTab, refresh, setNav, setQ };
   window.App = App;
 
   $("#app").innerHTML = Shell.header({
@@ -33,6 +34,7 @@
     <div class="body fx" id="fx" hidden></div>
     <div class="sr" aria-live="polite" id="live"></div>`;
   App.q = $("#q");
+  function setQ(v) { App.q.value = v; Shell.sq(v); }
 
   function setTab(t) {
     App.tab = t;
@@ -55,11 +57,13 @@
     if (h === "#parts") return Parts.show();
     if (h === "#fx" || h.startsWith("#fx/")) return Fx.show(h.slice(4));
     setTab("shapes"); Shapes.route(h);
+    const v = App.q.value.trim(); if (!h && v.length >= 2) Shapes.search(v);   // text from another tab
   }
   function refresh() { const v = App.q.value.trim(); v.length >= 2 ? Shapes.search(v) : route(); }
 
   let tmr;
   App.q.addEventListener("input", e => {
+    Shell.sq(e.target.value);
     clearTimeout(tmr); const v = e.target.value.trim();
     tmr = setTimeout(() => {
       if (App.tab === "fx") return Fx.query(v);
@@ -75,18 +79,21 @@
     const u = new URL(a.href); if (u.pathname !== location.pathname) return;   // Jobs
     e.preventDefault();
     if (a.textContent === LABEL[App.tab]) return;
-    App.q.value = ""; location.hash = u.hash || "";
+    location.hash = u.hash || "";   // the text stays: the new tab searches it
   });
 
   try { setNav(localStorage.getItem("sf-nav") !== "0"); } catch (e) { setNav(true); }
   $("#navBtn").addEventListener("click", () => { const on = $("#finder").classList.contains("navoff"); Shell.morph(() => setNav(on)); });
   Shapes.init(); Parts.init(); Fx.init();
-  Shell.init({ onTheme: Shapes.sendTheme, onShow: () => { App.q.value = ""; route(); } });
+  Shell.init({ onTheme: Shapes.sendTheme, onShow: () => { App.q.value = Shell.sq(); route(); } });
   // another tab morphs in (Shell.morph); a move within a tab paints at once
   const tabOf = h => (h === "#parts" ? "parts" : h === "#fx" || h.startsWith("#fx/") ? "fx" : "shapes");
   window.addEventListener("hashchange", () => {
-    const go = () => { App.q.value = ""; route(); $("#main").focus({ preventScroll: true }); };
-    if (tabOf(location.hash) !== App.tab) Shell.morph(go); else go();
+    // another tab keeps the text and searches it; a move within Shapes (a stencil, home) leaves the search
+    const other = tabOf(location.hash) !== App.tab;
+    const go = () => { if (other) App.q.value = Shell.sq(); else if (tabOf(location.hash) === "shapes") setQ(""); route(); $("#main").focus({ preventScroll: true }); };
+    if (other) Shell.morph(go); else go();
   });
+  App.q.value = Shell.sq();
   route();
 })();

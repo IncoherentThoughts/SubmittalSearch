@@ -11,18 +11,54 @@ def read(*parts):
 
 
 class KeepSearch(unittest.TestCase):
-    def test_esc_in_box_goes_up_on_shown_search(self):
-        app = read('jobs', 'app.js')
-        self.assertIn('S.view !== "list" && Search.shown(e.target.value)', app)
-        self.assertIn('shown: v => active() && String(v).trim() === R.q', read('jobs', 'search.js'))
+    def test_all_jobs_result_kept_behind_a_job_search(self):
+        js = read('jobs', 'search.js')
+        self.assertIn('else if (R.scope === "all" && R.res) R.cat = snap();', js)
+        self.assertIn('if (!active() && R.cat) { Object.assign(R, R.cat);', js)
 
     def test_esc_on_list_clears(self):
         self.assertIn('if (e.key === "Escape" && q && q.value)', read('jobs', 'app.js'))
 
     def test_fx_query_kept_for_the_tab(self):
         fx = read('finder', 'fx.js')
-        self.assertIn('sessionStorage.getItem(QK)', fx)
-        self.assertIn('sessionStorage.setItem(QK, v)', fx)
+        self.assertIn('q0 = Shell.sq(); App.setTab("fx")', fx)
+
+
+class SharedSearch(unittest.TestCase):
+    """the header text is one for every tab (Shell.sq), and a tab switched to searches it"""
+    def test_shell_keeps_it_for_the_browser_tab(self):
+        self.assertIn('sessionStorage.getItem("sf-q")', read('shell', 'shell.js'))
+
+    def test_every_box_keeps_it(self):
+        self.assertIn('Shell.sq(e.target.value);', read('finder', 'app.js'))
+        self.assertIn('Shell.sq(v);   // shared with the other tabs', read('jobs', 'app.js'))
+
+    def test_tabs_search_it_when_shown(self):
+        fapp = read('finder', 'app.js')
+        self.assertIn('if (other) App.q.value = Shell.sq();', fapp)
+        self.assertIn('if (!h && v.length >= 2) Shapes.search(v);', fapp)
+        self.assertIn('q0 = Shell.sq(); App.setTab("parts")', read('finder', 'parts.js'))
+        self.assertIn('await route(); Search.carry();', read('jobs', 'app.js'))
+
+
+class HitsPanel(unittest.TestCase):
+    """the header box searches the catalog; a job is searched in the hits panel, hidden until Ctrl+F"""
+    def test_header_box_in_a_job_leaves_for_the_catalog(self):
+        app, js = read('jobs', 'app.js'), read('jobs', 'search.js')
+        self.assertIn('if (e.key === "Enter") { e.preventDefault(); Search.catalog(e.target.value); }', app)
+        self.assertIn('if (S.view !== "list") A.go("#");', js)
+        self.assertIn('if (S.fx && S.view === "sheet") { location.href = "/#fx"; return; }', js)
+
+    def test_panel_hidden_until_summoned(self):
+        js = read('jobs', 'search.js')
+        self.assertIn('if (A.S.view === "list" || !R.open) return "";', js)
+        self.assertIn('if (!R.open) { v.clear("veil"); v.clear("hits"); return; }', js)
+        self.assertIn('if (Search.find(e)) return;', read('jobs', 'app.js'))
+
+    def test_panel_has_its_own_box_under_the_hits_row(self):
+        js = read('jobs', 'search.js')
+        self.assertIn('${headHTML()}${barHTML()}', js)
+        self.assertIn('<input id="sq"', js)
 
 
 class FieldExampleTab(unittest.TestCase):

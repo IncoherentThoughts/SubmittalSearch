@@ -86,6 +86,12 @@ right panel: search syntax with one example each, highlight colors, keyboard sho
 
 **Scopes (Q8)**: Page, Section, Job, All jobs. Default: Job when a job is open, All jobs on the job list.
 
+**Two search boxes (decided 2026-12-17)**: the header box searches the catalog of the tab it is on: all jobs, or
+on a field example's sheet all field examples. Entered from inside a job or drawing it leaves the drawing for the
+results. Its text is shared by every tab, and a tab switched to searches it at once. Searching inside a job is
+the hits panel's: hidden by default, it opens with Ctrl+F (or when a job is opened from an All-jobs result) at the
+top of the right column, with its own box under the hits row and the scope menu (Page / Section / Job / All jobs).
+
 **Matching within one part (Q9, Q15, Q17)**
 - Case-insensitive. All words of a part must appear, in any order, **inside one shape's text**, so the hit can be boxed.
 - Each word matches as a prefix (`chill` → `chiller`); words of 5+ letters also tolerate one typo.

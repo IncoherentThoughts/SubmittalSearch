@@ -1,9 +1,15 @@
 /* Search UI (#7): the header search box's search mode, hit highlighting on the sheet, the results panel and
  * the All-jobs result grid. DESIGN.md › Search; query language in engine/README.md; data from GET /api/search.
  *
- * The box filters as you type (jobs on the list, sheets in a job). Enter searches: every sheet of every job on the
- * list, the open job's scope (Sheet / Section / Job / All jobs) in a job. While a search is shown the box is in
- * search mode: typing no longer filters, Enter on the same text steps to the next hit, Esc clears.
+ * Two boxes. The header box is the catalog's: on the job list it filters jobs as you type and Enter searches every
+ * sheet of every job; in a job or a field example Enter leaves the drawing for that search on all jobs (a field
+ * example's: on all field examples). Its text is shared by every tab (Shell.sq). While a search is shown on the list
+ * the box is in search mode: typing no longer filters, Enter on the same text steps to the next hit, Esc clears.
+ *
+ * The hits panel (top of the right column, in a job or field example) is hidden until Ctrl+F opens it, or until a job
+ * is opened from an All-jobs result (or n steps into one). Its own box, under the hits row, searches the open job's
+ * scope (Sheet / Section / Job / All jobs); Enter on the same text steps to the next hit, Esc closes the panel. Closed,
+ * its hits are neither boxed nor badged. A job search there keeps the All-jobs result behind it for the way back.
  *
  * Hooks app.js calls (app.js keeps them to one line each):
  *   Search.init(ctx)          app context: {S, go, sheetHash, render, view, man, flat, JBY, jcard, jrow, esc}
@@ -17,15 +23,19 @@
  *   Search.panel()            results cell for the job / sheet aside ("" without a search)
  *   Search.tocBadge(k)        TOC hit badge: k = a sheet key (count + part dots) or a manifest section (total)
  *   Search.paint()            after a sheet is shown: veil, hit boxes, zoom to the current hit, picture note
- *   Search.typing(v)          input on the box: true = search mode, skip the filter
- *   Search.qKey(e)            keydown in the box: true = handled (Enter / Shift+Enter / Esc)
+ *   Search.typing(v)          input on the list's header box: true = search mode, skip the filter
+ *   Search.qKey(e)            keydown in the list's header box: true = handled (Enter / Shift+Enter / Esc)
  *   Search.key(e)             keydown elsewhere: true = handled (n / N / Enter / Shift+Enter)
+ *   Search.find(e)            any keydown: Ctrl+F opens the hits panel (on the list: the header box); true = handled
+ *   Search.catalog(q)         Enter in the header box in a job: search all jobs (all field examples) for q
+ *   Search.carry()            page shown on the list: run the shared header text (Shell.sq), as a tab switch does
  *
  * SOO: sequence-of-operation text is left out of search unless the SOO toggle is on (engine/soo.py). It starts off on
  * every page load; a result that left SOO hits out says how many, with a button that turns it on.
  *
  * Shortcuts added here (for the guide, #8): Enter search, then next hit · Shift+Enter previous hit ·
- * n / N next / previous hit (outside the box) · Esc in the box clears the search (in a job, on the shown search, app.js goes up instead).
+ * n / N next / previous hit (outside the box) · Esc in the list's box clears the search, in the panel's box closes it ·
+ * Ctrl+F the hits panel.
  */
 (function () {
   "use strict";
@@ -47,7 +57,12 @@
     res: null, err: "", hits: [], hit: -1, sheets: {}, seq: 0,
     painted: "", zoomed: "", focus: null,
     fold: {},               // results panel, several jobs: job id -> true (opened) / false (closed) by hand; reset per search
+    open: false,            // hits panel shown (in a job); always false on the list
+    cat: null,              // an All-jobs result a job search replaced: back on the list it is shown again
+    justOpened: false, focusPanel: false,
   };
+  const KEEP = ["q", "scope", "at", "res", "err", "hits", "hit", "sheets", "fold"];
+  const snap = () => ({ ...Object.fromEntries(KEEP.map(k => [k, R[k]])), text: R.q });   // the box shows its query again, not the panel's typing
 
   /* ---------- query parts (mirrors engine/search.py parse, for live chips) ---------- */
   function parts(q) {
@@ -73,12 +88,24 @@
     const v = A && A.view;
     if (v && v.svg) { v.clear("veil"); v.clear("hits"); }
   }
-  function clear() { reset(); A.S.jf = A.S.tf = ""; A.render(); }
-  function stale() {   // a result pinned to a job that is no longer open, or a job-level result on the list
-    const S = A.S;
-    if (!active()) return;
-    if (S.view === "list" ? R.scope !== "all" : R.scope !== "all" && R.at && R.at.job !== S.id) reset();
+  function clear() {
+    if (A.S.view === "list") { R.cat = null; Shell.sq(""); }
+    else if (R.scope === "all" && R.res) R.cat = snap();   // the panel's box emptied: the All-jobs result waits on the list
+    reset(); A.S.jf = A.S.tf = ""; A.render();
   }
+  // a result pinned to a job that is no longer open, or a job-level result on the list (where the All-jobs result it
+  // replaced comes back); the panel is a job's, so it is shut on the list
+  function stale() {
+    const S = A.S;
+    if (S.view === "list") {
+      R.open = false;
+      if (active() && R.scope !== "all") reset();
+      if (!active() && R.cat) { Object.assign(R, R.cat); R.cat = null; R.painted = R.zoomed = ""; }
+      return;
+    }
+    if (active() && R.scope !== "all" && R.at && R.at.job !== S.id) reset();
+  }
+  function close() { R.open = false; R.painted = ""; A.render(); }
 
   function scopeNow() {
     const S = A.S;
@@ -89,10 +116,10 @@
     return { level, job: S.id, key: x ? x.key : null, file: x ? x.sec.file : null };
   }
 
-  async function run(q) {
+  async function run(q, all) {   // all: the catalog's search (header box), whatever the panel's scope
     q = q.trim();
     if (!q) { clear(); return; }
-    const sc = scopeNow(), seq = ++R.seq;
+    const sc = all ? { level: "all" } : scopeNow(), seq = ++R.seq;
     const p = new URLSearchParams({ q, scope: sc.level, together: R.together });
     if (R.soo) p.set("soo", "1");
     if (sc.level !== "all") p.set("job", sc.job);
@@ -105,6 +132,8 @@
       if (!resp.ok) { err = (r && r.error) || `search failed (HTTP ${resp.status})`; r = null; }
     } catch (e) { err = "search failed: " + (e.message || e); }
     if (seq !== R.seq) return;
+    if (sc.level === "all") R.cat = null;
+    else if (R.scope === "all" && R.res) R.cat = snap();
     R.text = q; R.q = q; R.scope = sc.level; R.at = sc; R.res = r; R.err = err;
     R.hits = []; R.sheets = {}; R.hit = -1; R.painted = ""; R.zoomed = ""; R.fold = {};
     for (const j of (r && r.jobs) || []) for (const s of j.sections) for (const sh of s.sheets) {
@@ -112,7 +141,7 @@
       for (const it of sh.items) R.hits.push({ job: j.id, key: sh.key, item: it });
     }
     A.S.jf = A.S.tf = "";
-    if (A.S.view !== "list" && R.hits.length) { step(1, true); return; }
+    if (!all && A.S.view !== "list" && R.hits.length) { step(1, true); return; }
     A.render();
   }
 
@@ -136,7 +165,7 @@
   }
   function goHit(i) {
     const h = R.hits[i], S = A.S; if (!h) return;
-    R.hit = i;
+    R.hit = i; R.open = true;
     if (R.fold[h.job] === false) delete R.fold[h.job];   // the job holding the current hit shows its rows
     if (h.job !== S.id || h.key !== S.key || S.view !== "sheet") A.go(A.sheetHash(h.job, h.key, null));
     else A.render();
@@ -190,12 +219,18 @@
   }
   function headHTML() {
     const r = R.res, n = R.hits.length;
-    if (R.err) return `<div class="ch sr-ch"><span class="lab" style="flex:1">Search</span>${btn("x", "clear", "Clear the search (Esc)")}</div><p class="sr-err">${A.esc(R.err)}</p>`;
+    if (!active() || R.err) return `<div class="ch sr-ch"><span class="lab" style="flex:1">Search</span>${btn("x", "close", "Close (Esc)")}</div>`;
     const jobs = r.jobs.length, s = k => (k === 1 ? "" : "s");
     const across = jobs > 1 || R.scope === "all" ? ` across <b>${jobs.toLocaleString()}</b> job${s(jobs)}` : "";
     return `<div class="ch sr-ch"><span class="sr-txt"><span class="sr-sum"><b class="sr-total">${r.total.toLocaleString()}</b> hit${s(r.total)}${across}</span>
       ${n ? `<span class="sr-pos">${R.hit >= 0 ? (R.hit + 1).toLocaleString() : "–"} / ${n.toLocaleString()}</span>` : ""}</span>
-      ${btn("prev", "prev", "Previous hit (Shift+Enter, N)", n ? "" : "disabled")}${btn("next", "next", "Next hit (Enter, n)", n ? "" : "disabled")}${btn("x", "clear", "Clear the search (Esc)")}</div>${sooHint(r)}`;
+      ${btn("prev", "prev", "Previous hit (Shift+Enter, N)", n ? "" : "disabled")}${btn("next", "next", "Next hit (Enter, n)", n ? "" : "disabled")}${btn("x", "close", "Close (Esc)")}</div>`;
+  }
+  // the panel's own box, under the hits row: chips, scope, together-in and SOO with it
+  function barHTML() {
+    const t = R.text ?? "", ph = "Search this job, or pick a scope";
+    return `<div class="sr-bar"><div class="sr-in"><span class="muted" style="display:grid">${Shell.svgI("search")}</span><input id="sq" type="search" autocomplete="off" spellcheck="false" placeholder="${ph}" aria-label="${ph}" value="${A.esc(t)}"></div>
+      <div class="sr-opts"><span class="sr-chips" id="srchips">${chipsHTML(t)}</span><span class="sr-ctl" id="srctl">${controlsHTML(t)}</span></div></div>`;
   }
   const ICON = { prev: '<path d="M10 3 5 8l5 5"/>', next: '<path d="m6 3 5 5-5 5"/>', x: '<path d="m4 4 8 8M12 4l-8 8"/>' };
   const btn = (k, act, label, extra = "") => `<button class="ico" type="button" data-sr="${act}" aria-label="${label}" title="${label}" ${extra}><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">${ICON[k]}</svg></button>`;
@@ -235,9 +270,10 @@
   }
   function panel() {
     stale();
-    if (!active() || A.S.view === "list") return "";
-    if (!R.res) return `<div class="cell sr-res">${headHTML()}</div>`;
-    return `<div class="cell sr-res">${headHTML()}<div class="scroll sr-list" id="srlist">${listHTML()}</div></div>`;
+    if (A.S.view === "list" || !R.open) return "";
+    const cls = "cell sr-res" + (R.res ? "" : " sr-bare") + (R.justOpened ? " sr-open" : "");
+    const err = R.err ? `<p class="sr-err">${A.esc(R.err)}</p>` : "";
+    return `<div class="${cls}" role="search">${headHTML()}${barHTML()}${err}${R.res ? `${sooHint(R.res)}<div class="scroll sr-list" id="srlist">${listHTML()}</div>` : ""}</div>`;
   }
   // fold / unfold a job in place: no re-render, so the list keeps its scroll position and the drawing stays put
   function toggleJob(id) {
@@ -285,7 +321,7 @@
   }
 
   function tocBadge(x) {   // a sheet key: its hit count (+ a dot per part on it); a manifest section: its total
-    if (!R.res || !A.S.id) return "";
+    if (!R.res || !A.S.id || !R.open) return "";
     const rec = k => R.sheets[A.S.id + "/" + k];
     const plural = n => `${n.toLocaleString()} hit${n === 1 ? "" : "s"}`;
     if (typeof x === "object") {
@@ -322,6 +358,7 @@
     if (!v.svg) return;
     note(v);
     stale();
+    if (!R.open) { v.clear("veil"); v.clear("hits"); return; }
     const here = [];
     R.hits.forEach((h, i) => { if (h.job === S.id && h.key === S.key) here.push([h, i]); });
     if (!here.length) { v.clear("veil"); v.clear("hits"); return; }
@@ -342,15 +379,16 @@
   function before() {
     stale();
     const a = document.activeElement;
-    R.focus = a && a.id === "q" ? [a.selectionStart, a.selectionEnd] : null;
+    R.focus = a && (a.id === "q" || a.id === "sq") ? [a.id, a.selectionStart, a.selectionEnd] : null;
+    if (A.S.view !== "list") return "";   // in a job the chips and controls are the panel's
     const text = R.text ?? "";
     return `<span class="sr-chips" id="srchips">${R.text != null ? chipsHTML(text) : ""}</span>`;
   }
-  const after = () => `<span class="sr-ctl" id="srctl">${controlsHTML(R.text ?? "")}</span>`;
+  const after = () => (A.S.view !== "list" ? "" : `<span class="sr-ctl" id="srctl">${controlsHTML(R.text ?? "")}</span>`);
   function rendered() {
-    const q = document.getElementById("q");
-    if (q && R.focus) { q.focus(); try { q.setSelectionRange(...R.focus); } catch (_) {} }
-    R.focus = null;
+    const id = R.focusPanel ? "sq" : R.focus && R.focus[0], q = id && document.getElementById(id);
+    if (q) { q.focus(); try { if (R.focusPanel) q.select(); else q.setSelectionRange(R.focus[1], R.focus[2]); } catch (_) {} }
+    R.focus = null; R.focusPanel = false; R.justOpened = false;
     const on = document.querySelector("#srlist .sr-it.on") || document.querySelector("#srlist .sr-sh.here");
     if (on) on.scrollIntoView({ block: "nearest" });
   }
@@ -375,8 +413,48 @@
     if (e.key === "Escape" && (active() || R.text != null)) { e.preventDefault(); e.target.value = ""; clear(); return true; }
     return false;
   }
+  // the panel's box: Enter searches (again on the same text: next hit), Esc closes the panel
+  function pKey(e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      const v = e.target.value.trim();
+      if (R.res && v === R.q && R.hits.length) step(e.shiftKey ? -1 : 1);
+      else if (v && !(R.res && v === R.q)) run(v);
+      return;
+    }
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
+  }
+  function pType(v) {
+    if (!v.trim() && active()) { clear(); return; }
+    R.text = v; refreshBar(v);
+  }
+  function find(e) {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !(e.key === "f" || e.key === "F")) return false;
+    e.preventDefault();
+    const S = A.S;
+    if (S.view === "list") { const q = document.getElementById("q"); if (q) { q.focus(); q.select(); } return true; }
+    if (R.open) { const q = document.getElementById("sq"); if (q) { q.focus(); q.select(); return true; } }
+    if (window.Guide && Guide.isOpen()) Guide.toggle();   // the panel shares the right column with the guide
+    R.open = true; R.justOpened = R.focusPanel = true; R.painted = "";
+    if (R.text == null && active()) R.text = R.q;
+    A.render();
+    return true;
+  }
+  function catalog(q) {
+    q = q.trim(); Shell.sq(q);
+    if (!q) return;
+    const S = A.S;
+    if (S.fx && S.view === "sheet") { location.href = "/#fx"; return; }   // a field example: search the field examples
+    R.open = false; R.text = q;
+    if (S.view !== "list") A.go("#");
+    run(q, true);
+  }
+  function carry() {
+    const q = Shell.sq().trim();
+    if (A.S.view === "list" && q && !(active() && R.q === q)) catalog(q);
+  }
   function key(e) {
-    if (!R.hits.length || A.S.view === "list" && !R.hits.length) return false;
+    if (!R.hits.length || A.S.view !== "list" && !R.open) return false;
     if (e.key === "n" || e.key === "N" || e.key === "Enter") {
       if (e.key === "Enter" && e.target.closest && e.target.closest("button,a,[role=button],select,summary")) return false;
       e.preventDefault(); step(e.key === "N" || (e.key === "Enter" && e.shiftKey) ? -1 : 1); return true;
@@ -384,29 +462,35 @@
     return false;
   }
 
+  document.addEventListener("input", e => { if (e.target.id === "sq" && A) pType(e.target.value); });
+  document.addEventListener("keydown", e => { if (e.target.id === "sq" && A) pKey(e); });
   document.addEventListener("click", e => {
-    const t = e.target.closest("[data-sr]"); if (!t || !A) return;
+    if (!A) return;
+    // a job opened from an All-jobs result shows its hits panel
+    if (A.S.view === "list" && active() && R.scope === "all" && e.target.closest(".jlink,.jrow")) R.open = true;
+    const t = e.target.closest("[data-sr]"); if (!t) return;
     const d = t.dataset.sr;
     if (d === "clear") { const q = document.getElementById("q"); if (q) q.value = ""; clear(); }
+    else if (d === "close") close();
     else if (d === "prev") step(-1);
     else if (d === "next") step(1);
     else if (d === "hit") goHit(+t.dataset.i);
     else if (d === "job") toggleJob(t.dataset.job);
     else if (d === "soo") {
       R.soo = !R.soo;
-      const q = document.getElementById("q"), v = (q && q.value.trim()) || R.q;
-      if (v && (active() || R.text != null)) run(v); else refreshBar(R.text ?? "");
+      const q = document.getElementById(A.S.view === "list" ? "q" : "sq"), v = (q && q.value.trim()) || R.q;
+      if (v && (active() || R.text != null)) run(v, A.S.view === "list"); else refreshBar(R.text ?? "");
     }
   });
   document.addEventListener("change", e => {
     const k = e.target.dataset && e.target.dataset.srSel; if (!k || !A) return;
     if (k === "scope") R.pick = e.target.value; else R.together = e.target.value;
-    const q = document.getElementById("q"), v = (q && q.value.trim()) || R.q;
-    if (v) run(v);
+    const q = document.getElementById(A.S.view === "list" ? "q" : "sq"), v = (q && q.value.trim()) || R.q;
+    if (v) run(v, A.S.view === "list");
   });
 
   window.Search = {
-    init(ctx) { A = ctx; }, before, after, value: () => R.text, shown: v => active() && String(v).trim() === R.q, rendered, listJobs, listBand, panel, tocBadge, paint, typing, qKey, key,
+    init(ctx) { A = ctx; }, before, after, value: () => R.text, rendered, listJobs, listBand, panel, tocBadge, paint, typing, qKey, key, find, catalog, carry,
     _parts: parts,
   };
 })();

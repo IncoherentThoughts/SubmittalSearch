@@ -12,6 +12,8 @@
  * that is already drawn, then crossfades like the tabs within a page. Browsers without prerendering load it as before.
  *   Shell.$, $$, esc, store, isDark, svgI(icon), ib(icon, act, label, extra), I (icons), TABS, cp(text, shown)
  *   Shell.fxSlug(m)   a field example's shape type as the finder's #fx/<slug>
+ *   Shell.sq(v)       the header search text every tab shares (sessionStorage, so it rides along to the other page):
+ *                     Shell.sq() reads it, Shell.sq(v) keeps v. A tab shown with text in it runs its own search for it.
  *   Shell.morph(fn)   run fn (a DOM change) as a view transition: named cells slide and resize, the rest crossfades.
  *                     fn runs later (next frame) where the browser has view transitions, so read nothing back from the DOM
  *                     right after; a morph started inside another just runs fn. Durations and names: shell.css › motion.
@@ -23,6 +25,7 @@
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); } catch (_) { return null; } };
+  const sq = v => { try { if (v === undefined) return sessionStorage.getItem("sf-q") || ""; sessionStorage.setItem("sf-q", v); } catch (_) { return ""; } };
   const isDark = () => document.documentElement.classList.contains("dark");
 
   const I = {
@@ -129,5 +132,5 @@
     return paintLogo();
   }
 
-  window.Shell = { $, $$, esc, store, isDark, I, svgI, ib, cp, TABS, header, init, paintLogo, copy, fxSlug, morph };
+  window.Shell = { $, $$, esc, store, sq, isDark, I, svgI, ib, cp, TABS, header, init, paintLogo, copy, fxSlug, morph };
 })();
