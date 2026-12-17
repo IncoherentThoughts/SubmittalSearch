@@ -264,6 +264,8 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith('/api/jobs/') and path.endswith('/shapes'):
             r = JOBS.shapes(path[len('/api/jobs/'):-len('/shapes')])
             return self.send_json(r) if r is not None else self.send_error(404)
+        if path == '/api/jobs/placed':
+            return self.send_json(JOBS.placed((q.get('m') or [''])[0]))
         if path == '/api/jobs/fx':
             r = JOBS.fx_example((q.get('m') or [''])[0], (q.get('ex') or ['0'])[0])
         else:

@@ -85,3 +85,22 @@
 @media (max-width:760px){
   .finder.shp,.finder.shp.navoff{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto}
 }
+
+/* ---------- placements in past jobs: thumbnails like Field examples' (dark in light mode, dimmed paper in dark mode) ---------- */
+.finder .shplaced{padding:0 0 12px}
+.finder .shplaced .ch{min-height:44px;padding:10px 16px;position:static;background:none}
+.finder .shplaced .ch .muted{font:12px var(--mono);margin-left:auto}
+.finder .shplaced .plnote{margin:10px 16px 4px;font-size:12.5px;color:var(--ink3)}
+.finder .shplaced .exs{display:grid;gap:2px;padding:6px 8px}
+.finder .shplaced .ex{display:grid;grid-template-columns:116px minmax(0,1fr);gap:10px;padding:8px;border-radius:4px;color:inherit;text-decoration:none}
+.finder .shplaced .ex:hover{background:var(--hover)}
+.finder .shplaced .ex:hover .em b{color:var(--accent)}
+.finder .shplaced .zm{aspect-ratio:17/11;overflow:hidden;border-radius:3px;background:var(--thumb-dk);box-shadow:0 0 0 1px var(--line)}
+.finder .shplaced .zm img{width:100%;height:100%;object-fit:cover;display:block}
+html:not(.dark) .finder .shplaced .zm img{filter:invert(1) hue-rotate(180deg) brightness(.92);mix-blend-mode:screen}
+html.dark .finder .shplaced .zm{background:#ebe5dc;filter:brightness(.72)}
+html.dark .finder .shplaced .zm img{mix-blend-mode:multiply}
+.finder .shplaced .em{font-size:12.5px;min-width:0;display:grid;gap:2px;align-content:start}
+.finder .shplaced .em b{font-weight:600;font-size:13.5px;color:var(--ink);overflow-wrap:anywhere}
+.finder .shplaced .em span{color:var(--ink3)}
+.finder .shplaced .plmore{margin:4px 16px 0;font-size:13px}

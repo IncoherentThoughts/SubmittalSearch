@@ -68,9 +68,23 @@ class FieldExampleTab(unittest.TestCase):
 
     def test_jobs_shows_fx_tab_and_returns(self):
         app = read('jobs', 'app.js')
-        self.assertIn('tab: S.fx && S.view === "sheet" ? "Field examples" : "Jobs"', app)
+        self.assertIn('tab: S.fx && S.view === "sheet" ? "Field examples" : S.sh && S.view === "sheet" ? "Shapes" : "Jobs"', app)
         self.assertIn('location.href = "/#fx/" + Shell.fxSlug(S.fx.m)', app)
         self.assertIn('case "jobtoc": up(); break;', app)
+
+
+class ShapePlacements(unittest.TestCase):
+    def test_shapes_panel_links_placements_into_jobs(self):
+        js = read('finder', 'shapes.js')
+        self.assertIn('fetch("/api/jobs/placed?m=" + encodeURIComponent(name))', js)
+        self.assertIn('/jobs/#${r.job_id}/${encodeURIComponent(r.tok)}/${r.key}/shape/${encodeURIComponent(name)}', js)
+        self.assertIn('#svgView(viewBox(${crop(r).join(",")}))', js)
+
+    def test_jobs_boxes_the_shape_and_returns_to_shapes(self):
+        app = read('jobs', 'app.js')
+        self.assertIn('S.sh = p[3] === "shape" && p[4] && p[2] ? p[4] : null;', app)
+        self.assertIn('view.boxes(bx, "placed", true);', app)
+        self.assertIn('location.href = "/#shape/" + encodeURIComponent(S.sh.trim())', app)
 
 
 if __name__ == '__main__':

@@ -6,6 +6,9 @@ Routes (dispatched from server.py; JSON unless noted)
                               config `source_root`, for click-to-copy; '' when that is not set)
   /api/jobs/<id>/shapes       {id, sheets: {<sheet key>: {<shape id>: master name}}, fx: [names with a Field examples
                               card]} for the viewer's Shape panel (built by engine/build_shapes.py)
+  /api/jobs/placed?m=         every placement of stencil master m in the library, newest job first: {m, n, jobs, sheets:
+                              [{job, job_id, key, tok, label, section, svg, w, h, ids, box}]}; box = [x, y, w, h] of the
+                              sheet's first placement (reading order) in SVG points, null when not built: the thumbnail crop
   /api/jobs/fx?m=&ex=         field example #ex of shape type m: {m, tag, page, job, job_id, views: [{key, hl, focus}]}
   /jobs-data/<id>/<file>      a job's sheet SVG or thumbnail (file, not JSON)
 
@@ -76,6 +79,64 @@ class Jobs:
         types = {t.get('m') for t in fx.get('types', [])} if isinstance(fx, dict) else set()
         names = {n for recs in sh.values() for n in recs.values()}
         return dict(id=job_id, sheets=sh, fx=sorted(names & types))
+
+    def placed(self, m):
+        """Every sheet that places master m (name match, case and outer spaces ignored), newest job first."""
+        name = (m or '').strip().lower()
+        rows = self._placed_index().get(name, []) if name else []
+        return dict(m=(m or '').strip(), n=sum(len(r['ids']) for r in rows), jobs=len({r['job_id'] for r in rows}),
+                    sheets=rows)
+
+    def _placed_index(self):
+        """{master name (lower): [sheet rows]} over <data_dir>/shapes/*.json, rebuilt when any of those files, the job
+        list or a manifest changes."""
+        d = os.path.join(self.data_dir, 'shapes')
+        try:
+            files = sorted(f for f in os.listdir(d) if f.endswith('.json') and ID_RE.match(f[:-5]))
+        except OSError:
+            files = []
+        sig = []
+        for f in files + ['../jobs/index.json']:
+            try:
+                sig.append((f, os.path.getmtime(os.path.join(d, f))))
+            except OSError:
+                pass
+        order = {j.get('id'): i for i, j in enumerate(self.index())}
+        for f in files:
+            try:
+                sig.append((f, 'm', os.path.getmtime(os.path.join(self.jobs_dir, f[:-5], 'manifest.json'))))
+            except OSError:
+                pass
+        with _lock:
+            hit = getattr(self, '_placed', None)
+            if hit and hit[0] == sig:
+                return hit[1]
+        out = {}
+        for f in sorted(files, key=lambda f: order.get(f[:-5], len(order))):
+            jid = f[:-5]
+            data = _load(os.path.join(d, f))
+            man = self.manifest(jid) if jid in order else None
+            if not isinstance(data, dict) or data.get('id') != jid or not man:
+                continue
+            sh, bx = data.get('sheets') or {}, data.get('boxes') or {}
+            for si, sec in enumerate(man.get('sections', [])):
+                tok = (re.match(r'^(\d+)', sec.get('label', '')) or [None, str(si + 1)])[1]
+                for x in sec.get('sheets', []):
+                    k = x.get('key')
+                    by = {}
+                    for sid, mn in (sh.get(k) or {}).items():
+                        by.setdefault((mn or '').strip().lower(), []).append(sid)
+                    for mn, ids in by.items():
+                        bs = [bx.get(k, {}).get(i) for i in ids]
+                        bs = [b for b in bs if b]
+                        box = min(bs, key=lambda b: (b[1], b[0])) if bs else None   # the first in reading order
+                        out.setdefault(mn, []).append(dict(
+                            job=man.get('name', ''), job_id=jid, key=k, tok=tok, label=x.get('label') or x.get('name', ''),
+                            section=sec.get('label', ''), svg=x.get('svg', ''), w=x.get('w'), h=x.get('h'),
+                            ids=sorted(ids, key=lambda i: (len(i), i)), box=box))
+        with _lock:
+            self._placed = (sig, out)
+        return out
 
     def source_path(self, job_name, file):
         """Where the drawing lives (a string to copy; never opened). Empty without `source_root`."""
