@@ -37,10 +37,10 @@
 
   // matching is the server's (GET /api/parts/search, engine/parts_search.py: typos, prefixes, synonyms, ranking):
   // res is the latest answer {q, hits: [[record, score, kind]], terms, words, n, extra}; records number P.list then S.extra
-  let res = null, want = "", qt = 0, ctl = null;
+  let res = null, asked = "", qt = 0, ctl = null;
   function fetchHits(q) {
-    if (want === q) return;
-    want = q; if (ctl) ctl.abort(); ctl = new AbortController();
+    if (asked === q) return;
+    asked = q; if (ctl) ctl.abort(); ctl = new AbortController();
     fetch("/api/parts/search?q=" + encodeURIComponent(q), { signal: ctl.signal })
       .then(r => r.json().then(d => (r.ok ? d : { error: d.error || "HTTP " + r.status })))
       .then(d => { res = Object.assign(d, { q }); if (on()) render(); })
@@ -70,7 +70,7 @@
     if (!P.list) return;
     const q = q0.trim(), std = stdOnly && !!S.list, keep = p => !(std && !p._std) && !(mfr && p.Manufacturer !== mfr) && !(custom && p.Source !== "Custom");
     if (q && (!res || res.q !== q)) fetchHits(q);
-    if (!q) { want = ""; res = null; }
+    if (!q) { asked = ""; res = null; }
     const R = q ? res : null, current = !q || (R && R.q === q && !R.error);
     let bad = "";
     if (!q) hits = (std ? P.list.concat(S.extra) : P.list).filter(keep).sort((a, b) => a.PartNumber.length - b.PartNumber.length || a.PartNumber.localeCompare(b.PartNumber));
