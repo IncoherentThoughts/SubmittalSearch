@@ -218,6 +218,8 @@ class Handler(BaseHTTPRequestHandler):
             return inside(os.path.join(d, 'fonts'), path[7:])
         if path == '/standard_parts.json':
             return os.path.join(d, 'standard_parts.json')
+        if path == '/data/attached.json':              # shapes parts are attached to in past jobs (engine/build_attached.py)
+            return os.path.join(d, 'parts', 'attached.json')
         if path == '/catalog.json':
             PARTS_READY.wait(200)
             return os.path.join(CFG['parts_tool'], 'data', 'catalog.json')

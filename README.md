@@ -57,6 +57,7 @@ This repo holds code only. Everything below lives in `data_dir` and is never com
 | `report.md`, `_render/` | Library build report; render logs |
 | `search/`, `mates/`, `synonyms/` | Search index, cable mates and synonym list, built by `engine/` |
 | `shapes/` | Per job: master names, every top-level shape's box, and the shapes Copy to Visio leaves out (`engine/build_shapes.py`) |
+| `parts/attached.json` | Per part number: the stencil shapes it is most often attached to in past jobs (`engine/build_attached.py`). Parts tab: the "Often attached to" panel. Without it the panel is hidden. |
 
 ## Refresh
 The Jobs tab's refresh button (top right) opens the Refresh panel: **Check for changes** compares the source

@@ -18,7 +18,7 @@
   let A = null, open = false, st = null, timer = null, seenFinish = null;
   const esc = s => (A ? A.esc(s) : String(s ?? ""));
   const STEPS = { compare: "Comparing dates", copy: "Copying drawings", jobs: "Job list", index: "Reading drawings",
-    meta: "Job info", render: "Rendering (hidden Visio)", library: "Slimming and manifests", mates: "Cable mates", shapes: "Shape names",
+    meta: "Job info", render: "Rendering (hidden Visio)", library: "Slimming and manifests", mates: "Cable mates", shapes: "Shape names", attached: "Parts attached to shapes",
     search: "Search index", done: "Done", start: "Starting" };
   const ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1M13.5 2v3h-3"/></svg>';
   const X = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg>';

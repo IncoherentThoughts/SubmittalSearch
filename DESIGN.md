@@ -56,6 +56,11 @@ at build time from sheets outside 01 Submittal, then fixed; a card action re-rol
 - Dangling / unresolved: show **"mate unknown"** plus the cable's stored `MateGridLocation` hint (e.g. `4.2, D2`).
   Never guess.
 
+**Often attached to (Parts tab, 2026-12-17)**: a part's details panel gets an "Often attached to" cell under the
+part's header: thumbnails of up to three stencil shapes the part is most often found attached to in past jobs (glued
+to it, or at the other end of a cable or line glued to it), most jobs first, each linking to that shape on the Shapes
+tab. Hidden when there are none. Built by `engine/build_attached.py` (engine/README.md › Parts attached to shapes).
+
 **Copy to Visio (#66, decided 2026-12-17)**
 - Select shapes on one sheet in the viewer, press Copy, then Ctrl+V in Visio: the shapes paste as real shapes
   (master, shape data, SystemDraw cells), without opening the source drawing. One sheet per selection.
