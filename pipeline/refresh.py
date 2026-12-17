@@ -19,6 +19,7 @@ Then, for the drawings that are new or changed only:
               render is kept aside and put back if the new one fails
   6 library   build_library.build() for the touched jobs: re-slim (only renders that are newer), manifest, thumbnail
   7 mates     engine build_mates for the touched jobs, then build_shapes (shape names for the Shape panel)
+              and build_attached (the Parts tab's "Often attached to")
   8 search    engine build_index: the touched jobs are read again, every other job is copied from the last index
 The running server reloads manifests, mates and the search index when their files change: no restart.
 """
@@ -200,9 +201,9 @@ class Lock:
 def default_steps():
     """the heavy steps, so tests can stand in for Visio and the builders"""
     import render_missing, build_library
-    from engine import build_index, build_mates, build_shapes
+    from engine import build_attached, build_index, build_mates, build_shapes
     return dict(render=render_missing.render, library=build_library.build, mates=build_mates.build,
-                shapes=build_shapes.build, index=build_index)
+                shapes=build_shapes.build, attached=build_attached.build, index=build_index)
 
 
 def apply(cfg, plan, emit, workers=2, steps=None):
@@ -327,6 +328,10 @@ def apply(cfg, plan, emit, workers=2, steps=None):
     if steps.get('shapes'):
         emit('step', step='shapes', msg=', '.join(names))
         steps['shapes'](cfg, only=set(names), log=lambda m: emit('log', msg=m))
+    # 7c the shapes each part is attached to (counts across jobs, so rebuilt whole)
+    if steps.get('attached'):
+        emit('step', step='attached', msg='parts attached to shapes')
+        steps['attached'](cfg, log=lambda m: emit('log', msg=m))
     # 8 search index: the touched jobs read again, the rest copied
     emit('step', step='search', msg='search index')
     bi = steps['index']

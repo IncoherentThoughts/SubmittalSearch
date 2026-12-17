@@ -45,6 +45,22 @@
 .finder .pv .kv.pf dd .mono{font-size:12px}
 .finder pre.cmd{margin:0;font:12px/1.5 var(--mono);background:var(--sel);border:1px solid var(--line);border-radius:4px;padding:8px 10px;white-space:pre-wrap;overflow-wrap:anywhere}
 
+/* "Often attached to": up to three stencil thumbnails, each a link to that shape on the Shapes tab */
+/* the cells above the details never squash: on a short window the panel scrolls and the details keep some height */
+.finder .pv .pside{overflow-y:auto}
+.finder .pv .pside>.cell:not(.grow){flex:none}
+.finder .pv .pside>.pdetail{min-height:220px}
+.finder .pv .pattach .atgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.finder .pv .pattach .at{display:grid;grid-template-rows:auto auto auto;gap:3px;color:inherit;text-decoration:none;border-radius:4px;overflow:hidden;box-shadow:0 0 0 1px var(--line);padding-bottom:6px}
+.finder .pv .pattach .at:hover{background:var(--hover)}
+.finder .pv .pattach .at:hover .an{color:var(--accent)}
+.finder .pv .pattach .at:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.finder .pv .pattach .pic{aspect-ratio:auto;height:76px;padding:6px;box-sizing:border-box}
+.finder .pv .pattach .pic img{width:100%;height:100%;min-height:0;object-fit:contain}
+.finder .pv .pattach .pic{grid-template:minmax(0,1fr)/minmax(0,1fr)}
+.finder .pv .pattach .an{padding:0 8px;font-size:12px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.finder .pv .pattach .aj{padding:0 8px;font:500 10.5px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}
+
 @media (max-width:1100px){.finder .pv{grid-template-columns:minmax(0,1fr) 300px}}
 @media (max-width:900px){
   .finder #main:has(>.pv){overflow:auto}

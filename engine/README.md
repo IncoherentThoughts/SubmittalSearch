@@ -12,6 +12,7 @@ Run from the repo root, after the render pipeline has produced (or updated) shee
 python -I engine/build_index.py      # <library>/search/index.json + report.md
 python -I engine/build_mates.py      # <library>/mates/<job id>.json + report.md / report.json
 python -I engine/build_synonyms.py   # <library>/synonyms/: seed, review cards, report.md (needs the index)
+python -I engine/build_attached.py   # <library>/parts/attached.json (shapes parts are attached to)
 python -I -m unittest discover -s tests
 ```
 
@@ -135,3 +136,14 @@ only on pages with a foreign object. A full build takes about half a minute.
 `.vsdx`: parts found through the relationship files, shapes sliced from the raw page XML, masters and their parts,
 pictures and embeddings carried with their rels. The module docstring has the package layout. `copyapi.py` serves it
 at `POST /api/copy-shapes` and writes the clipboard.
+
+## Parts attached to shapes
+
+`python -I engine/build_attached.py` writes `<library>/parts/attached.json`:
+`{"jobs": n, "parts": {<part key>: [{"m": master, "jobs": n, "n": n}, ...]}}`, part key = the catalog's `pnorm` of
+`Prop.PartNumber`. From the drawing index's glue, foreground pages of the library's sheets: a shape carrying a part
+number is attached to stencil shapes glued straight to it and to those at the other end of a connector glued to it
+(cable, line); a part on a sub-shape stands for its group, and is also attached to the group. Connectors, cables,
+cable ends and zones are never results, nor the part's own master. Cable ends mated on another sheet are not
+followed. Ranked by jobs, then placements (one per sheet); the top 10 are kept, and the Parts tab shows the first 3
+that are in the stencil index. Always rebuilt whole (about 2 s); refresh runs it after `build_shapes`.

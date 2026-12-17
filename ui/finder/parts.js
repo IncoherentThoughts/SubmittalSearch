@@ -98,6 +98,18 @@
       <div class="cell pad"><p class="muted" style="margin:0;font-size:13px">Pick a part to see what Assign Part writes and which shapes use it.</p></div>`;
   }
 
+  // the stencil shapes this part is most often found attached to (glued, or through a cable) in past jobs: thumbnails to their Shapes page
+  function attachedCell(p) {
+    const a = C.attachedTo(p, 3);
+    if (!a.length) return "";
+    const pl = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+    return `<div class="cell pad pattach"><div class="lab">Often attached to</div><div class="atgrid">${a.map(x => {
+      const src = C.img(x.s[1]);
+      return `<a class="at" href="#shape/${encodeURIComponent(x.s[0])}" title="Open ${esc(x.s[0])} on the Shapes tab. Attached in ${pl(x.jobs, "job")}, ${pl(x.n, "sheet")}">
+        <span class="pic">${src ? `<img loading="lazy" src="${src}" alt="">` : `<span class="none">no preview</span>`}</span>
+        <span class="an">${esc(x.s[0])}</span><span class="aj">${pl(x.jobs, "job")}</span></a>`; }).join("")}</div></div>`;
+  }
+
   function detail(p) {
     if (p._nosd) return stdDetail(p);
     const dup = (P.byNum.get(p._n) || []).length;
@@ -111,7 +123,7 @@
       <div class="pdesc">${esc(p.Description)}</div>
       <dl class="kv">${row("Part no.", cp(p.PartNumber))}${row("PartID", cp(p.ID))}${row("Maker", esc(p.Manufacturer))}
       ${p.Vendor && p.Vendor !== p.Manufacturer ? row("Bought from", esc(p.Vendor)) : ""}${row("Category", esc(p.Category || ""))}</dl></div>
-     ${p._std ? stdCell(p) : ""}
+     ${p._std ? stdCell(p) : ""}${attachedCell(p)}
      <div class="cell scroll grow pad pdetail">
       ${Tags.row(Tags.partKey(p), true)}
       ${dup > 1 ? `<p class="pnote">${dup} records share this part number: name the maker or PartID when assigning.</p>` : ""}

@@ -5,7 +5,9 @@
  *                  carries p._std (its standard record); extra = standard parts with no catalog record (Source "Standard", _nosd)
  *   Catalog.pnorm(s)        part-number match key (same as the parts tool's catalog.py)
  *   Catalog.partFor(pn)     the parts records for a shape's part number, or null
- *   Catalog.shapesFor(p)    [{s, ks}] stencil shapes carrying part p's number */
+ *   Catalog.shapesFor(p)    [{s, ks}] stencil shapes carrying part p's number
+ *   Catalog.attachedTo(p, n) [{m, jobs, n, s}] the first n stencil shapes part p is most often attached to in past jobs
+ *                           (/data/attached.json, engine/build_attached.py); shapes not in the stencil index are left out */
 (function () {
   "use strict";
   // DATA, IMGS (data/shapes.js) and SITE (data/site.js) are top-level consts of those scripts, so not on window
@@ -38,6 +40,9 @@
   const pnorm = s => String(s || "").toLowerCase().replace(/[^0-9a-z+]/g, "");
   const parts = { list: null, meta: {}, err: null, byNum: new Map() };
   const std = { list: null, meta: {}, extra: [] };
+  // part key -> [{m, jobs, n}] best first; optional (empty until engine/build_attached.py has run)
+  let attached = {};
+  const attachedData = fetch("/data/attached.json").then(r => (r.ok ? r.json() : null)).then(d => { attached = (d && d.parts) || {}; }).catch(() => {});
   const stdData = fetch("/standard_parts.json").then(r => (r.ok ? r.json() : null)).catch(() => null);
   const catalogReady = fetch("/catalog.json").then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(c => {
     parts.meta = c.meta || {}; parts.list = c.parts || [];
@@ -48,7 +53,7 @@
     }
   }).catch(e => { parts.err = e.message; });
   // standard parts match catalog parts by part number (the same key as partFor)
-  const partsReady = Promise.all([catalogReady, stdData]).then(([, s]) => {
+  const partsReady = Promise.all([catalogReady, stdData, attachedData]).then(([, s]) => {
     if (!s || !parts.list) return;
     std.meta = s.meta || {}; std.list = s.parts || [];
     for (const r of std.list) {
@@ -66,5 +71,17 @@
     return [...g.values()];
   }
 
-  window.Catalog = { DATA: D, SITE: SITE_, key, isSD, img, root, byKey, stIds, cnt, INDEX, PENDING, TOTAL, NST, pnorm, parts, std, partsReady, partFor, shapesFor };
+  // a stencil shape by name (case and outer spaces ignored): the first one with a picture, else the first
+  let byName = null;
+  function shapeNamed(m) {
+    if (!byName) { byName = new Map(); for (const r of INDEX) { const k = r.s[0].trim().toLowerCase(), o = byName.get(k); if (!o || (o[1] == null && r.s[1] != null)) byName.set(k, r.s); } }
+    return byName.get(String(m || "").trim().toLowerCase()) || null;
+  }
+  function attachedTo(p, n = 3) {
+    const out = [];
+    for (const a of attached[p._n] || []) { const s = shapeNamed(a.m); if (s) out.push({ ...a, s }); if (out.length === n) break; }
+    return out;
+  }
+
+  window.Catalog = { DATA: D, SITE: SITE_, key, isSD, img, root, byKey, stIds, cnt, INDEX, PENDING, TOTAL, NST, pnorm, parts, std, partsReady, partFor, shapesFor, attachedTo };
 })();
