@@ -12,6 +12,7 @@ Routes
   /data/site.js          <data_dir>/shapefinder/site.js
   /brand/mark.svg        <data_dir>/shapefinder/mark.svg     (header mark, recoloured for dark mode by the shell)
   /brand/favicon.svg     <data_dir>/shapefinder/favicon.svg  (tab icon; follows the system theme)
+  /brand/logo.svg        <data_dir>/shapefinder/logo.svg     (company wordmark on the Jobs home panel, recoloured there)
   /favicon.ico           <data_dir>/shapefinder/favicon.ico  (the same mark as an .ico; also the desktop shortcut icon)
   /<name>-scene.html     <data_dir>/shapefinder/<name>-scene.html
   /fonts/<file>          <data_dir>/fonts/...       (fonts.css is empty when absent: the page falls back to system fonts)
@@ -24,6 +25,7 @@ Routes
   /api/jobs..., /jobs-data/...   the job library, read-only: see jobsapi.py
   /api/jobs.js           the job list as a script (window.JOBS_PRELOAD), so the Jobs page's first frame has it
   /api/mates/<job id>    cable mates for jump to mate (matesapi.py)
+  /api/home-stats        the Jobs home panel's numbers (homeapi.py)
   /api/parts/search      GET ?q=: the Parts tab's search, ranked record numbers (engine/parts_search.py)
   /api/search            GET ?q=&scope=&job=&section=&sheet=&together=&limit=  (engine/search_api.py)
   /api/synonyms          GET the review queue; PUT {id, action: approve|meaning|unknown|pending, meaning} (engine/synreview.py)
@@ -39,6 +41,7 @@ UI = os.path.join(HERE, 'ui')
 FX_PAGE = ('/fx', '/fx/', '/fx/index.html')     # the old Field examples page: now the finder's #fx tab
 sys.path.insert(0, HERE)                          # -I leaves the script's folder off sys.path
 import copyapi  # noqa: E402
+import homeapi  # noqa: E402
 import jobsapi  # noqa: E402
 import matesapi  # noqa: E402
 import refreshapi  # noqa: E402
@@ -201,7 +204,7 @@ class Handler(BaseHTTPRequestHandler):
             return os.path.join(sf, 'data.js')
         if path == '/data/site.js':
             return os.path.join(sf, 'site.js')
-        if path in ('/brand/mark.svg', '/brand/favicon.svg'):
+        if path in ('/brand/mark.svg', '/brand/favicon.svg', '/brand/logo.svg'):
             return os.path.join(sf, path[7:])
         if path == '/favicon.ico':
             return os.path.join(sf, 'favicon.ico')
@@ -238,6 +241,8 @@ class Handler(BaseHTTPRequestHandler):
             PARTS_READY.wait(200)
             return self.send_json(*parts_search.handle(os.path.join(CFG['parts_tool'], 'data', 'catalog.json'),
                                                        CFG['data_dir'], urlsplit(self.path).query))
+        if path == '/api/home-stats':
+            return self.send_json(homeapi.stats(CFG['data_dir']))
         if path == '/api/refresh':
             return self.send_json(REFRESH.status())
         if path == '/api/synonyms':

@@ -119,10 +119,10 @@
     return `/jobs-data/${j.id}/${x.svg}`;
   }
   // o.badge: HTML laid over the thumbnail; o.under: HTML for a line under the subtitle (both already escaped)
-  function jcard(j, big, o = {}) {
+  function jcard(j, o = {}) {
     const src = thumbSrc(j);
     // the card is a frame around two siblings, the job link and the re-roll button (no button inside the link)
-    return `<div class="jcard${big ? " big" : ""}" data-job="${j.id}"><a class="jlink" href="#${j.id}"><span class="th">${o.badge || ""}${src ? `<img loading="lazy" decoding="async" src="${src}" alt="">` : ""}</span>
+    return `<div class="jcard" data-job="${j.id}"><a class="jlink" href="#${j.id}"><span class="th">${o.badge || ""}${src ? `<img loading="lazy" decoding="async" src="${src}" alt="">` : ""}</span>
       <span class="meta"><span class="nm">${esc(j.name)}</span><span class="sub">${[j.number, j.design_engineer_initials, month(j.first_issued), `${j.sheets} sh`].filter(Boolean).map(esc).join(" · ")}${j.in_progress ? ' · <span class="ip">in progress</span>' : ""}</span>${o.under || ""}</span></a>
       <button class="roll" type="button" data-roll="${j.id}" title="Show another sheet" aria-label="Show another sheet">${svgI("roll")}</button></div>`;
   }
@@ -137,7 +137,9 @@
     const L = visibleJobs();
     if (!L.length) return `<p class="empty">${JOBS.length ? "No job matches." : "No jobs in the library yet."}</p>`;
     if (!S.grid) return `<div class="jlist"><div class="jrow jhead"><span>Job</span><span>No.</span><span>Design</span><span>PM</span><span>First issued</span><span>Sheets</span></div>${L.map(jrow).join("")}</div>`;
-    return `<div class="jgrid">${L.map((j, i) => jcard(j, i === 0 && !S.jf.trim() && S.sort === "new")).join("")}</div>`;
+    // the home panel (home.js) stands first on the plain grid: no filter, newest first
+    const home = !S.jf.trim() && S.sort === "new";
+    return `<div class="jgrid">${home ? Home.cell() : ""}${L.map(j => jcard(j)).join("")}</div>`;
   }
   const KEYS = [[["/"], "filter"], [["Enter"], "search"], [["n", "N"], "next / previous hit"], [["Ctrl+F"], "search in a job"], [["←", "→", "PgUp", "PgDn"], "previous / next sheet"],
     [["F"], "fullscreen"], [["0"], "fit"], [["G"], "grid lines"], [["Z"], "wheel zoom"], [["T"], "sheets panel"], [["Esc"], "up"], [["?"], "guide"]];
@@ -425,7 +427,7 @@
       case "toc": toggleToc(); break;
       case "grid": case "rows": S.grid = d.act === "grid"; store("sj-grid", S.grid); render(); break;
       case "guide": Guide.toggle(); break;   // guide (#8)
-      case "review": Review.toggle(); break;   // synonym review (#5)
+      case "review": Review.toggle(); Home.reload(); break;   // synonym review (#5); the home panel recounts what is left
       case "refresh": Refresh.toggle(); break;   // refresh (#9)
       case "fxclose": go(sheetHash(S.id, S.key, null)); break;
       case "shclose": go(sheetHash(S.id, S.key, null, null)); break;
@@ -501,6 +503,7 @@
     Refresh.init({ render, esc, async reload() {      // refresh (#9): the rebuilt list and manifests
       try { JOBS = await getJSON("/api/jobs"); JBY = Object.fromEntries(JOBS.map(j => [j.id, j])); } catch (_) {}
       for (const k of Object.keys(MAN)) delete MAN[k];
+      Home.reload();
       if (S.id && JBY[S.id]) { view.url = null; try { await manifest(S.id); } catch (_) {} }
       render();
     } });

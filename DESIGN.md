@@ -96,7 +96,8 @@ layouts, A Fetch / B Column / C Banner, plus a palette tweak panel). Layout A wo
 - What and when: a fetch-style stats panel (like a terminal's system-info banner) in place of the big first job card.
   Shown on the grid with no filter and the Newest sort; hidden while filtering or under another sort. Not in list view.
 - Layout: no cell: it sits on the page colour (no panel, no shadow). Three cards wide and two rows tall, so the top
-  two rows keep one column of job cards beside it; two wide when the grid only has two columns. Side padding
+  two rows keep one column of job cards beside it; two wide when the grid only has two columns (logos then side by
+  above the lines), one wide with the bars stacked when it has one. Side padding
   `clamp(24px, 5%, 72px)`.
 - Top block, centred: the app mark (180px) above the company wordmark (320px wide, so its tagline reads), recoloured
   to the palette (wordmark in `--ink2`, its swoosh in the accent); to the right, the title and the stat lines.
@@ -151,7 +152,10 @@ layouts, A Fetch / B Column / C Banner, plus a palette tweak panel). Layout A wo
     drop-shadows, about 10px), so the dots fade out just round it and show again in the gaps between words, rows,
     bars and inside the cog.
   - A trace that runs under a card, or out from under one, leaves a short glow at the card's edge.
-- Open: what reduced motion turns off (the prototype ignores it).
+- Reduced motion (decided when built, #94): no cable traces or edge glows, no parallax (the grid stays put), and the
+  title's cursor stops blinking. The dots, the pointer light, the shadows, the occlusion and the halos stay.
+- Cost: the canvas redraws only while something moves (the pointer light fading, a trace, a scroll) or when the layout
+  or theme changed.
 
 **Look (#12, decided 2026-12-15)**: chosen from the UI prototype on branch `prototype/ui-12`
 (`ui/proto/`, three layouts plus a palette tweak bar). It replaces the Shape Finder look above; the tabs and features stay.

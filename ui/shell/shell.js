@@ -134,5 +134,5 @@
     return paintLogo();
   }
 
-  window.Shell = { $, $$, esc, store, sq, isDark, I, svgI, ib, cp, TABS, header, init, paintLogo, copy, fxSlug, morph };
+  window.Shell = { $, $$, esc, store, sq, isDark, I, svgI, ib, cp, TABS, header, init, logoSVG, paintLogo, copy, fxSlug, morph };
 })();
