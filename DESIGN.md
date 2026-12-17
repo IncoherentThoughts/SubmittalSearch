@@ -144,9 +144,12 @@ layouts, A Fetch / B Column / C Banner, plus a palette tweak panel). Layout A wo
 - It reads as truly behind the page:
   - Scroll parallax: the grid (and the traces on it) moves at a third of the job list's scroll speed.
   - Contact shadows: job cards and panels cast a soft, wide shadow onto it (deeper in dark mode).
-  - Occlusion: every surface (cards, panels, the search box) and every piece of the home panel (mark, wordmark,
-    title, stat lines, swatches, bars) and header control hides the dots under it; dots near an edge fade toward it
-    (about 34px round cards and panels, 9px round text).
+  - Occlusion: every surface with a fill (cards, panels, the search box) hides the dots under it, and dots within
+    about 34px of its edge fade toward it.
+  - Halos: what is drawn straight on the page (the mark, wordmark, title, stat lines, swatches, bars, header logo,
+    tabs and tools) has no box round it. Instead a soft fuzz in the page colour follows each glyph and shape (stacked
+    drop-shadows, about 10px), so the dots fade out just round it and show again in the gaps between words, rows,
+    bars and inside the cog.
   - A trace that runs under a card, or out from under one, leaves a short glow at the card's edge.
 - Open: what reduced motion turns off (the prototype ignores it).
 
