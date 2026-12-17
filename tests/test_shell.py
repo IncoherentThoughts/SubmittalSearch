@@ -65,7 +65,7 @@ class NothingDuplicated(unittest.TestCase):
 
     def test_header_and_helpers_only_in_shell(self):
         shell, app = read('shell', 'shell.js'), read('jobs', 'app.js')
-        for code in ('<header class="top">', 'const TABS', 'sf-theme', '/brand/logo.svg', 'const I = {',
+        for code in ('<header class="top">', 'const TABS', 'sf-theme', '/brand/mark.svg', 'const I = {',
                      'const esc = ', 'const store = ', 'execCommand("copy")', 'prefers-color-scheme'):
             self.assertIn(code, shell, code)
             self.assertNotIn(code, app, code)

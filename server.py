@@ -10,7 +10,9 @@ Routes
   /fx/<file>             <data_dir>/fx/...          (data.json, svg/<key>.svg)
   /data/shapes.js        <data_dir>/shapefinder/data.js
   /data/site.js          <data_dir>/shapefinder/site.js
-  /brand/logo.svg        <data_dir>/shapefinder/logo.svg
+  /brand/mark.svg        <data_dir>/shapefinder/mark.svg     (header mark, recoloured for dark mode by the shell)
+  /brand/favicon.svg     <data_dir>/shapefinder/favicon.svg  (tab icon; follows the system theme)
+  /favicon.ico           <data_dir>/shapefinder/favicon.ico  (the same mark as an .ico; also the desktop shortcut icon)
   /<name>-scene.html     <data_dir>/shapefinder/<name>-scene.html
   /fonts/<file>          <data_dir>/fonts/...       (fonts.css is empty when absent: the page falls back to system fonts)
   /catalog.json          <parts_tool>/data/catalog.json, served after the parts tool's freshness check has run
@@ -43,6 +45,7 @@ from engine import search_api, synreview  # noqa: E402
 mimetypes.add_type('text/javascript', '.js')
 mimetypes.add_type('image/svg+xml', '.svg')
 mimetypes.add_type('image/webp', '.webp')
+mimetypes.add_type('image/x-icon', '.ico')
 mimetypes.add_type('font/woff2', '.woff2')
 mimetypes.add_type('font/ttf', '.ttf')
 
@@ -197,8 +200,10 @@ class Handler(BaseHTTPRequestHandler):
             return os.path.join(sf, 'data.js')
         if path == '/data/site.js':
             return os.path.join(sf, 'site.js')
-        if path == '/brand/logo.svg':
-            return os.path.join(sf, 'logo.svg')
+        if path in ('/brand/mark.svg', '/brand/favicon.svg'):
+            return os.path.join(sf, path[7:])
+        if path == '/favicon.ico':
+            return os.path.join(sf, 'favicon.ico')
         if path.endswith('-scene.html') and path.count('/') == 1:
             return inside(sf, path[1:])
         if path in ('/jobs', '/jobs/'):

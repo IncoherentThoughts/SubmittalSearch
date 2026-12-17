@@ -127,7 +127,7 @@ class NothingDuplicated(unittest.TestCase):
     def test_no_header_theme_or_copy_code_outside_the_shell(self):
         for name in SCRIPTS:
             js = finder(name)
-            for code in ('<header', 'sf-theme', '/brand/logo.svg', 'execCommand', 'clipboard', 'prefers-color-scheme',
+            for code in ('<header', 'sf-theme', '/brand/mark.svg', 'execCommand', 'clipboard', 'prefers-color-scheme',
                          'data-theme', 'dataset.theme', 'const esc', 'data-pcopy'):
                 self.assertNotIn(code, js, (name, code))
         self.assertIn('Shell.header(', finder('app.js'))
