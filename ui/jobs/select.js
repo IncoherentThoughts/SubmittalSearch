@@ -3,6 +3,7 @@
  *   Select.attach(view, {state() -> {id, key}, shapes(id) -> promise of /api/jobs/<id>/shapes, onChange()})
  *   Select.sheet(id, key)   call after each sheet load (the app's showSheet); a new sheet clears the selection
  *   Select.has(id)          is this top-level shape selected
+ *   Select.wasRemoved()     the last click was a Shift+click that removed a shape (the app shows no pick for it)
  *
  * Click a shape: select just it (a click on a selected shape keeps the selection). Click off it: clear.
  * Shift+click: add / remove. Right-drag: box-select (shapes wholly inside; Shift adds). Ctrl+A: every copyable shape,
@@ -31,6 +32,7 @@
   let msg = "";             // the bar's text after a copy
   let quiet = "";           // the selection a finished copy was for: the bar stays hidden until it changes
   let fadeT = 0;
+  let removed = false;      // the last click was a Shift+click that took a shape out (the app then shows no pick for it)
 
   const boxes = () => (D && cur.key && (D.boxes || {})[cur.key]) || {};
   const excluded = () => (D && cur.key && (D.excluded || {})[cur.key]) || {};
@@ -67,6 +69,7 @@
     if (!cur.key || !D) return;
     closeMenu();
     const id = hit && hit.el ? topId(hit.el) : null;
+    removed = !!(e && e.shiftKey && copyable(id) && sel.includes(id));
     if (e && e.shiftKey) { if (copyable(id)) toggle(id); return; }
     if (copyable(id)) { if (!sel.includes(id)) set([id]); }
     else clear();
@@ -220,5 +223,5 @@
     paint();
   }
 
-  window.Select = { attach, sheet, has: id => sel.includes(String(id)) };
+  window.Select = { attach, sheet, has: id => sel.includes(String(id)), wasRemoved: () => removed };
 })();

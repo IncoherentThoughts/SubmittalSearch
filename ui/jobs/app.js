@@ -196,10 +196,16 @@
     const vhref = pg => { const v = f.views.find(v => v.page === pg); return v ? sheetHash(S.id, v.key, S.fx) : ""; };
     return `<div class="cell grow scroll fxwire"><div class="ch"><b>Wiring</b><span class="muted ell">${esc(f.tag || "untagged")}</span></div><div class="fxtr">${Trace.html(f.paths, { page: cur ? cur.page : f.page, href: vhref })}</div></div>`;
   }
-  function pickShape(hit) {
+  function pickShape(hit, e) {
     if (S.view !== "sheet" || !view.svg) return;
     const g = hit && hit.el && hit.el.closest("[data-s]");
-    PICK = g && view.svg.contains(g) ? { key: S.key, sid: g.getAttribute("data-s") } : null;
+    const sid = g && view.svg.contains(g) ? g.getAttribute("data-s") : null;
+    // Shift+click that took a shape out of the selection (Select runs first): just drop it, no pick box or shape info
+    if (e && e.shiftKey && window.Select && sid != null && Select.wasRemoved()) {
+      if (PICK && PICK.key === S.key && !Select.has(PICK.sid)) PICK = null;
+      paintPick(); paintShape(); return;
+    }
+    PICK = sid != null ? { key: S.key, sid } : null;
     paintPick(); paintShape();
   }
   function paintPick() {
