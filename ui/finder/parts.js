@@ -17,7 +17,14 @@
   // #main as two cells: the list and the details panel (parts.css styles #main:has(> .pv))
   const frame = (list, side) => `<div class="pv"><section class="cell plcell" aria-label="Parts">${list}</section><aside class="col pside" id="pside" aria-live="polite">${side}</aside></div>`;
 
-  function show() {
+  // pn: open on that part (route "#parts/<part number>"), searched for and picked; one not in the catalog is just searched for
+  let want = null;
+  function show(pn) {
+    if (pn !== undefined) { want = pn; Shell.sq(pn); }
+    if (want !== null && P.list) {
+      const m = C.partFor(want);
+      sel = m ? m[0] : null; mfr = ""; custom = false; want = null; if (m) Shell.sq(m[0].PartNumber);
+    }
     q0 = Shell.sq(); App.setTab("parts"); App.q.value = q0;
     if (!P.list && !P.err) {
       $("#nav").innerHTML = `<h2>Parts</h2>`; $("#main").innerHTML = frame(`<p class="empty">Loading parts…</p>`, "");

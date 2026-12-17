@@ -54,6 +54,27 @@
     return Promise.resolve(SHP[id]);
   }
 
+  // part-number match keys of the parts catalog (the Parts tab's pnorm), loaded the first time a picked shape has a part:
+  // a part number in the catalog links to its part page, any other shows as entered
+  const pnorm = v => String(v || "").toLowerCase().replace(/[^0-9a-z+]/g, "");
+  let PKEYS = null;
+  function partKeys() {
+    if (!PKEYS) PKEYS = getJSON("/catalog.json").then(c => (PKEYS = new Set((c.parts || []).map(p => pnorm(p.PartNumber)))), () => (PKEYS = new Set()));
+    return PKEYS;
+  }
+  // the picked shape's part rows: its part number(s), linked when in the catalog, and furnished by others
+  function partsHTML(rows) {
+    if (!rows || !rows.length) return "";
+    const keys = PKEYS instanceof Set ? PKEYS : null;
+    if (!keys) partKeys().then(() => paintShape());
+    const pns = rows.filter(r => r.pn), multi = pns.length > 1;
+    const part = r => keys && keys.has(pnorm(r.pn)) ? `<a class="lnk" href="/#parts/${encodeURIComponent(r.pn)}">${esc(r.pn)}</a>` : cp(r.pn);
+    // furnished by others shows only when true (false or unset shows nothing)
+    const yes = rows.filter(r => r.fbo === true);
+    const fbo = !yes.length ? "" : multi && yes.length < pns.length ? `Yes: ${yes.map(r => esc(r.pn)).join(", ")}` : "Yes";
+    return `<dl class="kv shparts">${pns.map(r => `<dt>Part</dt><dd>${part(r)}</dd>`).join("")}${fbo ? `<dt>Furnished by others</dt><dd>${fbo}</dd>` : ""}</dl>`;
+  }
+
   /* ---------------- header ---------------- */
   function header() {
     // the header box is the catalog's; in a job, search the job in the hits panel (Ctrl+F)
@@ -171,9 +192,11 @@
     const f = S.fx && S.fx.data && S.fx.data.job_id === S.id ? S.fx.data : null;
     const d = SHP[S.id], names = d && !(d instanceof Promise) ? d : null, pk = PICK && PICK.key === S.key ? PICK : null;
     let name = "", sub = "", body = "";
+    // the picked shape's part(s) and furnished by others, stencil shape or not
+    const pp = pk && names ? partsHTML(((names.parts || {})[S.key] || {})[pk.sid]) : "";
     if (pk) {
       name = names ? ((names.sheets || {})[S.key] || {})[pk.sid] || "" : "";
-      if (!name) body = `<p class="shnote">${d === null ? "Shape names not built yet (engine/build_shapes.py)." : d instanceof Promise ? "Loading…" : "Not a stencil shape (drawn by hand, or a plain group)."}</p>`;
+      if (!name) body = `<p class="shnote">${d === null ? "Shape names not built yet (engine/build_shapes.py)." : d instanceof Promise ? "Loading…" : "Not a stencil shape (drawn by hand, or a plain group)."}</p>${pp}`;
     } else if (f) { name = f.m; sub = f.kind === "cite" ? `${f.page} · every ${f.m} boxed` : `field example · ${f.tag || "untagged"} · ${f.page}`; }
     else if (S.sh) {
       name = S.sh;
@@ -183,7 +206,7 @@
     else body = `<p class="shnote">Click a shape on the drawing for its name.</p>`;
     if (name) {
       const fx = (f && f.m === name) || (names && (names.fx || []).includes(name));
-      body = `<div class="shname">${cp(name.trim())}</div>${sub ? `<div class="fxsub">${esc(sub)}</div>` : ""}
+      body = `<div class="shname">${cp(name.trim())}</div>${sub ? `<div class="fxsub">${esc(sub)}</div>` : ""}${pp}
         <p class="shlinks"><a class="lnk" href="/#shape/${encodeURIComponent(name.trim())}">Shape page</a>${fx ? `<a class="lnk" href="/#fx/${Shell.fxSlug(name)}">Field examples</a>` : ""}</p>`;
     }
     return `<div class="cell band pad shcell${FOLD.shape ? " folded" : ""}" id="shapecell">${foldHd("shape", "Shape", f ? ib("x", "fxclose", "Close the example") : S.sh ? ib("x", "shclose", "Stop boxing this shape") : "")}<div class="shbody">${body}</div></div>`;

@@ -81,7 +81,7 @@ class Jobs:
         types = {t.get('m') for t in fx.get('types', [])} if isinstance(fx, dict) else set()
         names = {n for recs in sh.values() for n in recs.values()}
         return dict(id=job_id, sheets=sh, fx=sorted(names & types), boxes=d.get('boxes') or {},
-                    excluded=d.get('excluded') or {})
+                    excluded=d.get('excluded') or {}, parts=d.get('parts') or {})
 
     def placed(self, m):
         """Every sheet that places master m (name match, case and outer spaces ignored), newest job first."""

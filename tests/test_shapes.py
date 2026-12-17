@@ -50,6 +50,34 @@ class ShapeBoxes(unittest.TestCase):
         self.assertEqual(build_shapes.job_boxes('Job A', idx), {k4: {'10': [36.0, 684.0, 72.0, 72.0], '11': [36.0, 684.0, 72.0, 72.0]}})
 
 
+class JobParts(unittest.TestCase):
+    IDX = {'files': {'02 - Plant.vsdx': {'pages': [
+        {'id': '0', 'background': True, 'shapes': [{'id': '1', 'cells': {'Prop.PartNumber': 'TB-1'}}]},
+        {'id': '4', 'shapes': [
+            {'id': '10', 'master': 'Zone Sensor', 'cells': {'Prop.PartNumber': ' ZS-100 ', 'User.FBO': 'True'}},
+            {'id': '11', 'master': 'Relay', 'cells': {'Prop.PartNumber': 'RIB-U1C', 'User.FBO': 'False'}},
+            {'id': '12', 'master': 'Panel', 'cells': {}},                          # parts on its sub-shapes
+            {'id': '13', 'master': 'Valve', 'cells': {'User.FBO': '1'}},           # furnished by others, no part number
+            {'id': '14', 'master': 'Duct', 'cells': {'User.FBO': 'False'}},        # neither: left out
+            {'id': '15', 'master': 'Damper', 'cells': {'Prop.PartNumber': 'D-1'}}],  # no FBO cell
+         'subs': [{'id': '120', 'top': '12', 'cells': {'Prop.PartNumber': 'TR50VA', 'User.FBO': 'False'}},
+                  {'id': '121', 'top': '12', 'cells': {'Prop.PartNumber': 'TR50VA'}},
+                  {'id': '122', 'top': '12', 'cells': {'Prop.PartNumber': 'PS-2', 'User.FBO': 'True'}}]}]}}}
+
+    def test_parts_and_furnished_by_others(self):
+        k4 = sheets.sheet_key('Job A', '02 - Plant.vsdx', '4')
+        self.assertEqual(build_shapes.job_parts('Job A', self.IDX), {k4: {
+            '10': [{'pn': 'ZS-100', 'fbo': True}],
+            '11': [{'pn': 'RIB-U1C', 'fbo': False}],
+            '12': [{'pn': 'TR50VA', 'fbo': False}, {'pn': 'PS-2', 'fbo': True}],
+            '13': [{'pn': '', 'fbo': True}],
+            '15': [{'pn': 'D-1', 'fbo': None}]}})
+
+    def test_fbo_values(self):
+        self.assertEqual([build_shapes._fbo(v) for v in ('True', 'false', '1', '0', None, 'x')],
+                         [True, False, True, False, None, None])
+
+
 JID = 'abc1234567'
 JID2 = 'def1234567'
 
@@ -110,7 +138,8 @@ class ShapesApi(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         d = self.tmp.name
-        for p, obj in ((('shapes', JID + '.json'), {'job': 'Job A', 'id': JID, 'sheets': {'aaaa000001': {'10': 'Zone Sensor', '11': 'Pump'}}}),
+        for p, obj in ((('shapes', JID + '.json'), {'job': 'Job A', 'id': JID, 'sheets': {'aaaa000001': {'10': 'Zone Sensor', '11': 'Pump'}},
+                                                    'parts': {'aaaa000001': {'10': [{'pn': 'ZS-100', 'fbo': True}]}}}),
                        (('fx', 'data.json'), {'types': [{'m': 'Zone Sensor'}, {'m': 'Fan'}]})):
             os.makedirs(os.path.join(d, p[0]), exist_ok=True)
             with open(os.path.join(d, *p), 'w', encoding='utf-8') as f:
@@ -124,6 +153,7 @@ class ShapesApi(unittest.TestCase):
         r = self.j.shapes(JID)
         self.assertEqual(r['sheets']['aaaa000001']['10'], 'Zone Sensor')
         self.assertEqual(r['fx'], ['Zone Sensor'])      # only this job's names that have a card
+        self.assertEqual(r['parts'], {'aaaa000001': {'10': [{'pn': 'ZS-100', 'fbo': True}]}})
 
     def test_unknown_or_bad_ids(self):
         for bad in ('ffffffffff', '../shapes', 'ABC', ''):
