@@ -41,12 +41,12 @@ input,select{font:inherit;color:inherit}
 #app{height:100%;display:grid;grid-template-rows:auto 1fr;gap:var(--gap);padding:var(--gap)}
 .cell{background:var(--panel);border-radius:var(--r);min-width:0;min-height:0;box-shadow:0 0 0 1px var(--line)}
 /* header: a slim strip on the page colour, no panels (#73, chosen from a throwaway header prototype):
-   logo, tabs, the search box as one rounded pill in the middle, tools. The bento cells below carry the weight. */
+   logo, tabs, the search box as one rounded pill left-anchored by the tabs, tools. The bento cells below carry the weight. */
 #app{row-gap:10px}
 .top{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:20px;align-items:center}
 .top>.cell{display:flex;align-items:center;gap:4px;padding:0;height:44px;background:none;box-shadow:none}
 .top .brand{padding:0 4px 0 2px}
-.top>.cell:nth-child(3){justify-content:center}
+.top>.cell:nth-child(3){justify-content:flex-start}
 .top .sbox{max-width:680px;background:var(--panel);border-radius:999px;padding:0 8px 0 16px;height:40px;box-shadow:0 0 0 1px var(--line2),0 6px 16px -12px var(--shc)}
 .top .sbox input{padding:8px 4px}
 .logo{display:block;height:34px}.logo:empty{width:34px}

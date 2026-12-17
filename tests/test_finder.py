@@ -145,7 +145,7 @@ class NothingDuplicated(unittest.TestCase):
 
     def test_fx_rules_are_scoped(self):
         """Shapes / Parts and Field examples share class names (.grid, .card, .path, .note): each side is scoped."""
-        scopes = {'fx.css': ('.fx',), 'shapes.css': ('.finder', ':root.dark .finder', '.top #sdToggle'), 'parts.css': ('.finder',)}
+        scopes = {'fx.css': ('.fx',), 'shapes.css': ('.finder', ':root.dark .finder'), 'parts.css': ('.finder',)}
         for name, scope in scopes.items():
             css = re.sub(r'/\*.*?\*/', '', finder(name), flags=re.S)
             css = re.sub(r'@media[^{]*\{', '', css)
@@ -153,6 +153,18 @@ class NothingDuplicated(unittest.TestCase):
                 for s in sel.split(','):
                     s = re.sub(r'^html(?:\.dark|:not\(\.dark\))\s+', '', s.strip())   # theme-qualified rules (thumbnail rule)
                     self.assertTrue(s.startswith(scope), (name, s))
+
+    def test_filter_checkboxes_sit_in_the_search_box(self):
+        """Each tab's filter checkbox is inside the search pill (search HTML), not in the header tools."""
+        app = finder('app.js')
+        search = re.search(r'search: (.*?)\n\s*tools:', app, re.S).group(1)
+        for t in ('id="sdToggle"', 'id="stdToggle"'):
+            self.assertIn(t, search)
+        tools = re.search(r'\n\s*tools: ([^\n]*)', app).group(1)
+        self.assertNotIn('toggle', tools)
+        fx = finder('fx.js')
+        self.assertIn('$("#sdToggle").insertAdjacentHTML("afterend", `<label class="toggle" id="fxToggle"', fx)
+        self.assertIn('$("#q").insertAdjacentHTML("afterend", `<span class="lab" id="fxcnt"', fx)
 
 
 class ShapesLook(unittest.TestCase):
