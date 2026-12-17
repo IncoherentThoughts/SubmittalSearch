@@ -1,0 +1,37 @@
+/* Select and copy to Visio (#66): selection outlines, the box drawn by a right-drag, the selection bar and its menu.
+   Colour role --select (shell.css); a copied bar turns --p1 (the palette's green) with dark text. */
+.sv-box.selx,.sv-box.selall{stroke:var(--select);animation:none}
+.sv-box.selx{stroke-width:calc(var(--zs,1) * 1.5px)}
+.sv-box.selall{stroke-width:calc(var(--zs,1) * 1.25px)}
+.sv-marq{position:absolute;z-index:3;pointer-events:none;border:1px dashed var(--select);
+  background:color-mix(in srgb,var(--select) 10%,transparent)}
+.sv-marq[hidden]{display:none}
+/* the stage's bottom-left dock: the selection bar stacks above the mate bar */
+.sv-dock{position:absolute;left:12px;bottom:12px;z-index:2;display:flex;flex-direction:column;align-items:flex-start;gap:8px;
+  max-width:calc(100% - 24px);pointer-events:none}
+.sv-dock>:not(.sr-note){pointer-events:auto}
+.sel-bar{display:flex;align-items:center;gap:8px;max-width:100%;overflow:hidden;white-space:nowrap;
+  padding:6px 6px 6px 12px;border-radius:var(--r);background:var(--select);color:var(--cream);font-size:13px;
+  box-shadow:0 8px 24px -12px var(--shc);cursor:default;transition:background-color var(--t) var(--ease),color var(--t) var(--ease)}
+.sel-bar[hidden]{display:none}
+.sel-bar .sb-n{font-weight:600}
+.sel-bar button{padding:4px 8px;border-radius:4px;white-space:nowrap}
+.sel-bar button:hover:not(:disabled){background:color-mix(in srgb,currentColor 16%,transparent)}
+.sel-bar button:disabled{opacity:.75;cursor:default}
+.sel-bar .sb-copy{font-weight:600;border-left:1px solid color-mix(in srgb,var(--cream) 30%,transparent);border-radius:0 4px 4px 0;padding-left:10px}
+.sel-bar .sb-k{margin-left:6px;padding:2px 4px;font:500 10.5px/1 var(--mono);letter-spacing:.06em;
+  border:1px solid color-mix(in srgb,currentColor 45%,transparent);border-radius:3px}
+.sel-bar .sb-x{font-size:16px;line-height:1;padding:3px 8px}
+.sel-bar .sb-t{font-weight:600;overflow:hidden;text-overflow:ellipsis;padding:4px 6px 4px 0}
+.sel-bar.ok{background:var(--p1);color:var(--on-part);padding-right:12px}
+.sel-bar.err{background:var(--accent)}
+/* the right-click menu, inside the stage so it works in fullscreen */
+.sel-menu{position:absolute;z-index:4;min-width:220px;padding:4px;border-radius:var(--r);background:var(--panel);color:var(--ink);
+  box-shadow:0 0 0 1px var(--line2),0 14px 32px -14px var(--shc);font-size:13px;display:grid}
+.sel-menu[hidden]{display:none}
+.sel-menu button{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:7px 10px;border-radius:4px;text-align:left}
+.sel-menu button:hover:not(:disabled),.sel-menu button:focus-visible{background:var(--hover);outline:0}
+.sel-menu button:focus-visible{box-shadow:inset 0 0 0 1px var(--select)}
+.sel-menu button:disabled{color:var(--ink3);cursor:default}
+.sel-menu .sm-k{font:500 11px/1 var(--mono);color:var(--ink3);letter-spacing:.04em}
+@media (prefers-reduced-motion:reduce){.sel-bar{transition:none}}

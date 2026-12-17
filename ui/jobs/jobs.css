@@ -65,7 +65,7 @@
 .dname{font-size:17px;font-weight:650;line-height:1.25;margin:0 0 14px}
 
 /* ---------- stage ---------- */
-.stagecell{display:grid;grid-template-rows:auto 1fr;overflow:hidden}
+.stagecell{display:grid;grid-template-rows:auto 1fr;grid-template-columns:minmax(0,1fr);overflow:hidden}   /* minmax: a long sheet title never widens the stage past its cell */
 .stagecell .ch{gap:4px;padding:8px 10px}
 .stagecell .ch .t{margin:0 8px;display:flex;align-items:baseline;gap:10px;min-width:0;flex:1}
 .slot{display:grid;min-height:0;min-width:0}

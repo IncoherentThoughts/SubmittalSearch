@@ -12,6 +12,11 @@
  * Highlights never restyle the drawing itself: they are outlines on the overlay, drawn in screen pixels (padding,
  * corner, stroke and dash stay the same size at any zoom; --zs = 1 / scale), so they stay fine when zoomed in.
  *   v.view() / v.setView(s, anim)  pan / zoom state, to come back to (mate Back eases there)
+ *   v.dock                      bottom-left bar dock inside the stage (mate bar, selection bar), stacked upwards
+ *   v.toSheet(clientX, clientY) a pointer position in sheet units
+ * Pointer: a left click calls opts.onShapeClick(hit, e) (Shift+click without moving too: e.shiftKey); a right drag
+ * draws a box and calls opts.onMarquee([x,y,w,h] in sheet units, e); a right click without moving calls
+ * opts.onMenu(hit, e). The browser's own context menu never shows on the stage.
  * Shape ids: the slimmed SVGs keep Visio ids as data-s (shape) / data-m (master).
  */
 (function () {
@@ -25,10 +30,12 @@
       this.el = document.createElement("div");
       this.el.className = "sv-stage";
       this.el.tabIndex = -1;
-      this.el.innerHTML = '<div class="sv-pz"><div class="sv-sheet"></div></div><div class="sv-msg" hidden></div>';
+      this.el.innerHTML = '<div class="sv-pz"><div class="sv-sheet"></div></div><div class="sv-msg" hidden></div><div class="sv-marq" hidden></div><div class="sv-dock"></div>';
       this.pz = this.el.firstChild;
       this.sheet = this.pz.firstChild;
-      this.msg = this.el.lastChild;
+      this.msg = this.el.children[1];
+      this.marq = this.el.children[2];
+      this.dock = this.el.children[3];
       this.ov = document.createElementNS(NS, "svg");
       this.ov.setAttribute("class", "sv-ov");
       this.pz.append(this.ov);
@@ -117,6 +124,10 @@
       return [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
     }
     shapeBox(id) { const g = this.findShape(id); return g ? this.bboxOf(g) : null; }
+    toSheet(cx, cy) {
+      const r = this.el.getBoundingClientRect(), vb = this.vb || [0, 0];
+      return [(cx - r.left - this.x) / this.s + vb[0], (cy - r.top - this.y) / this.s + vb[1]];
+    }
     shapeAt(e) {   // innermost shape group under a pointer event: {id, el}
       if (!this.svg) return null;
       let g = document.elementFromPoint(e.clientX, e.clientY);
@@ -177,6 +188,9 @@
     }
     _wire() {
       const el = this.el; let d = null; const pts = new Map(); let pinch = null;
+      let rd = null;   // a right-button press: a drag draws a selection box, a click opens the menu
+      let sh = null;   // a Shift press: without movement it is a Shift+click on a shape, not a text selection
+      el.addEventListener("contextmenu", e => e.preventDefault());
       const sel = on => el.classList.toggle("sel", on);
       document.addEventListener("keydown", e => { if (e.key === "Shift") sel(true); });
       document.addEventListener("keyup", e => { if (e.key === "Shift") sel(false); });
@@ -189,9 +203,16 @@
         this.zoomAt(Math.exp(-dy * 0.0015), e.clientX - r.left, e.clientY - r.top);
       }, { passive: false });
       el.addEventListener("pointerdown", e => {
+        if (e.button === 2 && e.pointerType === "mouse" && !pts.size) {
+          if (e.target.closest(".sv-dock,.sel-menu")) return;
+          e.preventDefault(); el.focus({ preventScroll: true });
+          try { el.setPointerCapture(e.pointerId); } catch (_) {} rd = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+          return;
+        }
         if (e.button) return;
         if (e.shiftKey && e.pointerType === "mouse") {   // native text selection, starting here (not
           sel(true); if (e.detail <= 1) getSelection().removeAllRanges();   // extended from an old one)
+          sh = { x: e.clientX, y: e.clientY };
           return;
         }
         e.preventDefault(); sel(false);   // no native selection / text drag; focus by hand instead
@@ -201,6 +222,16 @@
         else { d = null; pinch = this._pinch(pts); }
       });
       el.addEventListener("pointermove", e => {
+        if (rd && e.pointerId === rd.id) {
+          if (!(e.buttons & 2)) { rdEnd(e); return; }
+          if (!rd.moved && Math.abs(e.clientX - rd.x) + Math.abs(e.clientY - rd.y) > 4) { rd.moved = true; this.marq.hidden = false; }
+          if (rd.moved) {
+            const r = el.getBoundingClientRect(), x0 = Math.min(rd.x, e.clientX), y0 = Math.min(rd.y, e.clientY);
+            Object.assign(this.marq.style, { left: x0 - r.left + "px", top: y0 - r.top + "px",
+              width: Math.abs(e.clientX - rd.x) + "px", height: Math.abs(e.clientY - rd.y) + "px" });
+          }
+          return;
+        }
         if (!e.buttons) sel(e.shiftKey);   // keep .sel in step with Shift (keyup may have gone elsewhere)
         if (!pts.has(e.pointerId)) return;
         if (e.pointerType === "mouse" && !(e.buttons & 1)) { end(e); return; }   // button released where we never heard it
@@ -222,12 +253,28 @@
         if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
         return was;
       };
+      const rdEnd = (e, up) => {
+        const was = rd; rd = null; this.marq.hidden = true;
+        if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+        if (!was || !up) return;
+        if (was.moved) {
+          const [ax, ay] = this.toSheet(was.x, was.y), [bx, by] = this.toSheet(e.clientX, e.clientY);
+          if (this.opts.onMarquee) this.opts.onMarquee([Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax), Math.abs(by - ay)], e);
+        } else if (this.opts.onMenu) this.opts.onMenu(this.shapeAt(e), e);
+      };
       const up = e => {
+        if (rd && e.pointerId === rd.id) { rdEnd(e, e.type === "pointerup"); return; }
+        if (sh) {   // Shift+click: no movement and no text selected
+          const was = sh; sh = null;
+          if (e.type === "pointerup" && e.shiftKey && Math.abs(e.clientX - was.x) + Math.abs(e.clientY - was.y) <= 4 &&
+              !String(getSelection()).trim() && this.opts.onShapeClick) this.opts.onShapeClick(this.shapeAt(e), e);
+          return;
+        }
         const was = end(e);
         if (was && !was.moved && e.type === "pointerup" && this.opts.onShapeClick) this.opts.onShapeClick(this.shapeAt(e), e);
       };
       el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
-      el.addEventListener("lostpointercapture", end);   // capture lost without an up: don't stay stuck in a drag
+      el.addEventListener("lostpointercapture", e => { if (rd && e.pointerId === rd.id) rdEnd(e); else end(e); });   // capture lost without an up: don't stay stuck in a drag
       el.addEventListener("dblclick", e => {
         if (e.shiftKey) return;   // Shift+double-click selects a word
         const r = el.getBoundingClientRect();

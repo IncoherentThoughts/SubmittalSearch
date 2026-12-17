@@ -67,6 +67,18 @@ at build time from sheets outside 01 Submittal, then fixed; a card action re-rol
 - Never copied: cables, cable far ends and cable zones (`User.ShapeClass` Cable / Cable Dup / Zone, the shape's own
   row else its master's top shape), lists (embedded Excel objects) and page guides. The app says what was left out.
 - Writes nothing to disk; never touches the source folders.
+- Viewer (as in SystemDraw / Visio): click a shape selects just it (the Shape panel shows its name as before); a click
+  off the selection clears it. Shift+click adds / removes (Shift+drag still selects text). Right-drag box-selects the
+  shapes wholly inside it (Shift adds); a left drag still pans. Ctrl+A selects every copyable shape on the sheet, or
+  none when all are. Ctrl+C copies (selected text copies as text). Esc clears, then goes up as before. A right click
+  without moving opens a menu with the same actions and their shortcuts. Excluded shapes can't be selected and get
+  no outline; clicking a cable keeps the mate bar and clears the selection. Changing sheet clears it.
+- On the drawing: a tight outline round each selected shape and one rectangle round the whole selection, in the
+  Selection colour, constant in screen pixels. Rotated shapes get an upright box.
+- Selection bar: anchored bottom-left of the sheet, in the mate bar's place (stacked above it when both show; the
+  picture note sits under both): `n selected · Copy · ×`. After a copy it resizes and turns green (`--p1`, dark text)
+  to read `n shapes copied` (plus what was left out), then fades after about a second. The selection stays; the bar
+  returns when it changes. No toast; errors show in the bar in the accent colour until dismissed.
 
 **Look (#12, decided 2026-12-15)**: chosen from the UI prototype on branch `prototype/ui-12`
 (`ui/proto/`, three layouts plus a palette tweak bar). It replaces the Shape Finder look above; the tabs and features stay.
@@ -82,6 +94,7 @@ at build time from sheets outside 01 Submittal, then fixed; a card action re-rol
 | Headers | `#7d4c1f` | `#7d4c1f` | header cells |
 | Bands | `#ad5130` | `#b85a36` | highlight cells |
 | Mate | `#3e778e` | `#3d6888` | mate bar, mate highlight on the sheet |
+| Selection | `#2f5f86` | `#4f80a8` | selected shapes, the selection bar (#66; the Steel blue pair, the darker one in dark mode so it shows on the sheet's paper) |
 | Parts 1–5 | `#c47455` `#8b933e` `#0fa196` `#618dce` `#b273ac` | `#e19678` `#aab266` `#54bfb4` `#83adea` `#cf94c9` | search part chips and hit boxes |
 
   Text on the accent, card label, header, band and mate colours is cream `#f7efe3`; on part colours `#1c1714`.

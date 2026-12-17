@@ -78,6 +78,9 @@ drawing's local copy in `<sd_history>/_mirror`, no Visio). Ctrl+V in Visio paste
 source position. Cables, cable far ends, cable zones, lists (embedded Excel) and guides are never copied; the
 response says what was left out and why. The shape index (`engine/build_shapes.py`) gives the viewer every shape's
 box and which ones are excluded.
+In the viewer (`ui/jobs/select.js`): click / Shift+click / right-drag to select, `Ctrl+A` all, `Ctrl+C` or the
+selection bar's Copy, `Esc` clears; a right click opens the same actions as a menu. The bar sits bottom-left of the
+sheet (`SheetView.dock`, shared with the mate bar and the picture note).
 
 ## Shared shell
 `ui/shell/` (served at `/shell/`), taken from the Jobs tab: `shell.css` holds the look (colour roles light / dark, bento

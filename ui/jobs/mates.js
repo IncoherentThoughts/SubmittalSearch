@@ -90,29 +90,30 @@
   }
 
   /* ---- hooks ---- */
-  function near(e, R) {    // cable linework is hairline-thin: take the smallest cable box within a few pixels
-    if (!e || !V.vb) return null;
-    const r = V.el.getBoundingClientRect(), tol = 6 / V.s;
-    const x = (e.clientX - r.left - V.x) / V.s + V.vb[0], y = (e.clientY - r.top - V.y) / V.s + V.vb[1];
-    let best = null, area = Infinity;
-    for (const sid of Object.keys(R)) {
-      const b = V.shapeBox(sid); if (!b) continue;
-      if (x < b[0] - tol || x > b[0] + b[2] + tol || y < b[1] - tol || y > b[1] + b[3] + tol) continue;
-      const a = (b[2] + 2 * tol) * (b[3] + 2 * tol);
-      if (a < area) { area = a; best = sid; }
+  function cableOf(el, R) {   // the cable (top-level shape in R) an element belongs to, or null
+    for (let g = el; g && V.svg && V.svg.contains(g); g = g.parentNode) {
+      const s = g.getAttribute && g.getAttribute("data-s");
+      if (s != null && R[s]) return s;
     }
-    return best;
+    return null;
+  }
+  // Cable linework is hairline-thin, so a click on blank paper takes a cable whose own drawing (wires, labels) is
+  // within a few screen pixels. Only its drawn parts count, never its bounding box: a click on any other shape, or
+  // on paper that is merely inside a cable's box, never picks the cable.
+  function near(e, R) {
+    if (!e) return null;
+    for (const r of [2, 4, 6]) for (let a = 0; a < 12; a++) {
+      const t = a * Math.PI / 6, sid = cableOf(document.elementFromPoint(e.clientX + r * Math.cos(t), e.clientY + r * Math.sin(t)), R);
+      if (sid != null) return sid;
+    }
+    return null;
   }
   function onClick(hit, e) {
     if (!cur.key) return;
     const R = recs();
-    let g = hit && hit.el, sid = null;
-    while (g && V.svg && V.svg.contains(g)) {          // the cable is the top-level shape; a click may land on a sub-shape
-      const s = g.getAttribute && g.getAttribute("data-s");
-      if (s != null && R[s]) { sid = s; break; }
-      g = g.parentNode;
-    }
-    if (sid == null) sid = near(e, R);
+    // the cable is the top-level shape; a click may land on a sub-shape. A click on another shape is that shape's.
+    let sid = hit && hit.el ? cableOf(hit.el, R) : null;
+    if (sid == null && !hit) sid = near(e, R);
     if (sid != null || sel || note) select(sid);
   }
   function attach(view, ctx) {
@@ -125,7 +126,7 @@
       const b = e.target.closest("[data-mate]"); if (!b) return;
       ({ go: jump, back: goBack, clear: () => select(null) })[b.dataset.mate]();
     });
-    V.el.append(bar);
+    (V.dock || V.el).append(bar);   // the stage's bottom-left dock (the selection bar stacks above it)
     const prev = V.opts.onShapeClick;
     V.opts.onShapeClick = (hit, e) => { if (prev) prev(hit, e); onClick(hit, e); };
     document.addEventListener("keydown", e => {
