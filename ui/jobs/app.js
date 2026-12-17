@@ -96,15 +96,18 @@
     const x = others[(hashStr(j.id) + r - 1) % others.length];
     return `/jobs-data/${j.id}/${x.svg}`;
   }
-  function jcard(j, big) {
+  // o.badge: HTML laid over the thumbnail; o.under: HTML for a line under the subtitle (both already escaped)
+  function jcard(j, big, o = {}) {
     const src = thumbSrc(j);
     // the card is a frame around two siblings, the job link and the re-roll button (no button inside the link)
-    return `<div class="jcard${big ? " big" : ""}" data-job="${j.id}"><a class="jlink" href="#${j.id}"><span class="th">${src ? `<img loading="lazy" decoding="async" src="${src}" alt="">` : ""}</span>
-      <span class="meta"><span class="nm">${esc(j.name)}</span><span class="sub">${[j.number, j.design_engineer_initials, month(j.first_issued), `${j.sheets} sh`].filter(Boolean).map(esc).join(" · ")}${j.in_progress ? ' · <span class="ip">in progress</span>' : ""}</span></span></a>
+    return `<div class="jcard${big ? " big" : ""}" data-job="${j.id}"><a class="jlink" href="#${j.id}"><span class="th">${o.badge || ""}${src ? `<img loading="lazy" decoding="async" src="${src}" alt="">` : ""}</span>
+      <span class="meta"><span class="nm">${esc(j.name)}</span><span class="sub">${[j.number, j.design_engineer_initials, month(j.first_issued), `${j.sheets} sh`].filter(Boolean).map(esc).join(" · ")}${j.in_progress ? ' · <span class="ip">in progress</span>' : ""}</span>${o.under || ""}</span></a>
       <button class="roll" type="button" data-roll="${j.id}" title="Show another sheet" aria-label="Show another sheet">${svgI("roll")}</button></div>`;
   }
-  function jrow(j) {
-    return `<a class="jrow" href="#${j.id}"><span class="nm ell">${esc(j.name)}</span><span>${esc(j.number || "")}</span><span>${esc(j.design_engineer_initials || "")}</span><span>${esc(j.project_manager || "")}</span><span>${esc(j.first_issued || "")}</span><span>${j.sheets}</span></a>`;
+  // o.under: HTML for a line under the job name; o.last: HTML for the last cell in place of the sheet count (both already escaped)
+  function jrow(j, o = {}) {
+    const nm = `<span class="nm ell">${esc(j.name)}</span>`;
+    return `<a class="jrow" href="#${j.id}">${o.under ? `<span class="jnm">${nm}${o.under}</span>` : nm}<span>${esc(j.number || "")}</span><span>${esc(j.design_engineer_initials || "")}</span><span>${esc(j.project_manager || "")}</span><span>${esc(j.first_issued || "")}</span>${o.last ?? `<span>${j.sheets}</span>`}</a>`;
   }
   function jobsHTML() {
     if (ERR) return `<p class="empty">${esc(ERR)}</p>`;

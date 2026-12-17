@@ -307,9 +307,8 @@
     if (!L.length) return `<p class="empty">No job has every part${parts(R.q).length > 1 ? ` together in one ${R.res.effective_together === "sheet" ? "sheet" : R.res.effective_together}` : ""}.</p>`;
     const badge = j => `<span class="sr-badge" title="${j.hits} hits">${j.hits.toLocaleString()}</span>`;
     if (!A.S.grid) return `<div class="jlist"><div class="jrow jhead"><span>Job</span><span>No.</span><span>Design</span><span>PM</span><span>First issued</span><span>Hits</span></div>${L.map(j =>
-      A.jrow(A.JBY[j.id]).replace(/<span>[^<]*<\/span><\/a>$/, `<span class="sr-rowhits">${j.hits.toLocaleString()}</span>${whereHTML(j)}</a>`)).join("")}</div>`;
-    return `<div class="jgrid">${L.map(j => A.jcard(A.JBY[j.id], false).replace('<span class="th">', `<span class="th">${badge(j)}`)
-      .replace(/(<span class="sub">.*?<\/span>)(<\/span>\s*<span class="roll")/s, `$1${whereHTML(j)}$2`)).join("")}</div>`;
+      A.jrow(A.JBY[j.id], { under: whereHTML(j), last: `<span class="sr-rowhits">${j.hits.toLocaleString()}</span>` })).join("")}</div>`;
+    return `<div class="jgrid">${L.map(j => A.jcard(A.JBY[j.id], false, { badge: badge(j), under: whereHTML(j) })).join("")}</div>`;
   }
   function listBand() {
     stale();

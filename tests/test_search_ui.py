@@ -58,9 +58,17 @@ class SearchUi(unittest.TestCase):
 
     def test_hit_sheet_line_on_cards_and_rows(self):
         js, css = read('search.js'), read('search.css')
+        app = read('app.js')
         self.assertIn('function whereHTML(j)', js)
-        self.assertIn('${whereHTML(j)}</a>', js)          # list rows
-        self.assertIn('$1${whereHTML(j)}$2', js)          # grid cards, under the subtitle
+        # the line goes in through the cards' and rows' own slots, never by matching their markup, which broke
+        # silently when the card markup changed
+        self.assertIn('A.jcard(A.JBY[j.id], false, { badge: badge(j), under: whereHTML(j) })', js)   # grid cards
+        self.assertIn('A.jrow(A.JBY[j.id], { under: whereHTML(j),', js)                            # list rows
+        self.assertNotRegex(js, r'A\.j(card|row)\([^)]*\)\)?\.replace\(')
+        # cards: under the subtitle, inside .meta; rows: under the job name, in the Job column
+        self.assertRegex(app, r'<span class="sub">.*?</span>\$\{o\.under \|\| ""\}</span></a>')
+        self.assertIn('<span class="jnm">${nm}${o.under}</span>', app)
+        self.assertNotIn('grid-column:1/-1', css)
         rule = re.search(r'\.sr-where\{(.*?)\}', css, re.S).group(1)
         self.assertIn('background:var(--panel)', rule)    # the Newest / Keys cell colour role, light and dark
         self.assertIn('white-space:nowrap', rule)
