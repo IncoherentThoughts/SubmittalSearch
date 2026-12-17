@@ -19,7 +19,7 @@
   const hashOf = k => "#/" + k.split(" › ").map(encodeURIComponent).join("/");
   const go = k => {
     const h = k === "guide" ? "#guide" : k === "home" ? "" : hashOf(k);
-    if (location.hash === h) { App.q.value = ""; route(h); } else location.hash = h;   // same hash (e.g. home during a search): no hashchange
+    if (location.hash === h) { App.setQ(""); route(h); } else location.hash = h;   // same hash (e.g. home during a search): no hashchange
   };
   const sdOnly = () => $("#sdOnly").checked;
   const main = () => $("#main");
@@ -135,7 +135,7 @@
       const g = sid(r.s); if (!groups.has(g)) groups.set(g, { s: r.s, ks: [] }); groups.get(g).ks.push(r.k);
     }
     const list = [...groups.values()];
-    if (!list.length) { App.q.value = name.trim(); search(name.trim()); return; }
+    if (!list.length) { App.setQ(name.trim()); search(name.trim()); return; }
     current = null; REG = []; pick = sid(list[0].s); renderNav();
     paint(`<h1 class="ell">${esc(list[0].s[0])}</h1>`, `<div class="grid">${list.map(g => card(g.s, g.ks)).join("")}</div>`,
       band("Shape", list.length.toLocaleString(), list.length === 1 ? "card in the catalog" : "cards with this name (different pictures)"));

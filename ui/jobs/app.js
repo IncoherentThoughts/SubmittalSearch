@@ -48,7 +48,9 @@
 
   /* ---------------- header ---------------- */
   function header() {
-    const ph = S.view === "list" ? "Filter jobs, or Enter to search every sheet" : "Filter sheets, or Enter to search this job";
+    // the header box is the catalog's; in a job, search the job in the hits panel (Ctrl+F)
+    const ph = S.view === "list" ? "Filter jobs, or Enter to search every sheet"
+      : S.fx && S.view === "sheet" ? "Search all field examples (Ctrl+F: this job)" : "Search all jobs (Ctrl+F: this job)";
     const tools = S.view === "list"
       ? `<select class="sortsel" data-act="sort" aria-label="Sort">${[["new", "Newest"], ["old", "Oldest"], ["name", "Name"], ["num", "Job no."], ["sheets", "Most sheets"]]
           .map(([k, l]) => `<option value="${k}"${S.sort === k ? " selected" : ""}>${l}</option>`).join("")}</select>
@@ -56,7 +58,7 @@
       : S.view === "sheet" ? ib("toc", "toc", "Sheets panel (T)", `aria-pressed="${S.toc}"`) : "";
     return Shell.header({ tab: S.fx && S.view === "sheet" ? "Field examples" : "Jobs", home: { href: "#", label: "All jobs" },
       nav: `<button class="tab gd-link" type="button" data-act="guide" aria-pressed="${Guide.isOpen()}" title="Search syntax and keys (?)">Guide</button>`,
-      search: `${Search.before()}<input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="${ph}" aria-label="${ph}" value="${esc(Search.value() ?? (S.view === "list" ? S.jf : S.tf))}">${Search.after()}<button class="ico gd-q" type="button" data-act="guide" aria-pressed="${Guide.isOpen()}" aria-label="Guide (?)" title="Guide (?)">?</button>`,
+      search: `${Search.before()}<input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="${ph}" aria-label="${ph}" value="${esc(S.view === "list" ? Search.value() ?? S.jf : Shell.sq())}">${Search.after()}<button class="ico gd-q" type="button" data-act="guide" aria-pressed="${Guide.isOpen()}" aria-label="Guide (?)" title="Guide (?)">?</button>`,
       tools: tools + Refresh.button() });
   }
 
@@ -105,7 +107,7 @@
     if (!S.grid) return `<div class="jlist"><div class="jrow jhead"><span>Job</span><span>No.</span><span>Design</span><span>PM</span><span>First issued</span><span>Sheets</span></div>${L.map(jrow).join("")}</div>`;
     return `<div class="jgrid">${L.map((j, i) => jcard(j, i === 0 && !S.jf.trim() && S.sort === "new")).join("")}</div>`;
   }
-  const KEYS = [[["/"], "filter"], [["Enter"], "search"], [["n", "N"], "next / previous hit"], [["←", "→"], "previous / next sheet"],
+  const KEYS = [[["/"], "filter"], [["Enter"], "search"], [["n", "N"], "next / previous hit"], [["Ctrl+F"], "search in a job"], [["←", "→"], "previous / next sheet"],
     [["F"], "fullscreen"], [["0"], "fit"], [["T"], "sheets panel"], [["Esc"], "up"], [["?"], "guide"]];
   function listBody() {
     const L = visibleJobs(), sh = L.reduce((a, j) => a + (j.sheets || 0), 0);
@@ -296,7 +298,9 @@
       } catch (e) { S.view = "list"; ERR = String(e.message || e); render(); return; }
     }
     if (!p[0] || p[0] === "jobs" || !JBY[p[0]]) {
-      S.view = "list"; S.id = S.key = null; S.fx = null; S.tf = ""; render();
+      S.view = "list"; S.id = S.key = null; S.fx = null; S.tf = "";
+      S.jf = Search.value() == null ? Shell.sq() : "";   // the box's text, shared with the other tabs, filters the list
+      render();
       return;
     }
     if (S.id !== p[0]) { S.tf = ""; view.url = null; }
@@ -369,20 +373,25 @@
   document.addEventListener("input", e => {
     if (e.target.id !== "q") return;
     const v = e.target.value;
+    Shell.sq(v);   // shared with the other tabs
+    if (S.view !== "list") return;   // in a job the box only searches all jobs, on Enter
     if (Search.typing(v)) { clearTimeout(qT); return; }
     clearTimeout(qT);
     qT = setTimeout(() => {
-      if (S.view === "list") {
-        S.jf = v; $("#jobs").innerHTML = jobsHTML();
-        const L = visibleJobs(); $("#nj").textContent = L.length; $("#ns").textContent = L.reduce((a, j) => a + (j.sheets || 0), 0).toLocaleString() + " sheets";
-      } else { S.tf = v; const m = man(), t = $("#toc"); if (m && t) t.outerHTML = tocHTML(m, S.view === "toc"); }
+      if (S.view !== "list") return;
+      S.jf = v; $("#jobs").innerHTML = jobsHTML();
+      const L = visibleJobs(); $("#nj").textContent = L.length; $("#ns").textContent = L.reduce((a, j) => a + (j.sheets || 0), 0).toLocaleString() + " sheets";
     }, 40);
   });
   document.addEventListener("keydown", e => {
+    if (Search.find(e)) return;   // Ctrl+F: the hits panel
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
     if (e.target.id === "q") {
-      // Esc on a shown search in a job goes up and keeps the search (on all jobs it clears it, below)
-      if (e.key === "Escape" && S.view !== "list" && Search.shown(e.target.value)) { e.preventDefault(); e.target.blur(); if (!document.fullscreenElement) up(); return; }
+      if (S.view !== "list") {   // in a job or field example the box searches the catalog: Enter leaves the drawing for it
+        if (e.key === "Enter") { e.preventDefault(); Search.catalog(e.target.value); }
+        else if (e.key === "Escape") { e.preventDefault(); e.target.blur(); }
+        return;
+      }
       if (Search.qKey(e)) return;
       if (e.key === "Escape") { if (e.target.value) { e.target.value = ""; e.target.dispatchEvent(new Event("input", { bubbles: true })); } else e.target.blur(); }
       if (e.key === "Enter" && S.view === "list") { const L = visibleJobs(); if (L.length === 1) go("#" + L[0].id); }
@@ -412,7 +421,7 @@
 
   /* ---------------- boot ---------------- */
   (async () => {
-    Shell.init({ onTheme: render, onShow: route });
+    Shell.init({ onTheme: render, onShow: async () => { await route(); Search.carry(); } });
     // the list came with the page (/api/jobs.js), so all jobs paints in its first frame (the crossfade from another tab)
     try { JOBS = window.JOBS_PRELOAD || await getJSON("/api/jobs"); } catch (e) { ERR = "Could not load the job list: " + (e.message || e); }
     JBY = Object.fromEntries(JOBS.map(j => [j.id, j]));
@@ -425,6 +434,6 @@
       render();
     } });
     Search.init({ S, go, sheetHash, render, view, man, flat, jcard, jrow, esc, get JBY() { return JBY; } });
-    route();
+    await route(); Search.carry();   // text in the box from another tab: search it here too
   })();
 })();

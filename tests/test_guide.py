@@ -47,8 +47,8 @@ def guide_combos():
 
 
 def guide_keys():
-    """{base key} of every key in the guide, modifiers (Shift+, Alt+) stripped."""
-    return {re.sub(r'^(Shift|Alt)\+', '', k) for k in guide_combos()}
+    """{base key} of every key in the guide, modifiers (Shift+, Alt+, Ctrl+) stripped."""
+    return {re.sub(r'^(Shift|Alt|Ctrl)\+', '', k) for k in guide_combos()}
 
 
 class Guide(unittest.TestCase):
@@ -83,6 +83,8 @@ class Guide(unittest.TestCase):
         self.assertIn('e.shiftKey', read('search.js'))
         self.assertIn('Alt+←', combos)
         self.assertRegex(read('mates.js'), r'e\.altKey && .*e\.key === "ArrowLeft"')
+        self.assertIn('Ctrl+F', combos)
+        self.assertIn('(e.ctrlKey || e.metaKey)', read('search.js'))
 
     def test_one_example_per_operator(self):
         g = read('guide.js')

@@ -5,12 +5,11 @@
  *   Fx.query(q)        search box changed while on this tab
  * Opening a type sets #fx/<slug> (replaceState); an example's sheet opens in Jobs at /jobs/#fx/<type>/<n> with its wiring (#40), and
  * any sheet in Every job at /jobs/#fx/<type>/c<job>.<sheet> with the type's shapes boxed. Jobs shows this tab and comes back to
- * #fx/<slug>. The search is kept for the browser tab (sessionStorage) so it is still there on the way back. */
+ * #fx/<slug>. The search is the header text every tab shares (Shell.sq), so it is still there on the way back. */
 (function () {
   "use strict";
   const { $, $$, esc, ib, cp } = Shell;
-  const QK = "sf-fxq";
-  let q0 = ""; try { q0 = sessionStorage.getItem(QK) || ""; } catch (e) {}
+  let q0 = Shell.sq();
   let D = null, ERR = "", cur = null, loading = null, want = "", shown = 0;
   const on = () => App.tab === "fx";
   const tk = m => Tags.shapeKey(m);
@@ -113,11 +112,11 @@
     }, () => { ERR = "Could not load /fx/data.json"; render(); side(); }));
   }
   function show(sl) {
-    App.setTab("fx"); App.q.value = q0; want = sl || "";
+    q0 = Shell.sq(); App.setTab("fx"); App.q.value = q0; want = sl || "";
     if (!want && cur) closePanel();
     load().then(() => { if (D && on() && want) openSlug(want); want = ""; });
   }
-  function query(v) { q0 = v; try { sessionStorage.setItem(QK, v); } catch (e) {} render(); }
+  function query(v) { q0 = v; render(); }
 
   function init() {
     $("#fx").innerHTML = `<div class="cell fxgrid scroll" id="fxgrid" role="list" aria-label="Shape types"></div>

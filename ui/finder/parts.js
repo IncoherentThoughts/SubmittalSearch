@@ -18,7 +18,7 @@
   const frame = (list, side) => `<div class="pv"><section class="cell plcell" aria-label="Parts">${list}</section><aside class="col pside" id="pside" aria-live="polite">${side}</aside></div>`;
 
   function show() {
-    App.setTab("parts"); App.q.value = q0;
+    q0 = Shell.sq(); App.setTab("parts"); App.q.value = q0;
     if (!P.list && !P.err) {
       $("#nav").innerHTML = `<h2>Parts</h2>`; $("#main").innerHTML = frame(`<p class="empty">Loading parts…</p>`, "");
       return;   // init's partsReady hook shows it once loaded
@@ -144,7 +144,7 @@
     document.addEventListener("click", e => {
       const pl = e.target.closest("[data-part]"); if (!pl) return;
       const m = C.partFor(pl.dataset.part); if (!m) return;
-      sel = m[0]; q0 = sel.PartNumber; mfr = ""; custom = false;
+      sel = m[0]; q0 = sel.PartNumber; mfr = ""; custom = false; Shell.sq(q0);
       if (on()) { App.q.value = q0; renderNav(); render(); } else if (location.hash === "#parts") show(); else location.hash = "parts";
       $("#main").scrollTop = 0;
     });
