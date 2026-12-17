@@ -57,6 +57,8 @@
 .toc .fxd{display:inline-block;width:6px;height:6px;margin:0 0 1px 7px;border-radius:2px;background:var(--accent);vertical-align:middle}
 /* docked TOC: drawing names and the job name wrap (two lines for the job) instead of cutting off in a narrow panel */
 .toc:not(.tocwide) summary .ell{white-space:normal;overflow-wrap:anywhere}
+/* the TOC header (back button, job name) stays put; the sheet list scrolls under it */
+.toccell>.ch,.body.contents>.cell>.ch{position:sticky;top:0;z-index:2;background:var(--panel)}
 .toccell .ch b.ell{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25}
 .tocwide{display:block;columns:3 280px;column-gap:28px;padding:10px 12px}
 .tocwide details{break-inside:avoid;margin-bottom:12px}
