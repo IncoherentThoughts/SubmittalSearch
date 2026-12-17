@@ -24,6 +24,7 @@ Routes
   /api/jobs..., /jobs-data/...   the job library, read-only: see jobsapi.py
   /api/jobs.js           the job list as a script (window.JOBS_PRELOAD), so the Jobs page's first frame has it
   /api/mates/<job id>    cable mates for jump to mate (matesapi.py)
+  /api/parts/search      GET ?q=: the Parts tab's search, ranked record numbers (engine/parts_search.py)
   /api/search            GET ?q=&scope=&job=&section=&sheet=&together=&limit=  (engine/search_api.py)
   /api/synonyms          GET the review queue; PUT {id, action: approve|meaning|unknown|pending, meaning} (engine/synreview.py)
   /api/refresh           GET progress; POST [?dry_run=1] start a refresh (refreshapi.py, pipeline/refresh.py)
@@ -41,7 +42,7 @@ import copyapi  # noqa: E402
 import jobsapi  # noqa: E402
 import matesapi  # noqa: E402
 import refreshapi  # noqa: E402
-from engine import search_api, synreview  # noqa: E402
+from engine import parts_search, search_api, synreview  # noqa: E402
 mimetypes.add_type('text/javascript', '.js')
 mimetypes.add_type('image/svg+xml', '.svg')
 mimetypes.add_type('image/webp', '.webp')
@@ -233,6 +234,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({'app': 'sd-browser', 'parts_check': PARTS_NOTE.get('status')})
         if path == '/api/search':
             return self.send_json(*search_api.handle(CFG['data_dir'], urlsplit(self.path).query))
+        if path == '/api/parts/search':
+            PARTS_READY.wait(200)
+            return self.send_json(*parts_search.handle(os.path.join(CFG['parts_tool'], 'data', 'catalog.json'),
+                                                       CFG['data_dir'], urlsplit(self.path).query))
         if path == '/api/refresh':
             return self.send_json(REFRESH.status())
         if path == '/api/synonyms':

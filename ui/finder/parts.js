@@ -1,7 +1,7 @@
 /* Parts tab (#26, Jobs look #28): makers in #nav (left cell); #main holds the part list (centre cell) and the details panel (right).
  *   Parts.init()       wire the nav, the list and the "Part details" links on shape cards
  *   Parts.show()       open the tab (route "#parts")
- *   Parts.query(q)     search box changed while on this tab
+ *   Parts.query(q)     search box changed while on this tab (matching is the server's: GET /api/parts/search, #83)
  * Standard parts (Catalog.std): a mate-coloured tag and row edge in the list, their own cell in the details, and the header's
  * "Standard only" box, which also lists standard parts the SystemDraw export doesn't have. */
 (function () {
@@ -33,7 +33,27 @@
     $("#stdToggle").hidden = !S.list; $("#stdOnly").checked = stdOnly;
     renderNav(); render();
   }
-  function query(v) { q0 = v; render(); }
+  function query(v) { q0 = v; clearTimeout(qt); qt = setTimeout(render, 120); }
+
+  // matching is the server's (GET /api/parts/search, engine/parts_search.py: typos, prefixes, synonyms, ranking):
+  // res is the latest answer {q, hits: [[record, score, kind]], terms, words, n, extra}; records number P.list then S.extra
+  let res = null, want = "", qt = 0, ctl = null;
+  function fetchHits(q) {
+    if (want === q) return;
+    want = q; if (ctl) ctl.abort(); ctl = new AbortController();
+    fetch("/api/parts/search?q=" + encodeURIComponent(q), { signal: ctl.signal })
+      .then(r => r.json().then(d => (r.ok ? d : { error: d.error || "HTTP " + r.status })))
+      .then(d => { res = Object.assign(d, { q }); if (on()) render(); })
+      .catch(e => { if (e.name !== "AbortError") { res = { q, error: e.message }; if (on()) render(); } });
+  }
+  // text with the matched terms marked (one pass, so a term never matches inside another's mark)
+  function mark(t, terms) {
+    t = String(t || ""); if (!terms.length) return esc(t);
+    const re = new RegExp(terms.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "gi");
+    let out = "", i = 0;
+    for (const m of t.matchAll(re)) { if (!m[0]) continue; out += esc(t.slice(i, m.index)) + "<mark>" + esc(m[0]) + "</mark>"; i = m.index + m[0].length; }
+    return out + esc(t.slice(i));
+  }
 
   function renderNav() {
     if (!P.list) { $("#nav").innerHTML = `<h2>Parts</h2>`; return; }
@@ -48,20 +68,22 @@
     const main = $("#main");
     if (P.err) { main.innerHTML = frame(`<p class="empty">Parts catalog didn't load (${esc(P.err)}). Check config.local.json and the parts tool's check, then reload.</p>`, ""); return; }
     if (!P.list) return;
-    const q = q0.trim(), qn = pnorm(q), words = q.toLowerCase().split(/\s+/).filter(Boolean), out = [];
-    const std = stdOnly && !!S.list;
-    for (const p of std ? P.list.concat(S.extra) : P.list) {
-      if (std && !p._std) continue;
-      if (mfr && p.Manufacturer !== mfr || custom && p.Source !== "Custom") continue;
-      let s; if (!q) s = 1; else if (qn && p._n === qn) s = 100; else if (qn && p._n.startsWith(qn)) s = 80; else if (qn && p._n.includes(qn)) s = 60;
-      else if (qn && pnorm(p.ID).includes(qn)) s = 50; else if (words.every(w => p._t.includes(w) || Tags.text(Tags.partKey(p)).includes(w))) s = 30; else continue;
-      out.push([s, p]);
+    const q = q0.trim(), std = stdOnly && !!S.list, keep = p => !(std && !p._std) && !(mfr && p.Manufacturer !== mfr) && !(custom && p.Source !== "Custom");
+    if (q && (!res || res.q !== q)) fetchHits(q);
+    if (!q) { want = ""; res = null; }
+    const R = q ? res : null, current = !q || (R && R.q === q && !R.error);
+    let bad = "";
+    if (!q) hits = (std ? P.list.concat(S.extra) : P.list).filter(keep).sort((a, b) => a.PartNumber.length - b.PartNumber.length || a.PartNumber.localeCompare(b.PartNumber));
+    else if (!R) { main.innerHTML = frame(`<p class="empty">Searching…</p>`, side()); return; }
+    else if (R.error) { hits = []; bad = `Parts search failed (${R.error}).`; }
+    else if (R.n !== P.list.length || R.extra !== S.extra.length) { hits = []; bad = "The parts catalog changed since this page loaded: reload the page."; }
+    else { const all = P.list.concat(S.extra); hits = R.hits.map(x => all[x[0]]).filter(p => p && keep(p)); }
+    const shown = hits.slice(0, 150), terms = R && R.terms ? R.terms.concat(R.words || []) : [];
+    const h = t => terms.length ? mark(t, terms) : esc(t);
+    if (current) {
+      if (sel && !hits.includes(sel)) sel = null;
+      if (!sel && q && hits.length) sel = hits[0];
     }
-    out.sort((a, b) => b[0] - a[0] || a[1].PartNumber.length - b[1].PartNumber.length || a[1].PartNumber.localeCompare(b[1].PartNumber));
-    hits = out.map(x => x[1]); const shown = hits.slice(0, 150), hl = q ? words : null;
-    const h = t => hl ? Shapes.hilite(t, hl) : esc(t);
-    if (sel && !hits.includes(sel)) sel = null;
-    if (!sel && q && hits.length) sel = hits[0];
     const M = P.meta, late = behind(), scope = (custom ? "Custom parts" : mfr || "All parts") + (std ? " · standard" : "");
     const fresh = `<span class="pfresh${late ? " behind" : ""}" title="Parts export saved ${esc(pdate(M.sourceModified))}">${late ? "Behind the parts DB" : "Current"}</span>`;
     const list = `<div class="ch"><b class="ell">${esc(scope)}</b><span class="muted mono pcount">${q ? `${hits.length.toLocaleString()} match${hits.length === 1 ? "" : "es"}` : hits.length.toLocaleString()}</span><span style="flex:1"></span>${fresh}</div>
@@ -69,7 +91,7 @@
       ${shown.length ? `<div role="listbox" aria-label="Parts">${shown.map((p, i) => `<button class="prow${p._std ? " std" : ""}" type="button" role="option" data-pi="${i}" aria-selected="${p === sel}">
        <span class="pn">${h(p.PartNumber)}${p.Source === "Custom" ? '<span class="tag">CUSTOM</span>' : ""}${stdTag(p)}</span><span class="mk">${h(p.Manufacturer)}</span>
        <span class="ds">${h(p.Description)}${p.Category ? ` · ${esc(p.Category)}` : ""}${p._nosd ? "" : Tags.mini(Tags.partKey(p))}</span></button>`).join("")}</div>`
-       : q ? `<p class="empty">No parts match “${esc(q)}”. Try part of the number (AFB24, not AFB24-SR-S), a maker or fewer words. Parts added after the export aren't here.</p>` : `<p class="empty">No parts here.</p>`}
+       : bad ? `<p class="empty">${esc(bad)}</p>` : q ? `<p class="empty">No parts match “${esc(q)}”. Try fewer words, a maker or part of the number. Parts added after the export aren't here.</p>` : `<p class="empty">No parts here.</p>`}
       ${hits.length > shown.length ? `<p class="pmore">First ${shown.length} shown. Search or pick a maker to narrow.</p>` : ""}</div>`;
     main.innerHTML = frame(list, side());
   }

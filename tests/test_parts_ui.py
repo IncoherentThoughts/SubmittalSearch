@@ -39,12 +39,14 @@ class Layout(unittest.TestCase):
         self.assertIn('"Behind the parts DB" : "Current"', self.js)
         self.assertIn('/after the export/', self.js)
 
-    def test_ranking_unchanged(self):
-        """exact > prefix > contains > PartID > words (and tags), then shorter part numbers first."""
-        for s in ('s = 100', 's = 80', 's = 60', 's = 50', 's = 30'):
-            self.assertIn(s, self.js)
-        self.assertIn('Tags.text(Tags.partKey(p))', self.js)
+    def test_search_is_the_servers(self):
+        """matching and ranking come from /api/parts/search (#83); the tab keeps its filters and the 150-row cap."""
+        self.assertIn('/api/parts/search?q=', self.js)
+        self.assertNotIn('s = 30', self.js)
+        self.assertIn('R.n !== P.list.length || R.extra !== S.extra.length', self.js)   # record numbers line up
+        self.assertIn('P.list.concat(S.extra)', self.js)
         self.assertIn('hits.slice(0, 150)', self.js)
+        self.assertIn('mark(t, terms)', self.js)
 
     def test_assign_part_fields(self):
         fields = re.findall(r'\["(\w+)", p\.', self.js)

@@ -26,7 +26,7 @@ class StandardParts(unittest.TestCase):
         app, parts, css = read('ui', 'finder', 'app.js'), read('ui', 'finder', 'parts.js'), read('ui', 'finder', 'parts.css')
         self.assertIn('id="stdToggle" hidden', app)
         self.assertIn('$("#stdToggle").hidden = t !== "parts" || !Catalog.std.list', app)
-        self.assertIn('if (std && !p._std) continue;', parts)
+        self.assertIn('keep = p => !(std && !p._std)', parts)
         self.assertIn('class="prow${p._std ? " std" : ""}"', parts)
         self.assertIn('.finder .tag.std{background:var(--mate);color:var(--cream)}', css)
         self.assertIn('box-shadow:inset 3px 0 0 var(--mate)', css)
