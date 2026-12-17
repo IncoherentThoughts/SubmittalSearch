@@ -45,6 +45,9 @@ at build time from sheets outside 01 Submittal, then fixed; a card action re-rol
 - Navigation as in Visio (2026-12-17): the wheel scrolls up / down, Shift+wheel scrolls sideways, Ctrl+wheel zooms
   at the pointer; a left drag still pans. PgDn / PgUp go to the next / previous sheet, alongside → / ←. Not
   Visio's Ctrl+PgDn / Ctrl+PgUp or Ctrl+Shift+W: the browser keeps those (switch tab, close the window).
+- Wheel zoom toggle (2026-12-17): a toolbar button after Grid lines (mouse with up / down arrows) and Z switch the
+  wheel between zooming and the Visio scroll above. On by default: the wheel zooms at the pointer, Shift+wheel scrolls
+  sideways. Ctrl+wheel zooms either way, so a touchpad pinch still zooms. One setting for every sheet, like the grid.
 - Details panel: click-to-copy (no toast) for the job number and the folder the source drawing is in (not the file), to open it in Visio by hand (Q20).
   The sheet name is plain text.
   No "open in Visio" button.
