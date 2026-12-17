@@ -1,0 +1,90 @@
+/* PROTOTYPE, throwaway (branch prototype/header-bar): header bar variants, see proto-header.js. Never merge to main.
+   The header markup is untouched: <header class="top"> brand cell, nav cell (tabs), search cell, tools cell. */
+
+/* ---------- switcher bar (not part of any design) ---------- */
+#proto-hv{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:4px;
+  background:#111;color:#fff;border-radius:999px;padding:4px;box-shadow:0 6px 24px rgba(0,0,0,.45);font:600 12.5px/1 system-ui,sans-serif;
+  outline:2px dashed #ff0;outline-offset:2px}
+#proto-hv button{color:#fff;width:30px;height:30px;border-radius:999px;font-size:18px;line-height:1}
+#proto-hv button:hover{background:#333}
+#proto-hv span{padding:0 10px;white-space:nowrap}
+#proto-hv span::after{content:"   Shift+← →";font-weight:400;opacity:.55;white-space:pre}
+
+/* ================= A · One bar =================
+   The four cells become one panel; hairline dividers mark the old cell edges. Search gets a sunken field. */
+.hv-A .top{gap:0;background:var(--panel);border-radius:var(--r);box-shadow:0 0 0 1px var(--line);view-transition-name:vt-top}
+.hv-A .top>.cell{background:none;box-shadow:none;border-radius:0;view-transition-name:none}
+.hv-A .top>.cell+.cell{border-left:1px solid var(--line)}
+.hv-A .top>.cell:nth-child(3){padding:0 10px}
+.hv-A .top .sbox{background:var(--page);border-radius:4px;padding:0 10px;height:34px;box-shadow:inset 0 0 0 1px var(--line)}
+.hv-A .top .sbox input{padding:6px 4px}
+
+/* ================= B · Accent band =================
+   One full-width header-colour band (cream on brown), like the header cells inside the tabs. Search is a light inset
+   field in the band; the active tab is a cream chip. */
+.hv-B .top{gap:0;background:var(--head);color:var(--cream);border-radius:var(--r);view-transition-name:vt-top}
+.hv-B .top>.cell{background:none;box-shadow:none;border-radius:0;view-transition-name:none}
+.hv-B .top>.cell+.cell{border-left:1px solid color-mix(in srgb,var(--cream) 16%,transparent)}
+.hv-B .top .tab{color:color-mix(in srgb,var(--cream) 78%,transparent)}
+.hv-B .top .tab:hover{background:color-mix(in srgb,var(--cream) 12%,transparent);color:var(--cream)}
+.hv-B .top .tab[aria-current=page]{background:var(--cream);color:var(--head)}
+.hv-B .top .tab.gd-link[aria-pressed=true],.hv-B .top .tab.gd-link[aria-current]{background:color-mix(in srgb,var(--cream) 18%,transparent);color:var(--cream)}
+.hv-B .top>.cell:nth-child(3){padding:0 10px}
+.hv-B .top .sbox{background:var(--panel);color:var(--ink);border-radius:4px;padding:0 10px;height:34px}
+.hv-B .top .sbox input{padding:6px 4px}
+.hv-B .top>.cell:nth-child(4) .ico,.hv-B .top>.cell:nth-child(4){color:var(--cream)}
+.hv-B .top>.cell:nth-child(4) .ico:hover{background:color-mix(in srgb,var(--cream) 14%,transparent)}
+.hv-B .top .sortsel,.hv-B .top .pill,.hv-B .top #sdToggle,.hv-B .top .toggle{color:var(--cream);border-color:color-mix(in srgb,var(--cream) 35%,transparent)}
+.hv-B .top .sortsel{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23f7efe3' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.hv-B .top .pill button{color:var(--cream)}
+.hv-B .top .pill button[aria-pressed=true]{background:var(--cream);color:var(--head)}
+
+/* ================= C · Rail + bar (L-frame) =================
+   Logo and tabs fuse into a left rail (tabs stacked, Guide at the foot); search and tools fuse into one bar across the
+   top. The two arms meet at the corner: the page reads as a frame round the work area. */
+.hv-C #app{grid-template-columns:184px minmax(0,1fr) auto;grid-template-rows:50px minmax(0,1fr)}
+.hv-C .top{display:contents}
+.hv-C .top>.brand{grid-column:1;grid-row:1;border-radius:var(--r) var(--r) 0 0;justify-content:flex-start;position:relative;z-index:1}
+.hv-C .top>nav{grid-column:1;grid-row:2;height:auto;align-items:stretch;padding:8px 10px 10px;margin-top:calc(-1 * var(--gap));border-radius:0 0 var(--r) var(--r);clip-path:inset(0 -2px -2px -2px)}
+.hv-C .top>nav .tabs{flex-direction:column;flex:1;gap:2px}
+.hv-C .top>nav .tab{padding:9px 12px;text-align:left}
+.hv-C .top>nav .gd-link{margin-top:auto}
+.hv-C .top>.cell:nth-child(3){grid-column:2;grid-row:1;border-radius:var(--r) 0 0 var(--r);padding:0 10px}
+.hv-C .top>.cell:nth-child(4){grid-column:3;grid-row:1;border-radius:0 var(--r) var(--r) 0;margin-left:calc(-1 * var(--gap));border-left:1px solid var(--line);clip-path:inset(-2px -2px -2px 0)}
+.hv-C .top .sbox{background:var(--page);border-radius:4px;padding:0 10px;height:34px;box-shadow:inset 0 0 0 1px var(--line)}
+.hv-C .top .sbox input{padding:6px 4px}
+.hv-C #app>:not(.top){grid-column:2/4;grid-row:2}
+.hv-C #app>.sr{grid-column:auto;grid-row:auto}
+
+/* ================= D · Chromeless strip =================
+   No panels at all: the header sits on the page colour as a slim strip, tabs underlined, search a single rounded pill
+   in the middle. The bento cells below carry all the weight. */
+.hv-D #app{row-gap:10px}
+.hv-D .top{grid-template-columns:auto auto minmax(0,1fr) auto;gap:20px;align-items:center}
+.hv-D .top>.cell{background:none;box-shadow:none;height:44px;padding:0}
+.hv-D .top .brand{padding:0 4px 0 2px}
+.hv-D .top .tab{border-radius:0;padding:12px 10px;background:none!important;color:var(--ink2);box-shadow:inset 0 -2px 0 transparent}
+.hv-D .top .tab:hover{color:var(--ink);box-shadow:inset 0 -2px 0 var(--line2)}
+.hv-D .top .tab[aria-current=page]{color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
+.hv-D .top .tab.gd-link[aria-pressed=true],.hv-D .top .tab.gd-link[aria-current]{box-shadow:inset 0 -2px 0 var(--ink3)}
+.hv-D .top>.cell:nth-child(3){justify-content:center}
+.hv-D .top .sbox{max-width:680px;background:var(--panel);border-radius:999px;padding:0 8px 0 16px;height:40px;box-shadow:0 0 0 1px var(--line2),0 6px 16px -12px var(--shc)}
+.hv-D .top .sbox input{padding:8px 4px}
+
+/* ================= E · Folder tabs =================
+   Two tiers. Logo and tabs sit on the page colour; the active tab is a panel-coloured folder tab that runs straight
+   down into one full-width bar holding search and tools, so the bar visibly belongs to the tab you're on. */
+.hv-E .top{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"brand nav nav" "search search tools";gap:0}
+.hv-E .top>.cell{view-transition-name:none}
+.hv-E .top>.brand{grid-area:brand;background:none;box-shadow:none;height:42px;padding:0 14px 0 4px}
+.hv-E .top>nav{grid-area:nav;background:none;box-shadow:none;height:42px;padding:0;align-items:flex-end}
+.hv-E .top>nav .tabs{gap:4px;align-items:flex-end}
+.hv-E .top .tab{border-radius:var(--r) var(--r) 0 0;padding:9px 16px 10px;color:var(--ink2)}
+.hv-E .top .tab:hover{background:color-mix(in srgb,var(--panel) 55%,transparent)}
+.hv-E .top .tab[aria-current=page]{background:var(--panel);color:var(--accent);font-weight:650;padding-bottom:12px;margin-bottom:-2px;position:relative;z-index:2;
+  box-shadow:0 0 0 1px var(--line),0 4px 0 0 var(--panel);clip-path:inset(-2px -2px -4px -2px)}
+.hv-E .top .tab.gd-link[aria-pressed=true],.hv-E .top .tab.gd-link[aria-current]{background:var(--sel);color:var(--ink)}
+.hv-E .top>.cell:nth-child(3){grid-area:search;border-radius:var(--r) 0 0 var(--r);padding:0 10px;clip-path:inset(-2px 0 -2px -2px)}
+.hv-E .top>.cell:nth-child(4){grid-area:tools;border-radius:0 var(--r) var(--r) 0;border-left:1px solid var(--line);clip-path:inset(-2px -2px -2px 0)}
+.hv-E .top .sbox{background:var(--page);border-radius:4px;padding:0 10px;height:34px;box-shadow:inset 0 0 0 1px var(--line)}
+.hv-E .top .sbox input{padding:6px 4px}
