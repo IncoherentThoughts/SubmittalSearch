@@ -28,7 +28,7 @@ class Layout(unittest.TestCase):
     def test_header_tools_and_count(self):
         self.assertIn('id="exonly"', self.js)
         self.assertIn('With drawings only', self.js)
-        self.assertIn('$(".top .sbox")', self.js)                    # count by the search box
+        self.assertIn('$("#q").insertAdjacentHTML("afterend"', self.js)   # count inside the search box, after the input
         self.assertIn('id="fxcnt"', self.js)
         self.assertIn('attributeFilter: ["hidden"]', self.js)        # shown only while the tab is
 

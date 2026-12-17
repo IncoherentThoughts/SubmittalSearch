@@ -84,7 +84,8 @@ at build time from sheets outside 01 Submittal, then fixed; a card action re-rol
 (`ui/proto/`, three layouts plus a palette tweak bar). It replaces the Shape Finder look above; the tabs and features stay.
 - Layout: **Bento**: hard-cornered cells (6px corners) on a 16px gap ("Airiest" spacing), Airy density.
 - Header (#73, decided 2026-12-17 from a throwaway prototype of five layouts): a **chromeless strip**, not cells: logo, tabs,
-  search and tools sit on the page colour; the search box is one rounded panel-coloured pill in the middle. The selected
+  search and tools sit on the page colour; the search box is one rounded panel-coloured pill, left-anchored next to the tabs. A tab's filter checkbox
+  (SystemDraw only, Standard only, With drawings only) sits inside the pill at its right end, after a thin divider. The selected
   tab is the filled accent chip, and hovering an unselected tab shows the same chip.
 - Colour roles, light / dark:
 

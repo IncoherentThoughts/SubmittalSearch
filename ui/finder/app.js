@@ -23,9 +23,11 @@
     tab: "Shapes", home: { href: "#", label: "Shapes home" },
     // the header's Guide link, as on Jobs: here it opens the Shapes tab's "Guide and sources" page
     nav: `<a class="tab gd-link" href="#guide" title="Guide and sources">Guide</a>`,
-    search: `<input id="q" type="search" aria-label="${PH.shapes[0]}" placeholder="${esc(PH.shapes[1])}" autocomplete="off">`,
-    tools: Shell.ib("toc", "nav", "Side panel", 'id="navBtn" aria-controls="nav" aria-pressed="true"') + `<label class="toggle" id="sdToggle"><input type="checkbox" id="sdOnly" checked> SystemDraw only</label>`
+    // each tab's filter checkbox sits inside the search pill, at its right end (fx.js adds its own beside these)
+    search: `<input id="q" type="search" aria-label="${PH.shapes[0]}" placeholder="${esc(PH.shapes[1])}" autocomplete="off">`
+      + `<label class="toggle" id="sdToggle"><input type="checkbox" id="sdOnly" checked> SystemDraw only</label>`
       + `<label class="toggle" id="stdToggle" hidden title="Only parts on the company standard parts list"><input type="checkbox" id="stdOnly"> Standard only</label>`,
+    tools: Shell.ib("toc", "nav", "Side panel", 'id="navBtn" aria-controls="nav" aria-pressed="true"'),
   }) + `<div class="body finder" id="finder">
       <aside class="cell side">
         <nav id="nav" class="scroll" aria-label="More Shapes menu"></nav></aside>

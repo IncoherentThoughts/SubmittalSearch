@@ -1,6 +1,6 @@
 /* Field examples tab (#26, Jobs look #29): the past-jobs index (/fx/data.json, built by tools\sd-history) as a grid of shape-type
  * cards in the centre (Jobs card style) and the selected type's details in the right column (summary, tags, examples, typical parts, every job).
- *   Fx.init()          build the tab's frame in #fx, plus its header bits (count by the search box, "With drawings only" in the tools)
+ *   Fx.init()          build the tab's frame in #fx, plus its header bits (count and "With drawings only" inside the search box)
  *   Fx.show(slug)      open the tab (route "#fx" or "#fx/<slug>"), opening that type's details
  *   Fx.query(q)        search box changed while on this tab
  * Opening a type sets #fx/<slug> (replaceState); an example's sheet opens in Jobs at /jobs/#fx/<type>/<n> with its wiring (#40), and
@@ -122,7 +122,7 @@
     $("#fx").innerHTML = `<div class="cell fxgrid scroll" id="fxgrid" role="list" aria-label="Shape types"></div>
       <aside class="col fxside" id="fxside" aria-live="polite"></aside>`;
     // header bits for this tab: shown only while #fx is
-    $(".top .sbox").insertAdjacentHTML("beforeend", `<span class="lab" id="fxcnt" style="white-space:nowrap" aria-live="polite"></span>`);
+    $("#q").insertAdjacentHTML("afterend", `<span class="lab" id="fxcnt" style="white-space:nowrap" aria-live="polite"></span>`);
     $("#sdToggle").insertAdjacentHTML("afterend", `<label class="toggle" id="fxToggle"><input type="checkbox" id="exonly" checked> With drawings only</label>`);
     const sync = () => { const h = $("#fx").hidden; $("#fxcnt").hidden = h; $("#fxToggle").hidden = h; };
     new MutationObserver(sync).observe($("#fx"), { attributes: true, attributeFilter: ["hidden"] }); sync();
