@@ -13,7 +13,8 @@ UI = os.path.join(ROOT, 'ui', 'jobs')
 KEYED = ('app.js', 'search.js', 'mates.js', 'select.js', 'guide.js', 'review.js')   # every file with a keydown handler
 # keys bound only to activate a focused click-to-copy / re-roll control, like a button (not a shortcut)
 NOT_SHORTCUTS = {' '}
-SHOWN = {'ArrowLeft': '←', 'ArrowRight': '→', 'ArrowUp': '↑', 'ArrowDown': '↓', 'Escape': 'Esc', '-': '−'}
+SHOWN = {'ArrowLeft': '←', 'ArrowRight': '→', 'ArrowUp': '↑', 'ArrowDown': '↓', 'Escape': 'Esc', '-': '−',
+         'PageUp': 'PgUp', 'PageDown': 'PgDn'}
 
 
 def read(name):
@@ -47,8 +48,8 @@ def guide_combos():
 
 
 def guide_keys():
-    """{base key} of every key in the guide, modifiers (Shift+, Alt+, Ctrl+) stripped."""
-    return {re.sub(r'^(Shift|Alt|Ctrl)\+', '', k) for k in guide_combos()}
+    """{base key} of every key in the guide, modifiers (Shift+, Alt+, Ctrl+, Ctrl+Shift+) stripped."""
+    return {re.sub(r'^((Shift|Alt|Ctrl)\+)+', '', k) for k in guide_combos()}
 
 
 class Guide(unittest.TestCase):
@@ -88,6 +89,11 @@ class Guide(unittest.TestCase):
             self.assertIn(c, combos)
         self.assertIn('(e.ctrlKey || e.metaKey)', read('select.js'))
         self.assertIn('(e.ctrlKey || e.metaKey)', read('search.js'))
+        for c in ('Ctrl+PgUp', 'Ctrl+PgDn', 'Ctrl+Shift+W'):   # the browser keeps these: never bound
+            self.assertNotIn(c, combos)
+        app = read('app.js')
+        self.assertIn('if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); step(1); }', app)
+        self.assertIn('else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); step(-1); }', app)
 
     def test_one_example_per_operator(self):
         g = read('guide.js')

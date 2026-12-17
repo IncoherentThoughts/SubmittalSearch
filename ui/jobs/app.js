@@ -139,7 +139,7 @@
     if (!S.grid) return `<div class="jlist"><div class="jrow jhead"><span>Job</span><span>No.</span><span>Design</span><span>PM</span><span>First issued</span><span>Sheets</span></div>${L.map(jrow).join("")}</div>`;
     return `<div class="jgrid">${L.map((j, i) => jcard(j, i === 0 && !S.jf.trim() && S.sort === "new")).join("")}</div>`;
   }
-  const KEYS = [[["/"], "filter"], [["Enter"], "search"], [["n", "N"], "next / previous hit"], [["Ctrl+F"], "search in a job"], [["←", "→"], "previous / next sheet"],
+  const KEYS = [[["/"], "filter"], [["Enter"], "search"], [["n", "N"], "next / previous hit"], [["Ctrl+F"], "search in a job"], [["←", "→", "PgUp", "PgDn"], "previous / next sheet"],
     [["F"], "fullscreen"], [["0"], "fit"], [["G"], "grid lines"], [["T"], "sheets panel"], [["Esc"], "up"], [["?"], "guide"]];
   function listBody() {
     const L = visibleJobs(), sh = L.reduce((a, j) => a + (j.sheets || 0), 0);
@@ -474,8 +474,9 @@
       if (e.key === "Escape" && q && q.value) { e.preventDefault(); q.value = ""; q.dispatchEvent(new Event("input", { bubbles: true })); }
       return;
     }
-    if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
-    else if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
+    // PgDn / PgUp too, as Visio's full screen pages (its Ctrl+PgDn / Ctrl+PgUp switch browser tabs)
+    if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); step(1); }
+    else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); step(-1); }
     else if (e.key === "Escape") { if (document.fullscreenElement) return; up(); }
     else if (S.view !== "sheet") return;
     else if (e.key === "f" || e.key === "F") view.fullscreen();
