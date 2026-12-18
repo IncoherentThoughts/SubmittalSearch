@@ -1,49 +1,14 @@
 /* Estimates home landing panel (landing.js): the shell's fetch panel (/shell/fetch.css, as on the Jobs home) on the
-   page colour. Where it sits is a review switch (?landing=a|b|c|d, see landing.js); each placement sizes it here. */
-.lnd{container-type:inline-size;flex:none;min-width:0;display:flex;flex-direction:column;gap:30px;color:var(--ink);font-family:var(--mono)}
-
-/* a: the right column, in the count cell's place: logos side by side over the lines, bars stacked */
-.lnd-a{gap:22px;padding:10px 8px 8px}
-.lnd-a .hm-top{grid-template-columns:minmax(0,1fr);justify-content:stretch;gap:20px}
-.lnd-a .hm-logos{flex-direction:row;justify-content:center;gap:12px;padding-top:0}
-.lnd-a .hm-mark{width:64px;height:64px}
-.lnd-a .hm-word{width:170px}
-.lnd-a .hm-title{font-size:16px}
-.lnd-a .hm-kv{gap:4px 12px}
-.lnd-a .hm-kv dt{font-size:11.5px}
-.lnd-a .hm-kv .v{font-size:14.5px}
-.lnd-a .hm-kv .d{font-size:12.5px}
-.lnd-a .hm-bars{grid-template-columns:1fr;gap:18px;padding-top:16px}
-
-/* b: a band pinned over the list: logos, lines, then the bars in a column of their own behind a thin rule */
-.lnd-b{flex-direction:row;align-items:center;justify-content:center;gap:44px;padding:14px clamp(20px,4%,56px) 10px}
-.lnd-b .hm-top{gap:40px}
-.lnd-b .hm-mark{width:116px;height:116px}
-.lnd-b .hm-word{width:210px}
-.lnd-b .hm-kv{gap:3px 16px}
-.lnd-b .hm-bars{flex:0 1 400px;min-width:260px;grid-template-columns:1fr;gap:14px;margin:0;padding:0 0 0 36px;border-top:0;border-left:1px solid var(--line2)}
-.lnd-b .hm-leg{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px;white-space:nowrap}
-@container (max-width:1000px){.lnd-b .hm-logos{display:none}}
-
-/* c: first in the list's scroll, as the Jobs home panel stands first in the job grid; the rows follow in their cell */
-.land-c #list{display:flex;flex-direction:column;gap:var(--gap);padding:2px;margin:-2px}
-.lnd-c{padding:22px clamp(24px,5%,72px) 12px}
-.elist{flex:1 0 auto}
-
-/* d: a slim left column as wide as the right one: logos stacked over the lines, bars stacked, all a size smaller */
-.body.est.land-d{grid-template-columns:340px minmax(0,1fr) 340px}
-@media (max-width:1100px){.body.est.land-d{grid-template-columns:280px minmax(0,1fr) 280px}}
-.land-d #land{padding:2px;margin:-2px}
-.lnd-d{gap:20px;padding:6px 8px 8px}
-.lnd-d .hm-top{grid-template-columns:minmax(0,1fr);justify-content:stretch;gap:18px}
-.lnd-d .hm-logos{gap:10px;padding-top:0}
-.lnd-d .hm-mark{width:72px;height:72px}
-.lnd-d .hm-word{width:190px}
-.lnd-d .hm-title{font-size:15px;margin-bottom:10px}
-.lnd-d .hm-kv{gap:4px 12px}
-.lnd-d .hm-kv dt{font-size:10.5px}
-.lnd-d .hm-kv .v{font-size:13.5px}
-.lnd-d .hm-kv .d{font-size:11.5px}
-.lnd-d .hm-sw{height:12px;margin-top:12px}
-.lnd-d .hm-bars{grid-template-columns:1fr;gap:16px;padding-top:14px}
-.lnd-d .hm-leg{font-size:11px}
+   page colour, in a slim left column: no logos, the lines and bars stacked, a size smaller than on Jobs. */
+#land{padding:2px;margin:-2px}
+.lnd{display:flex;flex-direction:column;gap:16px;padding:2px 4px 8px;color:var(--ink);font-family:var(--mono)}
+.lnd .hm-title{font-size:13px;margin-bottom:10px}
+.lnd .hm-kv{gap:3px 10px}
+.lnd .hm-kv dt{font-size:9.5px}
+.lnd .hm-kv .v{font-size:12px}
+.lnd .hm-kv .d{display:block;font-size:10.5px;margin-left:0}
+.lnd .hm-sw{height:9px;margin-top:10px}
+.lnd .hm-bars{grid-template-columns:1fr;gap:14px;margin-top:0;padding-top:12px}
+.lnd .hm-sec h4{font-size:9px;margin-bottom:5px}
+.lnd .hm-row{grid-template-columns:var(--hm-lab,28px) 1fr 22px;gap:7px;margin:3px 0;font-size:10px}
+.lnd .hm-leg{font-size:10px}

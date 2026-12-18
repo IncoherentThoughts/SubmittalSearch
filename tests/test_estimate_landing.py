@@ -23,12 +23,14 @@ class Landing(unittest.TestCase):
         self.assertNotIn('.hm-kv', read('ui', 'jobs', 'home.css'))      # the panel's look lives in the shell now
         self.assertIn('.hm-kv', read('ui', 'shell', 'fetch.css'))
 
-    def test_landing_reads_stats_and_has_the_review_switch(self):
+    def test_landing_reads_stats_in_a_left_column(self):
         js = read('ui', 'estimating', 'estimates', 'landing.js')
-        for want in ('/api/estimating/stats', 'landing=', 'REVIEW SWITCH', 'Fetch.panel'):
-            self.assertIn(want, js)
+        self.assertIn('/api/estimating/stats', js)
+        for gone in ('landing=', 'REVIEW SWITCH', 'Fetch.word'):     # one placement, no logos
+            self.assertNotIn(gone, js)
         app = read('ui', 'estimating', 'estimates', 'app.js')
-        self.assertIn('Landing.where', app)
+        self.assertIn('id="land"', app)
+        self.assertNotIn('Landing.where', app)
         self.assertIn('function clickOff', app)
 
 
