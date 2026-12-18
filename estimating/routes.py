@@ -9,7 +9,6 @@ APIs (JSON; writes are same-origin only, as everywhere: server.py checks Host an
   GET    /api/estimating/status           {"section": "estimating"}; makes <data_dir>/estimating/ on first use
   GET    /api/estimating/library          the job library for the job pickers: [{id, number, name, first_issued}]
   GET    /api/estimating/estimates        the home list: [{key, job, name, number, estimator, newest, docs, rows, checked}]
-  GET    /api/estimating/stats            the home's landing numbers (estimating/stats.py): jobs, documents, points…
   POST   /api/estimating/estimates/preview  multipart `file`: what the drop zone's row prefills (nothing is stored)
   POST   /api/estimating/estimates        multipart `file` + optional `job`, `type`, `of`, `estimator`: add one (201);
                                           a revision's answer has `carry`, its carry-over report (#103)
@@ -52,7 +51,7 @@ this section's; file() returns a local path or None.
 import json, os
 
 from web import UI, inside
-from . import catalog, estimates, overrides, stats
+from . import catalog, estimates, overrides
 
 HOME = '/estimating/estimates/'
 API = '/api/estimating/'
@@ -174,8 +173,6 @@ def get(h, cfg, path, query, head):
             return h.send_json(s.library.jobs()) or True
         if path == EST:
             return h.send_json(s.home()) or True
-        if path == API + 'stats':
-            return h.send_json(stats.stats(s)) or True
         if path == PARTS + 'search':
             return h.send_json(links(cfg).search(catalog.search_query(query))) or True
         if path == ALIASES:

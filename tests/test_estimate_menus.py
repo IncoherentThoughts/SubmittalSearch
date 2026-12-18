@@ -35,7 +35,7 @@ class Menus(unittest.TestCase):
         app = read('ui', 'estimating', 'estimates', 'app.js')
         for gone in ('data-act="del"', 'del-yes', 'class="btn primary" href'):
             self.assertNotIn(gone, app)
-        for want in ('"Mark completed"', '"Reset"', '"Delete…"', 'danger: true', '/progress`', 'class="eopen'):
+        for want in ('"Mark completed"', '"Reset"', '"Delete…"', 'danger: true', '/progress`', 'class="eopen', 'function clickOff'):
             self.assertIn(want, app)
 
     def test_viewer_row_menu(self):

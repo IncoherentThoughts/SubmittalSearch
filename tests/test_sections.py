@@ -146,8 +146,7 @@ class Header(unittest.TestCase):
                          '/shell/menu.js', '/estimating/estimates/guide.js', '/estimating/estimates/parts.js',
                          '/estimating/estimates/overrides.js', '/estimating/estimates/revisions.js',
                          '/estimating/estimates/viewer.js', '/shell/dots.js',
-                         '/estimating/estimates/jobpick.js', '/shell/fetch.js', '/estimating/estimates/landing.js',
-                         '/estimating/estimates/app.js'])
+                         '/estimating/estimates/jobpick.js', '/estimating/estimates/app.js'])
         app = read('ui', 'estimating', 'estimates', 'app.js')
         self.assertIn('section: "Estimating", tab: "Estimates"', app)
 

@@ -398,15 +398,6 @@ suggestion to confirm, else blank; always editable there. The Submittals Jobs de
 panels.
 - Estimates home: the list of jobs with estimates (name, number, estimator, documents, overall progress), newest first,
   filtered as you type.
-- Estimates home landing panel (2026-12-18, placement in review): the Jobs home panel's fetch look (the shared
-  `ui/shell/fetch.js`, `fetch.css`; title `submittal@estimating`) with estimate numbers from `/api/estimating/stats`:
-  Jobs, Documents (revisions, change orders), Points (the workbooks' I/O totals of each job's current documents, priced
-  blocks only), Progress, Completed, Latest, Added (this month, last date), Estimators; bars: Points by type, Jobs by
-  progress, Added per month. Shown while the box is empty and nothing is being added. It stands in a slim left
-  column (180px; 160px under 1100px wide) pulled toward the page edge, on the page colour, without the logos or title
-  line, its lines and bars stacked tight, scrolling with no visible scrollbar (picked 2026-12-18 from four placements: right column, band over the list, as on Jobs, left column).
-- A click on empty space (the blank list under the rows, the page, the empty right column) clears the selection, as
-  Esc does.
 - Home list rows (2026-12-18): a click selects a job (its documents' info cards on the right: job, type, estimator; no
   Open or Delete buttons there any more); a click on the selected row opens its Base, and so does the **Open** button
   that fades and slides in at the far right of the selected row. A right click (or the menu key) opens the row's menu:
@@ -416,6 +407,8 @@ panels.
   and can't be undone from the app. Delete lists a job's documents, all ticked, so one can be kept.
   The menu and dialog are one shared module (`ui/shell/menu.js`, `menu.css`): panel colour, 6px corners, shadow; arrows,
   Home / End, Enter, Esc; closes on a click outside, a scroll or a resize.
+- A click on empty space (the blank list under the rows, the page, the empty right column) clears the selection, as
+  Esc does.
 - Left panel: TOC of documents (Base, R1, CO1, each with progress) and their blocks; **hidden by default** (`T`).
 - Centre header bar: block prev / next, title (`AHU-1 · 3 units`), document chips (`Base · R1 · CO1`); no I/O totals
   (2026-12-18: they sit in each block's column titles);

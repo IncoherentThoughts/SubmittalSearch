@@ -9,8 +9,6 @@
  *           (red), each through a confirm dialog centred over the page: PUT …/<id>/progress {done}, DELETE …/<id>.
  *           A click on empty space (the blank list below the rows, the page, the empty right column) clears the
  *           selection, as Esc does.
- *   Landing the fetch-style numbers panel (landing.js), in a slim left column (#land),
- *           shown while the box is empty and nothing is being added.
  *   Right:  the count, then the selected job (its name opens the job on the Submittals Jobs tab) and its documents (an
  *           info card each: job, type, estimator), or, while adding, one row per dropped file (job, type, Add). Job
  *           fields are JobPick boxes (jobpick.js).
@@ -37,9 +35,8 @@
       tools: (est ? Viewer.tools() : "") + Shell.ib("plus", "add", "Add estimates", `aria-pressed="${S.drop && !est}"`),
     });
   }
-  // the landing panel stands in a slim left column (#land), then the list, then the right column
   const homeBody = () => `<main class="body est">
-      <aside class="col scroll" id="land"></aside><div class="col estmain"><div id="drop"></div><div class="cell scroll grow" id="list" tabindex="-1"></div></div>
+      <div class="col estmain"><div id="drop"></div><div class="cell scroll grow" id="list" tabindex="-1"></div></div>
       <aside class="col scroll" id="side"></aside>
     </main>`;
   // a change of view (or the Guide) redraws the header and the body; inside a view each part repaints on its own
@@ -75,10 +72,8 @@
   async function load() {
     try { S.home = await getJSON(API); S.err = ""; } catch (e) { S.err = "Could not load the estimates."; }
     if (S.sel && !S.home.some(g => g.key === S.sel)) S.sel = null;
-    Landing.reload();                                  // the landing's numbers follow every change (render waits for them)
     render();
   }
-  Landing.ready(() => render());
   async function loadLib() {
     try { S.lib = await getJSON("/api/estimating/library"); } catch (_) { S.lib = []; }
   }
@@ -127,8 +122,6 @@
   }
 
   const openId = g => (g.docs.find(d => d.label === "Base") || g.docs[0]).id;
-  // the landing panel: on the plain home list (no filter, not adding), once there are estimates
-  const landing = () => (!S.q.trim() && !S.drop && !S.err && S.home.length ? Landing.html() : "");
 
   /* ---------------- right panel ---------------- */
   function countCell() {
@@ -188,7 +181,6 @@
     const list = $("#list"); if (!list) return;
     const st = list.scrollTop;
     list.innerHTML = listHTML();
-    $("#land").innerHTML = landing();
     list.scrollTop = st;
     $("#drop").innerHTML = S.drop ? `<button type="button" class="dropzone" data-act="browse"><span class="dz-plus">${Shell.svgI("plus")}</span><b>Drop estimate workbooks here</b><span class="muted">or click to browse · .xlsx, .xlsm</span></button>` : "";
     $(".est").classList.toggle("dropping", S.drop);
@@ -200,7 +192,7 @@
     const a = document.activeElement, keep = a && a.closest && a.closest("#side") ? a : null;
     if (keep && keep.matches("input,select")) { S.stale = true; return; }   // don't redraw under a field being edited
     S.stale = false;
-    side.innerHTML = Guide.cell() ?? (countCell() + (S.drop ? addCells() : selectedCells()));
+    side.innerHTML = Guide.cell() ?? countCell() + (S.drop ? addCells() : selectedCells());
   }
 
   /* ---------------- adding ---------------- */
@@ -352,7 +344,7 @@
     if (act === "use-author") { const i = $(`.ecard[data-id="${t.dataset.id}"] [data-f=estimator]`); if (i) { i.value = t.textContent.replace(/^Use |\?$/g, ""); saveField(i); } }
   });
   // a click on empty space clears the selection: not on a row, a control, a cell of the right column, the header, the
-  // drop zone, a menu or a dialog (the blank list under the rows, the page, the landing panel's empty parts do)
+  // drop zone, a menu or a dialog (the blank list under the rows, the page do)
   const KEEP = ".erow[data-key],.top,#side .cell,.dropzone,.cmenu,.mdlg,.jp-list,a,button,input,select,textarea,label";
   function clickOff(e) {
     if (!S.sel || e.button || !e.target.closest || e.target.closest(KEEP) || !e.target.isConnected) return;
