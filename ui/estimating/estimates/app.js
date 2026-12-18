@@ -4,8 +4,9 @@
  *   Centre: the jobs with estimates (name, number, estimator, documents, progress), newest first, filtered as you type in
  *           the header search box ("/" focuses it: the shell's handler). A row opens its job's Base in the viewer (Enter
  *           in the box opens the only match); the round button at its end selects it instead.
- *   Right:  the count, then the selected job's documents (an info card each: job, type, estimator, Open, Delete with a
- *           confirm), or, while adding, one row per dropped file (job, type, Add).
+ *   Right:  the count, then the selected job (its name opens the job on the Submittals Jobs tab) and its documents (an
+ *           info card each: job, type, estimator, Open, Delete with a confirm), or, while adding, one row per dropped file
+ *           (job, type, Add). Job fields are JobPick boxes (jobpick.js).
  *   +       (header tools, in the viewer too) opens the drop zone over the list: drop files or click to browse. Dragging
  *           files onto the page opens it too. Esc closes it, then clears the selection.
  *   Guide   the header's Guide link, the ? button by the box and the ? key (the shell's Guide frame; content: guide.js).
@@ -42,8 +43,7 @@
     if (q) { const i = $("#q"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
   }
   $("#app").innerHTML = `<div id="frame" style="display:contents"></div>
-    <input type="file" id="pick" accept=".xlsx,.xlsm" multiple hidden>
-    <datalist id="jobs-dl"></datalist>`;
+    <input type="file" id="pick" accept=".xlsx,.xlsm" multiple hidden>`;
 
   /* ---------------- routes: # the list, #<id>[/<row id>] an estimate ---------------- */
   const go = h => { if (location.hash !== h) location.hash = h; else route(); };
@@ -71,8 +71,10 @@
   }
   async function loadLib() {
     try { S.lib = await getJSON("/api/estimating/library"); } catch (_) { S.lib = []; }
-    $("#jobs-dl").innerHTML = `<option value="${NOJOB}"></option>` + S.lib.map(j => `<option value="${esc(jobText(j))}"></option>`).join("");
   }
+  // the Job fields' picker (jobpick.js): the library list fetched once, filtered as you type
+  JobPick.init({ jobs: () => S.lib, text: j => jobText(j), none: NOJOB });
+  const jobsHref = j => "/jobs/#" + encodeURIComponent(j.id);
   const jobText = j => (j.number ? `${j.number} · ${j.name}` : j.name);
   const jobByText = t => { t = (t || "").trim(); return !t || t === NOJOB ? null : S.lib.find(j => jobText(j) === t) || S.lib.find(j => j.number && j.number === t) || undefined; };
   const docsOf = jobId => (S.home.find(g => g.job && g.job.id === jobId) || { docs: [] }).docs;
@@ -118,8 +120,8 @@
 
   /* ---------------- right panel ---------------- */
   function countCell() {
-    const L = visible(), n = L.reduce((a, g) => a + g.docs.length, 0);
-    return `<div class="cell band pad"><div class="lab">Estimates</div><div class="stat">${L.length}</div><div class="bandsub">${L.length === 1 ? "job" : "jobs"} · ${n} ${n === 1 ? "document" : "documents"}</div></div>`;
+    const L = visible();
+    return `<div class="cell band pad"><div class="lab">Estimates</div><div class="stat">${L.length}</div></div>`;
   }
   function docCard(g, d) {
     const jobId = d.job ? d.job.id : "";
@@ -131,7 +133,7 @@
       <div class="ch">${chip(d)}<b class="ell" title="${esc(d.file)}">${esc(d.file)}</b></div>
       <div class="pad">
         <dl class="kv">
-          <dt>Job</dt><dd><input class="fld" data-f="job" list="jobs-dl" value="${esc(d.job ? jobText(d.job) : NOJOB)}" aria-label="Job" placeholder="${NOJOB}"></dd>
+          <dt>Job</dt><dd>${JobPick.field('data-f="job" aria-label="Job"', d.job)}</dd>
           <dt>Type</dt><dd><select class="fld" data-f="type" aria-label="Type"${jobId ? "" : " disabled"}>${typeOptions(jobId, typeValue(d), d.id)}</select></dd>
           <dt>Estimator</dt><dd><input class="fld" data-f="estimator" value="${esc(d.estimator)}" placeholder="${d.author ? esc(d.author) + "?" : "Not set"}" aria-label="Estimator">${sug}</dd>
           <dt>Added</dt><dd class="mono sm">${esc((d.uploaded || "").slice(0, 16).replace("T", " "))}</dd>
@@ -144,10 +146,10 @@
   }
   function selectedCells() {
     const g = S.home.find(x => x.key === S.sel);
-    if (!g) return `<div class="cell pad"><div class="lab" style="margin-bottom:10px">Keys</div><div class="keys">
-        <span class="kbd">/</span><span>filter</span><span class="kbd">Enter</span><span>open the only match</span><span class="kbd">Esc</span><span>close / clear</span><span class="kbd">?</span><span>guide</span></div>
-        <p class="muted sm" style="margin:12px 0 0">Click a job to open its estimate. The round button at the end of a row sets its documents' job, type and estimator. <b>+</b> adds workbooks.</p></div>`;
-    return `<div class="cell hd pad"><div class="lab">${g.job ? esc(g.number || "Job") : NOJOB}</div><div class="gname">${esc(g.name)}</div></div>` + g.docs.map(d => docCard(g, d)).join("");
+    if (!g) return "";
+    // a linked job's name opens it on the Submittals Jobs tab (its renders); the section link is a deep link, by library id
+    const nm = g.job ? `<a class="gname glink" href="${jobsHref(g.job)}" title="Open in Submittals: the job's drawings">${esc(g.name)}<span class="garr" aria-hidden="true">${Shell.svgI("next")}</span></a>` : `<div class="gname">${esc(g.name)}</div>`;
+    return `<div class="cell hd pad"><div class="lab">${g.job ? esc(g.number || "Job") : NOJOB}</div>${nm}</div>` + g.docs.map(d => docCard(g, d)).join("");
   }
   function addCells() {
     const pending = S.rows.filter(r => !r.done).length;
@@ -168,7 +170,7 @@
     const p = r.preview || {};
     const info = [p.project, p.template === "old" ? "old template" : "2026 template", `${p.blocks} blocks`].filter(Boolean).map(esc).join(" · ");
     return `<div class="arow" data-row="${r.k}">${head}<p class="muted sm ell">${info}</p>
-      <label class="fl"><span class="lab">Job</span><input class="fld" data-rf="job" list="jobs-dl" value="${esc(r.job ? jobText(r.job) : NOJOB)}" placeholder="${NOJOB}"></label>
+      <label class="fl"><span class="lab">Job</span>${JobPick.field('data-rf="job"', r.job)}</label>
       <label class="fl"><span class="lab">Type</span><select class="fld" data-rf="type"${r.job ? "" : " disabled"}>${typeOptions(r.job && r.job.id, r.type)}</select></label>
       <div class="acts"><button type="button" class="btn ghost" data-act="row-x" data-row="${r.k}">Remove</button><button type="button" class="btn primary" data-act="row-add" data-row="${r.k}">Add</button></div></div>`;
   }

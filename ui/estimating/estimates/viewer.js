@@ -210,7 +210,7 @@ window.Viewer = (() => {
     const s = d.summary, P = progress(d), jp = jobProg(), many = JOB && JOB.docs.length > 1;
     const name = s.job ? s.job.name : s.project || s.file;
     return `<div class="cell hd pad${folded("est")}" id="estcard">${Shell.foldHd("est", "Estimate", !FOLD.est)}<h2 class="dname">${esc(name)}</h2><dl class="kv">
-      ${s.job ? `<dt>Job no.</dt><dd>${s.job.number ? cp(s.job.number) : `<span class="muted">none</span>`}</dd>` : `<dt>Job</dt><dd>No job yet</dd>`}
+      ${s.job ? `<dt>Job no.</dt><dd class="jno">${s.job.number ? cp(s.job.number) : `<span class="muted">none</span>`}<a class="jlink" href="/jobs/#${encodeURIComponent(s.job.id)}" title="Open in Submittals: the job's drawings">Drawings${Shell.svgI("next")}</a></dd>` : `<dt>Job</dt><dd>No job yet</dd>`}
       <dt>Estimator</dt><dd><input class="fld" data-ef="estimator" value="${esc(s.estimator)}" placeholder="${s.author ? esc(s.author) + "?" : "Not set"}" aria-label="Estimator">${!s.estimator && s.author ? `<button type="button" class="link" data-act="use-author">Use ${esc(s.author)}?</button>` : ""}</dd>
       <dt>File</dt><dd class="mono sm"><button type="button" class="link fopen" data-act="open-file" title="Open in Excel">${esc(s.file)}</button>${FILE_MSG[s.id] ? `<span class="fmsg" role="alert">${esc(FILE_MSG[s.id])}</span>` : ""}</dd>
       <dt>Type</dt><dd>${esc(typeLine(s))}</dd>

@@ -15,7 +15,7 @@ SHELL = (os.path.join('..', 'shell', 'shell.js'), os.path.join('..', 'shell', 'g
 # every file with a keydown handler (the shell's, relative to ui/jobs, bind / for every tab and ? / Esc for the Guide)
 KEYED = ('app.js', 'search.js', 'mates.js', 'select.js', 'review.js') + SHELL
 EST = os.path.join('..', 'estimating', 'estimates')
-EST_KEYED = tuple(os.path.join(EST, n) for n in ('app.js', 'viewer.js', 'parts.js', 'overrides.js')) + SHELL
+EST_KEYED = tuple(os.path.join(EST, n) for n in ('app.js', 'viewer.js', 'parts.js', 'overrides.js', 'jobpick.js')) + SHELL
 # keys bound only to activate a focused click-to-copy / re-roll control, like a button (not a shortcut)
 NOT_SHORTCUTS = {' '}
 SHOWN = {'ArrowLeft': '←', 'ArrowRight': '→', 'ArrowUp': '↑', 'ArrowDown': '↓', 'Escape': 'Esc', '-': '−',

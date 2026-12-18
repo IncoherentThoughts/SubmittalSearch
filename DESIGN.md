@@ -328,6 +328,18 @@ where the estimate turns out wrong. Numbers in brackets (E1…) refer to this in
 - An estimate can be filed under **No job yet**: it shows on the home list by the workbook's project name, else its
   file name, and can be attached to a library job later from its info card.
 - **Delete** (info card, with a confirm) moves the folder to `estimating/trash/`, recoverable by hand.
+- Job picker (2026-12-18): every Job field (a drop row, an info card) is a text box with a dropdown right under it, the
+  box's width and left edge (panel colour, `line2` border, 6px corners, a shadow; job numbers in mono above the name).
+  The library list is fetched once and filtered in the page as you type: every word in the job number or name, any
+  case, the matched text marked; the job number's matches first, then newest. `↑` `↓` move, Enter or a click picks,
+  Tab completes to the highlighted job (else the first), Esc puts the box back. **No matching jobs** when nothing
+  matches; **No job yet** heads the unfiltered list, and an empty box picks it. Leaving the box with text that names no
+  job puts it back, unsaved. A pick saves at once, as before. Replaces the browser's datalist.
+- A linked job opens on the Submittals Jobs tab (`/jobs/#<library id>`, its drawings) from the selected job's name on
+  the home list's right panel, and from **Drawings** beside the job number on the viewer's Estimate card (the number
+  stays click-to-copy).
+- The home list's right panel: the count cell shows only the count (no `jobs · documents` line); with nothing
+  selected nothing follows it (the keys are in the Guide).
 
 **Several documents per job (E13, E18, E19)**
 - A job opens on its **Base** estimate. Base, its revisions and change orders are each viewable on their own.
