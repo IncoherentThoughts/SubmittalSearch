@@ -161,7 +161,11 @@ window.Viewer = (() => {
   function blockHTML(d, b, i, P) {
     const [c, n] = P.blocks[b.id], shut = S.shut.has(b.id);
     const all = `<input type="checkbox" class="all" data-all="${esc(b.id)}"${n && c === n ? " checked" : ""}${n ? "" : " disabled"} aria-label="Check all of ${esc(b.name)}" title="Check all of ${esc(b.name)}">`;
-    const head = `<div class="bh">${all}<button type="button" class="bt" data-act="bfold" data-b="${esc(b.id)}" aria-expanded="${!shut}" title="${shut ? "Expand" : "Collapse"} ${esc(b.name)}"><b>${ov(d, b, "name", esc(val(d, b, "name")))}</b><span class="dot" aria-hidden="true">·</span><span class="u">${ov(d, b, "qty", units(val(d, b, "qty")))}</span></button>
+    // the name: a click folds the block, a double-click renames it in place (#102: Overrides, the block's name override)
+    const nm = val(d, b, "name"), un = `<span class="dot" aria-hidden="true">·</span><span class="u">${ov(d, b, "qty", units(val(d, b, "qty")))}</span>`;
+    const title = Overrides.renaming(b) ? `<span class="bt ren">${Overrides.renInput(d, b)}${un}</span>`
+      : `<button type="button" class="bt" data-act="bfold" data-b="${esc(b.id)}" aria-expanded="${!shut}" title="${shut ? "Expand" : "Collapse"} ${esc(nm)} · double-click the name to rename"><b>${ov(d, b, "name", esc(nm))}</b>${un}</button>`;
+    const head = `<div class="bh">${all}${title}
       ${b.not_priced ? `<span class="epill np" title="Every device in this block is at qty 0: listed, not priced">Not priced</span>` : ""}${blockPills(d, b)}${Overrides.blockMarks(d, b)}<span class="sp"></span>${bar(c, n)}</div>`;
     if (shut) return `<section class="eblk${b.not_priced ? " np" : ""}" id="eb${i}" data-b="${esc(b.id)}">${head}</section>`;
     const T = types(d), pts = b.rows.filter(r => r.pt && visible(d, r)), devs = b.rows.filter(r => !r.pt && visible(d, r));
@@ -206,7 +210,7 @@ window.Viewer = (() => {
     const H = hits(), n = H.length;
     const ctl = `<span class="fc">${n ? `${S.hit + 1 > 0 ? S.hit + 1 + " / " : ""}${n}` : "0"}</span>${ib("prev", "hprev", "Previous hit (Shift+Enter)", n ? "" : "disabled")}${ib("next", "hnext", "Next hit (Enter)", n ? "" : "disabled")}`;
     return `<div class="cell pad efind${folded("find")}" id="efind">${Shell.foldHd("find", "Find", !FOLD.find, ctl)}<div class="fbody">${n ? `<div class="hits">${H.slice(0, 300).map((h, i) =>
-      `<button type="button" class="hit${i === S.hit ? " on" : ""}" data-hit="${i}"><span class="lab ell">${esc(h.label)} · ${esc(h.b.name)}</span><span class="ell">${h.r.pt ? mark(h.r.name) + (h.r.device ? ` <span class="mono sm">${mark(h.r.device)}</span>` : "") : `<span class="muted">device</span> <span class="mono sm">${mark(h.r.name)}</span>`}</span>${h.r.pt && h.r.notes && words().some(w => h.r.notes.toLowerCase().includes(w)) ? `<span class="muted sm ell">${mark(h.r.notes)}</span>` : ""}</button>`).join("")}${n > 300 ? `<p class="muted sm">${n - 300} more: narrow the search.</p>` : ""}</div>` : `<p class="muted sm">Nothing matches in ${JOB && JOB.docs.length > 1 ? "this job's documents" : "this estimate"}.</p>`}</div></div>`;
+      `<button type="button" class="hit${i === S.hit ? " on" : ""}" data-hit="${i}"><span class="lab ell">${esc(h.label)} · ${esc(doc(h.id) ? val(doc(h.id), h.b, "name") : h.b.name)}</span><span class="ell">${h.r.pt ? mark(h.r.name) + (h.r.device ? ` <span class="mono sm">${mark(h.r.device)}</span>` : "") : `<span class="muted">device</span> <span class="mono sm">${mark(h.r.name)}</span>`}</span>${h.r.pt && h.r.notes && words().some(w => h.r.notes.toLowerCase().includes(w)) ? `<span class="muted sm ell">${mark(h.r.notes)}</span>` : ""}</button>`).join("")}${n > 300 ? `<p class="muted sm">${n - 300} more: narrow the search.</p>` : ""}</div>` : `<p class="muted sm">Nothing matches in ${JOB && JOB.docs.length > 1 ? "this job's documents" : "this estimate"}.</p>`}</div></div>`;
   }
   function estHTML(d) {
     const s = d.summary, P = progress(d), jp = jobProg(), many = JOB && JOB.docs.length > 1;
@@ -258,7 +262,7 @@ window.Viewer = (() => {
   // after the <main> is drawn (app.js calls it after a full paint): follow the scroll; go where open() was asked to
   function painted() {
     const st = $("#stg");
-    if (st) st.addEventListener("scroll", track, { passive: true });
+    if (st) { st.addEventListener("scroll", track, { passive: true }); track(); }
     if (S.go && doc(S.id)) { const g = S.go; S.go = null; if (g.row) showRow(g.row); else if (g.block) toBlock(g.block); }
     EstParts.painted();
     Overrides.painted();
@@ -273,6 +277,9 @@ window.Viewer = (() => {
     // a block jumped to (TOC, prev / next) that can't reach the top, because the document ends: it stays current
     if (st.scrollTop < st.scrollHeight - st.clientHeight - 1) S.pin = null;
     else if (S.pin && blockEl(S.pin)) cur = S.pin;
+    // the scrollbar track beside the sticky header takes its colour (a Not priced block's is greyed, viewer.css)
+    const top = $$(".eblk", st).find(el => el.getBoundingClientRect().bottom > st.getBoundingClientRect().top);
+    st.classList.toggle("np", !!top && top.classList.contains("np"));
     if (cur === S.cur) return;
     S.cur = cur;
     const t = $(".stagecell .ch .t"); if (t) t.innerHTML = titleHTML(d, curBlock(d));
@@ -444,7 +451,13 @@ window.Viewer = (() => {
       case "home": A.home(JOB && JOB.key); return true;
       case "toc": toggleToc(); return true;
       case "hide": toggleHide(); return true;
-      case "bfold": { const id = d.b; if (S.shut.has(id)) S.shut.delete(id); else S.shut.add(id); paintBody(); return true; }
+      case "bfold": {   // on the name, the fold waits a moment: a double-click there renames the block instead
+        const id = d.b, go = () => { if (S.shut.has(id)) S.shut.delete(id); else S.shut.add(id); paintBody(); };
+        clearTimeout(S.ft);
+        if (!e.target.closest("b")) { go(); return true; }
+        if (e.detail >= 2) { Overrides.rename(id); return true; }
+        S.ft = setTimeout(go, 240); return true;
+      }
       case "foldall": foldAll(); return true;
       case "bprev": stepBlock(-1); return true;
       case "bnext": stepBlock(1); return true;

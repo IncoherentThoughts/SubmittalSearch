@@ -364,12 +364,19 @@ where the estimate turns out wrong. Numbers in brackets (E1…) refer to this in
   place, through the same override: Enter or leaving saves, Esc cancels, Tab / Shift+Tab save and move to the next /
   previous editable cell. A changed field is marked in the Changed colour once saved.
 - Inserting rows (2026-12-18): a right click on a table row (or the menu key) selects it and opens a small menu, as in
-  Excel: **Insert row above**, **Insert row below**, then Comment…, Revert… (Delete row… on an added row) and Remove /
-  Restore. An inserted row is blank (no name, no values), marked Added, and sits exactly where it was inserted (stored
+  Excel: **Insert row above**, **Insert row below**, then Comment…, Revert (Delete row on an added row) and Remove /
+  Restore. Revert, Delete row and Remove act at once, no confirm (2026-12-18), from the menu and from the row card's
+  buttons alike; only the `R` key still asks first. An inserted row is blank (no name, no values), marked Added, and sits exactly where it was inserted (stored
   as the row it follows, `after`; the end of its list when that row is gone). It is a point row, or a block-device row
   when inserted next to one. Its name cell opens in place to type in; Esc on it while still blank takes it out again.
   The row card's **+ point** / **+ device** links are gone; the block header's **+** still adds a blank point at the
   block's end.
+- Renaming equipment (2026-12-18): double-click a block header's name to edit it in place (Enter or leaving saves, Esc
+  cancels; a single click on the name still folds the block, a moment later), or right-click the header for
+  **Rename**, **Revert name** (when renamed) and **Insert row** (a blank point at the block's end). It is the block's
+  `name` override, the same as the row card's Equipment field; the TOC, the header bar's title and find show the new
+  name. On the header an overridden value is ringed in a lighter step of the Changed blue (cream text), readable on
+  the brown in light and dark.
 - Comments attach to a block or a row, any number each: text, an optional source (document and page or sheet, plain
   text, e.g. where the evidence was found) and a date. A marker on the row; the comments in the right panel; an
   **All comments** list per estimate.
@@ -440,7 +447,7 @@ panels.
   (job name, number, estimator); inside an estimate it finds point names, devices and notes across its documents,
   Enter / Shift+Enter step through the hits.
 - Inside an estimate: `↑` `↓` rows, `Space` check, `E` edit the selected field (the focus in the row card's field of the cell last clicked), `C` comment, `R` revert (with a
-  confirm), `T` TOC, `H` hide checked, `Esc` up. All listed in the Guide.
+  confirm; the Revert button and menu item act at once), `T` TOC, `H` hide checked, `Esc` up. All listed in the Guide.
 
 ## Build order (Q27)
 

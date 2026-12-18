@@ -29,8 +29,18 @@
 .hd .kbd,.band .kbd{color:color-mix(in srgb,var(--cream) 80%,transparent);border-color:color-mix(in srgb,var(--cream) 40%,transparent)}
 
 /* ---------- the stacked document: a sticky block header, then its table ---------- */
-.eblk{margin-bottom:6px}
-.bh{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:10px;padding:9px 14px 9px 12px;min-height:42px;background:var(--head);color:var(--cream)}
+/* The header runs flush to the stage cell's edge: it is the scroller's visible width (100cqw, #stg being a size
+   container, less its 9px scrollbar, shell.css .scroll) and sticks left as well as top, so a table wider than the stage
+   scrolls under it. The scrollbar track beside it is painted the header's colour (the top --bhh of the track is always
+   a sticky header; a Not priced one's greyed, #stg.np from viewer.js › track), and the scrollbars' corner is the
+   panel's, not the browser's white. */
+#stg{container-type:inline-size;--bhh:44px;display:grid;grid-template-columns:minmax(min-content,1fr);align-content:start}   /* every block as wide as the widest table */
+#stg::-webkit-scrollbar-track{background:linear-gradient(var(--head) 0 var(--bhh),transparent var(--bhh))}
+#stg.np::-webkit-scrollbar-track{background:linear-gradient(color-mix(in srgb,var(--head) 55%,var(--ink3)) 0 var(--bhh),transparent var(--bhh))}
+#stg::-webkit-scrollbar-track:horizontal{background:transparent}
+#stg::-webkit-scrollbar-corner{background:transparent}
+.eblk{margin-bottom:6px;min-width:0}
+.bh{position:sticky;top:0;left:0;z-index:3;box-sizing:border-box;width:calc(100cqw - 9px);display:flex;align-items:center;gap:10px;padding:0 14px 0 12px;height:var(--bhh);background:var(--head);color:var(--cream)}
 .bh .bt{display:inline-flex;align-items:baseline;gap:7px;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .bh .bt b{font-weight:650}
 .bh .u,.bh .dot{font-size:13px;color:color-mix(in srgb,var(--cream) 72%,transparent)}
@@ -47,7 +57,7 @@
 
 .et{width:100%;border-collapse:collapse;font-size:13.5px}
 .et th{font:500 10.5px/1 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--ink3);text-align:left;padding:8px;
-  border-bottom:1px solid var(--line2);white-space:nowrap;position:sticky;top:42px;z-index:2;background:var(--panel)}
+  border-bottom:1px solid var(--line2);white-space:nowrap;position:sticky;top:var(--bhh);z-index:2;background:var(--panel)}
 /* the block's I/O totals in the column titles; zero totals faint */
 .et th .ct{display:inline-block;margin-left:5px;font:600 12px var(--mono);letter-spacing:0;color:var(--ink);text-transform:none}
 .et th .ct.z{color:var(--ink3);font-weight:400}

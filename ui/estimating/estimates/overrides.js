@@ -9,10 +9,10 @@
  * Shown: an overridden value in the Changed colour (--changed), the estimate's value on hover, its cell ringed (CSS);
  *   Added / Removed pills (a removed row stays, struck through); a comment marker with the count. The ROW card lists
  *   estimate vs override with Revert per field, then the row's fields, editable at once (no Override step: Enter or
- *   leaving a field saves it, Esc puts it back), then Comment (C), Revert (R, asks first), Remove / Restore. A right click
+ *   leaving a field saves it, Esc puts it back), then Comment (C), Revert (at once; the R key asks first), Remove / Restore (at once). A right click
  *   on a table row (or the menu key) selects it and opens its menu (/shell/menu.js): Insert row above / below (a blank
  *   row of the same kind, point or block device, right there, its name cell open to type in; Esc on it untouched deletes
- *   it), Comment, Revert…, Remove / Restore (Delete row for an added one). The Comments cell (panel colour) lists the row's and its block's comments; the ESTIMATE card has All
+ *   it), Comment, Revert, Remove / Restore (Delete row for an added one), each at once, no confirm. The Comments cell (panel colour) lists the row's and its block's comments; the ESTIMATE card has All
  *   comments. Double-click a table cell to edit it in place (Enter or leaving saves, Esc cancels, Tab / Shift+Tab save
  *   and move to the next / previous editable cell); E puts the focus in the ROW card's field of the cell last clicked.
  * API: /api/estimating/estimates/<id>/overrides and …/comments[/<cid>] (estimating/routes.py), same-origin JSON.
@@ -33,7 +33,8 @@ window.Overrides = (() => {
   // form: the comment form {kind: "comment", target (row id), vals {key: text}, focus, cid, on}
   // edit: the ROW card's fields {row id, vals {key: text typed, not saved yet}}; fresh: an added row not yet edited (Esc
   //   deletes it); cell: the table cell edited in place {row id, k, v typed, c caret}; keep: the focus across a repaint
-  const F = { form: null, confirm: null, err: "", field: null, edit: null, fresh: null, cell: null, keep: null, painting: false };
+  // ren: a block header's name edited in place {b block id, v typed, c caret}
+  const F = { form: null, confirm: null, err: "", field: null, edit: null, fresh: null, cell: null, ren: null, keep: null, painting: false };
 
   /* ---------------- reading the state ---------------- */
   function ov(d) {
@@ -244,6 +245,8 @@ window.Overrides = (() => {
     const y = $("[data-act=ov-yes]"); if (y) y.focus();
     return true;
   }
+  // Revert / Delete row clicked (the ROW card's button, the row's menu): at once, no confirm (the R key still asks)
+  function revertNow(r) { F.form = null; F.confirm = null; F.fresh = null; run(V.id(), "PUT", "overrides", { target: r.id, revert: "all" }); }
   function close() { F.form = null; F.confirm = null; F.err = ""; V.paint(); }
   const same = (a, b) => { const s = v => (v === null || v === undefined ? "" : String(v).trim()); return s(a) === s(b) || (s(a) !== "" && s(b) !== "" && +s(a) === +s(b)); };
   // one field of a row or its block -> saved when it differs from the value shown (the server clears an override that
@@ -296,13 +299,13 @@ window.Overrides = (() => {
       { act: "below", label: "Insert row below", title: `A blank ${r.pt ? "point" : "block device"} row below this one` },
       "-",
       { act: "cmt", label: "Comment…", title: "Comment (C)" },
-      { act: "revert", label: r.added ? "Delete row…" : "Revert…", disabled: !mine, title: `${r.added ? "Delete this added row" : "Revert every change"} (R)` },
+      { act: "revert", label: r.added ? "Delete row" : "Revert", disabled: !mine, title: `${r.added ? "Delete this added row" : "Revert every change"} (R)` },
       ...(r.added ? [] : [{ act: r.removed ? "restore" : "remove", label: r.removed ? "Restore" : "Remove", title: r.removed ? "Take the Removed mark off" : "Keep the row, struck through, out of progress" }]),
     ], act => {
       const eid = V.id(); if (V.sel() !== r.id) return;
       if (act === "above" || act === "below") return addRow(r.b.id, null, { [act === "above" ? "before" : "after"]: r.id });
       if (act === "cmt") return comment();
-      if (act === "revert") return askRevert();
+      if (act === "revert") return revertNow(r);
       run(eid, "PUT", "overrides", { target: r.id, removed: act === "remove" });
     });
   }
@@ -334,6 +337,8 @@ window.Overrides = (() => {
     F.keep = null;
     if (a && a.classList && a.classList.contains("cin")) F.keep = { cell: true, c: caret(a) };
     else if (a && a.dataset && a.dataset.ovk && a.closest(".ovf")) F.keep = { key: a.dataset.ovk, sel: a.closest(".oed") ? ".oed" : ".ocm", c: caret(a) };
+    const n = $(".bh .bin");
+    if (n && F.ren && n.dataset.b === F.ren.b) { F.ren.v = n.value; if (a === n) F.keep = { ren: true, c: caret(n) }; }
     const i = $(".et .cin");
     if (i && F.cell && i.dataset.r === F.cell.row && i.dataset.k === F.cell.k) F.cell.v = i.value;
   }
@@ -346,7 +351,8 @@ window.Overrides = (() => {
     if (F.cell && F.cell.row !== sel) F.cell = null;
     if (F.confirm && !String(F.confirm).startsWith("c:") && F.confirm !== sel) F.confirm = null;
     const k = F.keep; F.keep = null;
-    if (F.cell) openCell(k && k.cell ? k.c : null);
+    if (F.ren) openRen(k && k.ren ? k.c : null);
+    else if (F.cell) openCell(k && k.cell ? k.c : null);
     else if (k && k.key) {
       const el = [...document.querySelectorAll(`${k.sel} [data-ovk]`)].find(i => i.dataset.ovk === k.key);
       if (el) { el.focus(); if (k.c && k.c[0] != null) try { el.setSelectionRange(k.c[0], k.c[1]); } catch (_) { /* a date field */ } }
@@ -419,6 +425,60 @@ window.Overrides = (() => {
     V.paint();
   }
 
+  /* ---------------- a block header's name, renamed in place (double-click it, or its menu's Rename) ---------------- */
+  // the equipment name is the block's `name` field, the same override as the ROW card's Equipment field
+  const renaming = b => !!(F.ren && F.ren.b === b.id);
+  // the header's name as an input (viewer.js › blockHTML draws it outside the fold button while renaming)
+  function renInput(d, b) {
+    const v = "v" in F.ren ? F.ren.v : val(d, b, "name");
+    return `<input class="bin" data-b="${esc(b.id)}" value="${esc(v ?? "")}" size="${Math.max(8, String(v ?? "").length + 2)}" aria-label="Equipment name" title="${esc(`Estimate: ${shown(b.name)} · Enter saves, Esc cancels`)}" autocomplete="off" spellcheck="false">`;
+  }
+  function rename(bid) {
+    const d = V.doc(V.id()); if (!d || !d.parsed.blocks.some(b => b.id === bid)) return;
+    F.ren = { b: bid, fresh: true }; F.cell = null;
+    V.paint();
+  }
+  function openRen(c) {
+    const R = F.ren, i = [...document.querySelectorAll(".bh .bin")].find(x => x.dataset.b === R.b);
+    if (!i) { F.ren = null; return; }
+    const fresh = R.fresh; R.fresh = false;
+    const go = again => { if (!i.isConnected || (again && (document.activeElement === i || F.ren !== R))) return; i.focus(); if (fresh) i.select(); else if (c && c[0] != null) i.setSelectionRange(c[0], c[1]); };
+    go(false); if (fresh) setTimeout(() => go(true), 0);
+  }
+  // Enter or leaving it: saved when it differs from the name shown (the estimate's name again clears the override; a
+  // blank name is not taken)
+  function commitRen() {
+    const R = F.ren; if (!R) return;
+    const i = [...document.querySelectorAll(".bh .bin")].find(x => x.dataset.b === R.b), v = i ? i.value : R.v;
+    F.ren = null;
+    const d = V.doc(V.id()), b = d && d.parsed.blocks.find(x => x.id === R.b);
+    whenUp(V.paint);
+    if (!b || v == null || !String(v).trim() || same(v, val(d, b, "name"))) return;
+    run(V.id(), "PUT", "overrides", { target: b.id, set: { name: String(v).trim() } });
+  }
+  function cancelRen() { F.ren = null; V.paint(); }
+  // the right-click menu of a block header
+  function blockMenu(e, b) {
+    const d = V.doc(V.id());
+    Menu.open(e, [
+      { act: "ren", label: "Rename", title: "Rename this equipment (or double-click its name)" },
+      ...(changed(d, b, "name") ? [{ act: "rv", label: "Revert name", title: `Back to the estimate's name: ${shown(b.name)}` }] : []),
+      "-",
+      { act: "add", label: "Insert row", title: "A blank point row at the end of this block" },
+    ], act => {
+      if (act === "ren") return rename(b.id);
+      if (act === "rv") return run(V.id(), "PUT", "overrides", { target: b.id, revert: ["name"] });
+      if (act === "add") return addRow(b.id, "point");
+    });
+  }
+  document.addEventListener("contextmenu", e => {
+    const h = V && V.id() && e.target.closest && e.target.closest(".eblk > .bh"); if (!h || e.target.closest(".bin")) return;
+    const d = V.doc(V.id()), b = d && d.parsed.blocks.find(x => x.id === h.parentElement.dataset.b); if (!b) return;
+    e.preventDefault();
+    const at = !e.clientX && !e.clientY ? (r => ({ x: r.left + 40, y: r.bottom }))(h.getBoundingClientRect()) : e;
+    blockMenu(at, b);
+  });
+
   /* ---------------- events (the viewer routes them here first) ---------------- */
   function click(e) {
     if (e.target.closest(".et .cin")) return true;            // a click inside the cell being edited
@@ -435,7 +495,7 @@ window.Overrides = (() => {
     e.preventDefault();
     switch (a) {
       case "ov-cmt": comment(); break;
-      case "ov-revert": askRevert(); break;
+      case "ov-revert": { const [, r] = selRow(); if (r) revertNow(r); break; }
       case "ov-yes": { const [, r] = selRow(); F.confirm = null; if (r) run(eid, "PUT", "overrides", { target: r.id, revert: "all" }); break; }
       case "ov-no": F.confirm = null; V.paint(); break;
       case "ov-rv": run(eid, "PUT", "overrides", { target: t.dataset.t, revert: [t.dataset.f] }); break;
@@ -469,6 +529,11 @@ window.Overrides = (() => {
       else if (e.key === "Tab") { e.preventDefault(); commitCell(e.shiftKey ? -1 : 1); }
       return;
     }
+    if (el.matches(".bh .bin")) {
+      if (e.key === "Enter") { e.preventDefault(); commitRen(); }
+      else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancelRen(); }
+      return;
+    }
     if (el.matches(".oed [data-ovk]")) {
       if (e.key === "Enter") { e.preventDefault(); commitField(el); }
       else if (e.key === "Escape") { e.preventDefault(); escField(el); }
@@ -484,10 +549,12 @@ window.Overrides = (() => {
     const el = e.target;
     if (el.matches && el.matches(".et .cin") && F.cell && el.dataset.r === F.cell.row && el.dataset.k === F.cell.k) commitCell(0);
     else if (el.matches && el.matches(".oed [data-ovk]") && el.isConnected) commitField(el);
+    else if (el.matches && el.matches(".bh .bin") && F.ren && el.dataset.b === F.ren.b) commitRen();
   });
   document.addEventListener("input", e => {
     const el = e.target;
     if (el.matches(".et .cin")) { if (F.cell) F.cell.v = el.value; return; }
+    if (el.matches(".bh .bin")) { if (F.ren) F.ren.v = el.value; return; }
     const k = el.dataset && el.dataset.ovk; if (!k) return;
     if (el.closest(".oed")) { const id = V.sel(); if (!F.edit || F.edit.row !== id) F.edit = { row: id, vals: {} }; F.edit.vals[k] = el.value; F.fresh = null; }
     else if (F.form) F.form.vals[k] = el.value;
@@ -496,7 +563,7 @@ window.Overrides = (() => {
 
   return {
     init(ctx) { V = ctx; }, val, wrap, rowCls, marks, blockMarks, rows, removed, rowActs, comments: commentsCell, allComments,
-    edit, comment, askRevert, key, click, before, painted, set, revert,
-    reset() { F.form = null; F.confirm = null; F.err = ""; F.field = null; F.edit = null; F.fresh = null; F.cell = null; F.keep = null; },
+    edit, comment, askRevert, key, click, before, painted, set, revert, renaming, renInput, rename,
+    reset() { F.form = null; F.confirm = null; F.err = ""; F.field = null; F.edit = null; F.fresh = null; F.cell = null; F.ren = null; F.keep = null; },
   };
 })();
