@@ -137,6 +137,8 @@ layouts, A Fetch / B Column / C Banner, plus a palette tweak panel). Layout A wo
   shape catalog, tags, synonym queue and build report.
 
 **Page background (decided 2026-12-17, same prototype)**: a dot grid under the whole Jobs page, behind everything.
+- Shared from the shell (`ui/shell/dots.js`, `dots.css`): the Estimates tab (home list and viewer) has it too; only the
+  Jobs list drives the parallax, so elsewhere the grid stays put.
 - Dots every 22px, drawn on a canvas. At rest: cream at 15% on dark, ink at 16% on light.
 - Pointer light: dots within 150px of the pointer brighten softly (to 38% dark / 32% light), only over empty page:
   never over a job card, a list row, a panel, a control or the sheet.

@@ -1,4 +1,6 @@
-/* Jobs page background (DESIGN.md › UI › Page background): a dot grid behind everything, drawn on one fixed canvas.
+/* Page background (DESIGN.md › UI › Page background), shared by the Jobs and Estimates tabs: a dot grid behind
+ * everything, drawn on one fixed canvas. Surfaces are the shell's cells (.cell) plus the Jobs cards and list; the Jobs
+ * list (#jobs, a see-through cell) is the only scroller that drives the parallax, so on other pages the grid stays put.
  *   pointer light   dots near the pointer brighten softly, only over empty page (never over a card, row, panel, control)
  *   cable trace     now and then a short run of dots lights along a row or column, turns once or twice, and fades
  *   depth           the grid scrolls at a third of the job list's speed (parallax); every surface with a fill hides the
@@ -9,8 +11,8 @@
  */
 (() => {
   const STEP = 22, R = 150, NB = 48, PAR = 1 / 3, HALO = 34;      // dot spacing, light radius, alpha buckets, parallax, edge shade (CSS px)
-  const SOLID = ".jcard,.jrow,.jlist,.cell:not(.jobsgrid),a,button,input,select,label,.pill,.sv-stage";
-  const OCC = ".jcard,.jlist,.cell:not(.jobsgrid):not(.top>.cell),.top .sbox";
+  const SOLID = ".jcard,.jrow,.jlist,.cell:not(.jobsgrid),a,button,input,select,label,.pill,.sv-stage,.dropzone";
+  const OCC = ".jcard,.jlist,.cell:not(.jobsgrid):not(.top>.cell),.top .sbox,.dropzone";
   const TICK = .055, LIFE = .9, GLOW = .9;                       // trace step and trail life, edge glow life (s)
 
   const cv = document.createElement("canvas");
