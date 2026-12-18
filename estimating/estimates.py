@@ -6,6 +6,8 @@ Storage, all under <data_dir>/estimating/ (never anywhere else):
   estimates/<id>/parsed.json        estimating.workbook.parse() of it
   estimates/<id>/state.json         {id, file, ext, size, uploaded, job, type, of, estimator, checks, overrides, comments}
   trash/<id>-<stamp>/               a deleted estimate's folder, moved whole (recoverable by hand)
+Opening a workbook in Excel (Store.open_copy) never opens source.xlsx|xlsm itself: it copies it, read-only and under
+the name it was uploaded with, to <temp>/SubmittalSearch-estimates/<id>/, so Excel can't save over the stored copy.
 Ids are made here (16 hex digits), never taken from a client; every path goes through web.inside().
 
 state.json
@@ -38,7 +40,7 @@ Rules kept here (tested in tests/test_estimates_api.py)
                  progress counts the newest of Base and its revisions once, plus its change orders (revisions.current)
   for_job        a job's estimator and Base link for the Jobs panel, by library id or job number (E17)
 """
-import datetime, io, json, os, re, secrets, shutil, threading, time
+import datetime, io, json, os, re, secrets, shutil, stat, tempfile, threading, time
 from email.parser import BytesParser
 from email.policy import HTTP
 
@@ -536,6 +538,35 @@ class Store:
         state = dict(st, **{k: sh[k] for k in revisions.SHARED})
         return dict(summary=self.summary(eid, st), state=state, parsed=p, shared=sh['id'], diff=self.compare(st),
                     progress=progress(overrides.apply(p, sh['overrides']), sh['checks']))
+
+    def open_copy(self, eid):
+        """The path of a read-only copy of one estimate's uploaded workbook, named as it was uploaded, for the OS to open
+        (routes.py: POST .../<id>/open). The stored source is never handed out, so Excel can't write to it. When the
+        copy is already there and open (Excel locks it), that one is used as it is."""
+        st = self.state(eid)
+        if st is None:
+            raise Refused(404, 'not-found', 'No such estimate.')
+        ext = st.get('ext') if st.get('ext') in EXTS else None
+        src = os.path.join(self.folder(eid), 'source' + ext) if ext else None
+        if not src or not os.path.isfile(src):
+            raise Refused(404, 'no-file', 'The workbook file is missing from this estimate.')
+        name = safe_name(st.get('file')) or 'estimate'
+        if os.path.splitext(name)[1].lower() != ext:
+            name += ext
+        d = os.path.join(tempfile.gettempdir(), 'SubmittalSearch-estimates', eid)
+        dest = inside(d, name)
+        if not dest:
+            raise Refused(500, 'path', 'Copy path refused.')
+        os.makedirs(d, exist_ok=True)
+        try:
+            if os.path.exists(dest):
+                os.chmod(dest, stat.S_IREAD | stat.S_IWRITE)
+            shutil.copyfile(src, dest)
+            os.chmod(dest, stat.S_IREAD)
+        except OSError:
+            if not os.path.isfile(dest):
+                raise Refused(500, 'copy-failed', 'Could not copy the workbook to open it.') from None
+        return dest
 
     def check(self, eid, body):
         """Check or uncheck rows of one estimate: body {checks: {row id: true | false}}. Only rows its workbook has;

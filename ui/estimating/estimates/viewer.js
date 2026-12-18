@@ -212,7 +212,7 @@ window.Viewer = (() => {
     return `<div class="cell hd pad${folded("est")}" id="estcard">${Shell.foldHd("est", "Estimate", !FOLD.est)}<h2 class="dname">${esc(name)}</h2><dl class="kv">
       ${s.job ? `<dt>Job no.</dt><dd>${s.job.number ? cp(s.job.number) : `<span class="muted">none</span>`}</dd>` : `<dt>Job</dt><dd>No job yet</dd>`}
       <dt>Estimator</dt><dd><input class="fld" data-ef="estimator" value="${esc(s.estimator)}" placeholder="${s.author ? esc(s.author) + "?" : "Not set"}" aria-label="Estimator">${!s.estimator && s.author ? `<button type="button" class="link" data-act="use-author">Use ${esc(s.author)}?</button>` : ""}</dd>
-      <dt>File</dt><dd class="mono sm">${esc(s.file)}</dd>
+      <dt>File</dt><dd class="mono sm"><button type="button" class="link fopen" data-act="open-file" title="Open in Excel">${esc(s.file)}</button>${FILE_MSG[s.id] ? `<span class="fmsg" role="alert">${esc(FILE_MSG[s.id])}</span>` : ""}</dd>
       <dt>Type</dt><dd>${esc(typeLine(s))}</dd>
       <dt>Template</dt><dd>${s.template === "old" ? "old (.xlsm)" : "2026"}</dd>
       <span class="sep"></span>
@@ -334,6 +334,19 @@ window.Viewer = (() => {
     } catch (e) { S.err = `Not saved: ${e.message || e}`; }
     if (doc(S.id) === d) paintBody();
   }
+  // the FILE row opens the workbook in Excel: the server opens a read-only copy of the stored upload (routes.py › open)
+  const FILE_MSG = {};
+  async function openFile() {
+    const d = doc(S.id); if (!d) return;
+    const id = d.summary.id;
+    try {
+      const res = await fetch(`${API}/${id}/open`, { method: "POST" });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(out.message || `Error ${res.status}`);
+      delete FILE_MSG[id];
+    } catch (e) { FILE_MSG[id] = `Not opened: ${e.message || e}`; }
+    if (doc(S.id) === d) paintBody();
+  }
   function toggleRow(id) { const d = doc(S.id); if (d && d.rows.has(id) && !d.rows.get(id).removed) setChecks([id], !checked(d, id)); }
   function toggleBlock(bid) {
     const d = doc(S.id), b = d && d.parsed.blocks.find(x => x.id === bid), L = b ? live(b) : []; if (!L.length) return;
@@ -439,6 +452,7 @@ window.Viewer = (() => {
       case "fold": fold(t); return true;
       case "hprev": stepHit(-1); return true;
       case "hnext": stepHit(1); return true;
+      case "open-file": openFile(); return true;
       case "use-author": { const x = doc(S.id); if (x) setEstimator(x.summary.author); return true; }
     }
     if (t.matches("tr[data-r]")) { if (!e.target.closest("[data-copy],a,button")) select(d.r); return true; }
