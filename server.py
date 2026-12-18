@@ -29,7 +29,7 @@ from engine import parts_search  # noqa: E402
 from submittals import routes as submittals  # noqa: E402
 from estimating import routes as estimating  # noqa: E402
 
-SECTIONS = (submittals, estimating)               # each: mount, file, get, post, put (see submittals/routes.py)
+SECTIONS = (submittals, estimating)               # each: mount, file, get, post, put, delete (see submittals/routes.py)
 mimetypes.add_type('text/javascript', '.js')
 mimetypes.add_type('image/svg+xml', '.svg')
 mimetypes.add_type('image/webp', '.webp')
@@ -196,6 +196,15 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         for s in SECTIONS:
             if s.put(self, CFG, path):
+                return
+        return self.send_error(404)
+
+    def do_DELETE(self):
+        if not self.host_ok() or not self.origin_ok():
+            return self.send_error(403)
+        path = urlsplit(self.path).path
+        for s in SECTIONS:
+            if s.delete(self, CFG, path):
                 return
         return self.send_error(404)
 

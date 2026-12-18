@@ -162,6 +162,10 @@ def put(h, cfg, path):
     return True
 
 
+def delete(h, cfg, path):
+    return False                                   # nothing in Submittals is deleted over HTTP
+
+
 def put_json(h, cfg, path):
     if not (h.headers.get('Content-Type') or '').startswith('application/json'):
         return h.send_error(415)

@@ -25,7 +25,7 @@ class Layout(unittest.TestCase):
     def test_sections_are_mounted(self):
         self.assertEqual(server.SECTIONS, (submittals, estimating))
         for s in server.SECTIONS:
-            for hook in ('mount', 'file', 'get', 'post', 'put'):
+            for hook in ('mount', 'file', 'get', 'post', 'put', 'delete'):
                 self.assertTrue(callable(getattr(s, hook)), (s.__name__, hook))
 
     def test_api_modules_moved_into_submittals(self):

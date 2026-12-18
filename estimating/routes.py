@@ -5,19 +5,30 @@ Pages and files
   /estimating, /estimating/   redirect to /estimating/estimates/ (the section's one tab)
   /estimating/<tab>/          ui/estimating/<tab>/index.html
   /estimating/<file>          ui/estimating/... (each tab's scripts and styles)
-APIs
-  /api/estimating/status      {"section": "estimating"}; makes <data_dir>/estimating/ on first use
-  /api/estimating/...         anything else: 404 (the Estimates tab's APIs come later)
+APIs (JSON; writes are same-origin only, as everywhere: server.py checks Host and Origin first)
+  GET    /api/estimating/status           {"section": "estimating"}; makes <data_dir>/estimating/ on first use
+  GET    /api/estimating/library          the job library for the job pickers: [{id, number, name, first_issued}]
+  GET    /api/estimating/estimates        the home list: [{key, job, name, number, estimator, newest, docs, rows, checked}]
+  POST   /api/estimating/estimates/preview  multipart `file`: what the drop zone's row prefills (nothing is stored)
+  POST   /api/estimating/estimates        multipart `file` + optional `job`, `type`, `of`, `estimator`: add one (201)
+  GET    /api/estimating/estimates/<id>   {summary, state, parsed}
+  PUT    /api/estimating/estimates/<id>   JSON {job?, type?, of?, estimator?}
+  DELETE /api/estimating/estimates/<id>   move it to <data_dir>/estimating/trash/
+  /api/estimating/...                     anything else: 404
+Storage and rules: estimating/estimates.py. Errors are {ok: false, error: code, message} with a 4xx status.
 
-Hooks as in submittals/routes.py: get / post / put take the request handler and return True when the path is this
-section's; file() returns a local path or None.
+Hooks as in submittals/routes.py: get / post / put / delete take the request handler and return True when the path is
+this section's; file() returns a local path or None.
 """
-import os
+import json, os
 
 from web import UI, inside
+from . import estimates
 
 HOME = '/estimating/estimates/'
 API = '/api/estimating/'
+EST = API + 'estimates'
+STORES = {}           # data_dir -> estimates.Store
 
 
 def mount(cfg, config_path):
@@ -31,6 +42,13 @@ def store(cfg):
     return d
 
 
+def estimates_store(cfg):
+    s = STORES.get(cfg['data_dir'])
+    if s is None:
+        s = STORES[cfg['data_dir']] = estimates.Store(cfg['data_dir'])
+    return s
+
+
 def file(cfg, path):
     if not path.startswith('/estimating/'):
         return None
@@ -40,26 +58,99 @@ def file(cfg, path):
     return inside(os.path.join(UI, 'estimating'), rel)
 
 
+def _one_id(path):
+    """The <id> of /api/estimating/estimates/<id>, else None (the id itself is checked by the store)."""
+    if path.startswith(EST + '/'):
+        rest = path[len(EST) + 1:]
+        if rest and '/' not in rest:
+            return rest
+    return None
+
+
+def _refused(h, e):
+    return h.send_json({'ok': False, 'error': e.code, 'message': e.msg}, e.status)
+
+
+def _body(h, limit):
+    n = int(h.headers.get('Content-Length') or 0)
+    if n <= 0:
+        raise estimates.Refused(400, 'bad-request', 'Nothing was sent.')
+    if n > limit:
+        raise estimates.Refused(413, 'too-large', 'The file is over %d MB.' % (estimates.MAX_BYTES // (1024 * 1024)))
+    return h.rfile.read(n)
+
+
 def get(h, cfg, path, query, head):
     if path in ('/estimating', '/estimating/'):
         return h.redirect(HOME) or True
-    if path == API.rstrip('/') or path.startswith(API):
-        store(cfg)
+    if not (path == API.rstrip('/') or path.startswith(API)):
+        return False
+    store(cfg)
+    s = estimates_store(cfg)
+    try:
         if path == API + 'status':
             return h.send_json({'section': 'estimating'}) or True
-        return h.send_error(404) or True
-    return False
+        if path == API + 'library':
+            return h.send_json(s.library.jobs()) or True
+        if path == EST:
+            return h.send_json(s.home()) or True
+        eid = _one_id(path)
+        if eid is not None:
+            return h.send_json(s.one(eid)) or True
+    except estimates.Refused as e:
+        return _refused(h, e) or True
+    return h.send_error(404) or True
 
 
 def post(h, cfg, path, query):
-    if path.startswith(API):
-        store(cfg)
+    if not path.startswith(API):
+        return False
+    store(cfg)
+    if path not in (EST, EST + '/preview'):
         return h.send_error(404) or True
-    return False
+    s = estimates_store(cfg)
+    try:
+        fields, files = estimates.parse_multipart(h.headers.get('Content-Type'), _body(h, estimates.MAX_BYTES + 64 * 1024))
+        up = [f for f in files if f[0] == 'file']
+        if len(up) != 1:
+            raise estimates.Refused(400, 'no-file', 'Send one file in the `file` field.')
+        _, name, data = up[0]
+        if path == EST + '/preview':
+            return h.send_json(s.preview(name, data)) or True
+        out = s.add(name, data, job_id=fields.get('job') or None, typ=fields.get('type') or None,
+                    of=fields.get('of') or None, estimator=fields.get('estimator'))
+        return h.send_json(out, 201) or True
+    except estimates.Refused as e:
+        return _refused(h, e) or True
 
 
 def put(h, cfg, path):
-    if path.startswith(API):
-        store(cfg)
+    if not path.startswith(API):
+        return False
+    store(cfg)
+    eid = _one_id(path)
+    if eid is None:
         return h.send_error(404) or True
-    return False
+    try:
+        if not (h.headers.get('Content-Type') or '').startswith('application/json'):
+            raise estimates.Refused(415, 'not-json', 'Send JSON.')
+        try:
+            body = json.loads(_body(h, 64 * 1024))
+        except (ValueError, UnicodeDecodeError):
+            raise estimates.Refused(400, 'bad-request', 'Not JSON.') from None
+        return h.send_json(estimates_store(cfg).update(eid, body)) or True
+    except estimates.Refused as e:
+        return _refused(h, e) or True
+
+
+def delete(h, cfg, path):
+    if not path.startswith(API):
+        return False
+    store(cfg)
+    eid = _one_id(path)
+    if eid is None:
+        return h.send_error(404) or True
+    try:
+        return h.send_json(estimates_store(cfg).delete(eid)) or True
+    except estimates.Refused as e:
+        return _refused(h, e) or True
