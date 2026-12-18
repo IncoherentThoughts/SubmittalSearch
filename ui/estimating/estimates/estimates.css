@@ -33,14 +33,20 @@
 .dchip.r{background:var(--mate);color:var(--cream)}
 .dchip.co{background:var(--band);color:var(--cream)}
 
-/* progress: checked rows of priced blocks; the bar is the Selection colour (--blue in dark mode), cream on header- and
-   band-coloured cells (DESIGN.md › Estimating › Layout). The viewer uses the same bar. */
+/* progress: checked rows of priced blocks, the bar coloured by completion (DESIGN.md › Estimating › Layout). The viewer
+   uses the same bar. */
 .pr{display:flex;align-items:center;gap:8px;min-width:0}
 .prog{flex:1;height:6px;border-radius:6px;background:var(--line);overflow:hidden;min-width:40px}
-.prog i{display:block;height:100%;background:var(--select)}
-:root.dark .prog i{background:var(--blue)}
+/* the fill by completion (data-l, set by Viewer.level): 0 grey (the track only), up to a third red, up to two thirds
+   yellow, then green, every row checked the Selection blue. A brighter set on header- and band-coloured cells. */
+.prog{--pg-lo:#b34a3c;--pg-mid:#c2962c;--pg-hi:#6c8f3c;--pg-done:var(--select)}
+:root.dark .prog{--pg-lo:#d8705c;--pg-mid:#d6b052;--pg-hi:#9cba64;--pg-done:var(--blue)}
+.hd .prog,.band .prog,.bh .prog{--pg-lo:#f08a76;--pg-mid:#f0c766;--pg-hi:#b4d47a;--pg-done:#a9cbe8}
+.prog i{display:block;height:100%;background:var(--pg-done)}
+.prog[data-l=lo] i{background:var(--pg-lo)}
+.prog[data-l=mid] i{background:var(--pg-mid)}
+.prog[data-l=hi] i{background:var(--pg-hi)}
 .hd .prog,.band .prog{background:color-mix(in srgb,var(--cream) 22%,transparent)}
-:root .hd .prog i,:root .band .prog i{background:var(--cream)}
 .pc{font:11.5px var(--mono);color:var(--ink3);width:34px;text-align:right;white-space:nowrap}
 .hd .pc,.band .pc{color:color-mix(in srgb,var(--cream) 80%,transparent)}
 

@@ -4,7 +4,7 @@
  *   state.overrides  {fields: {target: {field: value}}, added: [{id, block, kind, at, <field>…}], removed: {row id: at}}
  *   state.comments   [{id, target, text, source, date, at}]       a target is a block id or a row id
  *   fields           block: name, qty   point: name, io.<type>, notes, device, device_qty   device row: name, qty
- * Shown: an overridden value in the Changed colour (--changed), the estimate's value on hover; a mark at the row's edge;
+ * Shown: an overridden value in the Changed colour (--changed), the estimate's value on hover, its cell ringed (CSS);
  *   Added / Removed pills (a removed row stays, struck through); a comment marker with the count. The ROW card lists
  *   estimate vs override with Revert per field, then the row's fields, editable at once (no Override step: Enter or
  *   leaving a field saves it, Esc puts it back), then Comment (C), Revert (R, asks first), Remove / Restore, Add point /

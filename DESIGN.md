@@ -175,14 +175,14 @@ layouts, A Fetch / B Column / C Banner, plus a palette tweak panel). Layout A wo
 | Panels | `#fefbf9` | `#342e29` | cells; text `#1f1d1e` / `#f0e8da` |
 | Accent | `#ad5130` | `#b85a36` | active tab, hit counts |
 | Card label | `#7d4c1f` | `#7d4c1f` | filled name area of job cards |
-| Headers | `#7d4c1f` | `#7d4c1f` | header cells |
+| Headers | `#5e4434` | `#5e4434` | header cells: Jobs details, the ESTIMATE card, estimate block headers (2026-12-18: a deeper, less orange brown than the card label) |
 | Bands | `#ad5130` | `#b85a36` | highlight cells |
 | Mate | `#3e778e` | `#3d6888` | mate bar, mate highlight on the sheet |
 | Selection | `#2f5f86` | `#4f80a8` | selected shapes, the selection bar (#66; the Steel blue pair, the darker one in dark mode so it shows on the sheet's paper) |
-| Changed | `#b273ac` | `#cf94c9` | overridden estimate values and their row's edge mark (E14, #102); text on it `#1c1714` |
+| Changed | `#3e778e` | `#3d6888` | overridden estimate values: the ring round a changed cell or field, chips on coloured cells (E14, #102). The Mate blue since 2026-12-18 (was mauve, which clashed with the band); as text and lines on the dark panel a lighter step, `#7fa6c4` |
 | Parts 1–5 | `#c47455` `#8b933e` `#0fa196` `#618dce` `#b273ac` | `#e19678` `#aab266` `#54bfb4` `#83adea` `#cf94c9` | search part chips and hit boxes |
 
-  Text on the accent, card label, header, band and mate colours is cream `#f7efe3`; on part colours `#1c1714`.
+  Text on the accent, card label, header, band, mate and changed colours is cream `#f7efe3`; on part colours `#1c1714`.
 - Thumbnails: light mode shows them dark (dark-theme panel colour, linework inverted to light); dark mode shows them
   on light paper, dimmed. Full sheets in dark mode are dimmed, not inverted.
 - Logo: the app mark, an accent-orange figure in a stone cog (`#ad5130` on `#aaa4a0`; dark `#b85a36` on `#5e564f`).
@@ -343,8 +343,9 @@ where the estimate turns out wrong. Numbers in brackets (E1…) refer to this in
 **Overrides and comments (E6, E14, E15)**
 - Every field of a row can be overridden: equipment name and qty, point name, I/O counts, device, device qty, notes.
   Rows can be added (marked Added) and removed (kept, struck through, marked Removed). The workbook is never edited.
-- Overridden values show in a new **Changed** colour role (mauve, `#b273ac` light / `#cf94c9` dark), with a mark at the
-  row's edge. Hover shows the estimate's value; the row card shows estimate vs override with **Revert**.
+- Overridden values show in the **Changed** colour role (the Mate blue since 2026-12-18; was mauve): the changed table
+  cell, or the row card's field, is ringed in it (no bar at the row's or field's edge), with a dot by a changed field's
+  label. Hover shows the estimate's value; the row card shows estimate vs override with **Revert**.
 - Editing needs no Override step (2026-12-18): a selected row's fields (and its block's name and units) are editable in
   the row card at once; Enter or leaving a field saves it, Esc puts it back. Double-clicking a table cell edits it in
   place, through the same override: Enter or leaving saves, Esc cancels, Tab / Shift+Tab save and move to the next /
@@ -371,7 +372,8 @@ panels.
 - Estimates home: the list of jobs with estimates (name, number, estimator, documents, overall progress), newest first,
   filtered as you type.
 - Left panel: TOC of documents (Base, R1, CO1, each with progress) and their blocks; **hidden by default** (`T`).
-- Centre header bar: block prev / next, title (`AHU-1 · 3 units`), I/O totals, document chips (`Base · R1 · CO1`);
+- Centre header bar: block prev / next, title (`AHU-1 · 3 units`), document chips (`Base · R1 · CO1`); no I/O totals
+  (2026-12-18: they sit in each block's column titles);
   Hide checked, expand / collapse, fullscreen.
 - Right column of collapsible cards: **FIND** (while searching), **ESTIMATE** (job, number, estimator, file, type,
   progress, All comments), **ROW** (the selected point or device: part card, estimate vs override with Revert,
@@ -390,7 +392,10 @@ panels.
 - Checkboxes are plain squares: an outline, filled with the text colour and a thin tick when checked (no coloured,
   emoji-like boxes). The selected row is a solid fill in the Selection colour, with no bar at its edge.
 - Document chips: one pill of `Base` `R1` `CO1`, the open one filled in the accent, no dots between them.
-- Progress bars in the Selection colour (`--blue` in dark mode); cream on header- and band-coloured cells.
+- Progress bars coloured by completion (2026-12-18), the same bar everywhere (home list, ESTIMATE card, block headers):
+  none checked, the grey track only; up to a third red (`#b34a3c` / dark `#d8705c`); up to two thirds yellow (`#c2962c` /
+  `#d6b052`); then green (`#6c8f3c` / `#9cba64`); every row checked the Selection colour (`--blue` in dark mode). On header-
+  and band-coloured cells a brighter set: `#f08a76` `#f0c766` `#b4d47a`, done `#a9cbe8`.
 - Key hints (2026-12-18): buttons carry their key in the tooltip only (Comment `C`, Revert `R`); the one chip left on a control is Hide checked `H` (`.kbd`, as in the Guide).
 - Right column as solid cells, like the Jobs details: **ESTIMATE** in the header colour, **ROW** in the band colour
   (block, R / CO chips, estimate vs override with Revert, the row's fields editable in place, Comment), then the part laid out

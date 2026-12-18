@@ -3,7 +3,7 @@
  * right column of cells.
  *   Stage   A, stacked document (chosen in #106): every block scrolls in one column under a sticky block header (the
  *           "all" box, name, units, pills, progress); its table's column titles carry the block's I/O totals. The header
- *           bar: back, block prev / next, the title of the block in view and its I/O totals, the document pill
+ *           bar: back, block prev / next, the title of the block in view (no I/O totals), the document pill
  *           (Base R1 CO1), Hide checked, collapse / expand, fullscreen.
  *   TOC     the job's documents, each with its progress, and their blocks (the contents panel button in the header tools).
  *   Right   FIND (while the header box has text: hits in every document of the job), ESTIMATE (header colour), ROW (band
@@ -105,10 +105,12 @@ window.Viewer = (() => {
   /* ---------------- small parts ---------------- */
   const pct = (c, n) => (n ? Math.round((100 * c) / n) : 0);
   // the home list's bar (estimates.css .prog), with the count in place of the percentage
-  const bar = (c, n) => `<span class="pr"><span class="prog" title="${c} of ${n} rows checked"><i style="width:${pct(c, n)}%"></i></span><span class="pc">${c}/${n}</span></span>`;
+  // the bar's colour by completion (estimates.css .prog[data-l]): 0 grey, up to a third red, two thirds yellow, then green,
+  // every row checked blue (Selection)
+  const level = (c, n) => { const p = n ? (100 * c) / n : 0; return !c ? "0" : c >= n ? "done" : p <= 100 / 3 ? "lo" : p <= 200 / 3 ? "mid" : "hi"; };
+  const bar = (c, n) => `<span class="pr"><span class="prog" data-l="${level(c, n)}" title="${c} of ${n} rows checked"><i style="width:${pct(c, n)}%"></i></span><span class="pc">${c}/${n}</span></span>`;
   const units = q => (q === null || q === undefined || q === "" ? "" : `${esc(q)} ${q === 1 ? "unit" : "units"}`);
   const types = d => d.parsed.io_types || [];
-  const ios = (d, io) => types(d).filter(t => +io[t]).map(t => `<span class="io"><i>${t}</i>${esc(io[t])}</span>`).join("");
   const words = () => S.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   function mark(s) {
     s = s == null ? "" : String(s);
@@ -176,7 +178,7 @@ window.Viewer = (() => {
     return d.parsed.blocks.map((b, i) => blockHTML(d, b, i, P)).join("") + tail(d);
   }
   function curBlock(d) { return d.parsed.blocks.find(b => b.id === S.cur) || d.parsed.blocks[0]; }
-  const titleHTML = (d, b) => (b ? `<span class="ttl" id="ttl"><b class="ell">${esc(val(d, b, "name"))}</b><span class="dot" aria-hidden="true">·</span><span class="u">${units(val(d, b, "qty"))}</span></span><span class="ios" id="ttlio">${ios(d, val(d, b, "io"))}</span>` : `<b>No blocks</b>`);
+  const titleHTML = (d, b) => (b ? `<span class="ttl" id="ttl"><b class="ell">${esc(val(d, b, "name"))}</b><span class="dot" aria-hidden="true">·</span><span class="u">${units(val(d, b, "qty"))}</span></span>` : `<b>No blocks</b>`);
   function barHTML(d) {
     const docs = JOB ? JOB.docs : [];
     return `<div class="ch">${ib("back", "home", "Estimates (Esc)")}${ib("prev", "bprev", "Previous block")}${ib("next", "bnext", "Next block")}
@@ -507,6 +509,6 @@ window.Viewer = (() => {
   });
   return {
     init(ctx) { A = ctx; }, open, close, body, tools, painted, paintBody, click, key, input, qKey, change, fieldKey,
-    q: () => S.q, placeholder: "Find points, devices, notes",
+    q: () => S.q, placeholder: "Find points, devices, notes", level,
   };
 })();

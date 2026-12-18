@@ -99,7 +99,7 @@
   };
   const pct = (c, n) => (n ? Math.round((100 * c) / n) : 0);
   const chip = d => `<span class="dchip ${d.label === "Base" ? "b" : d.label[0] === "R" ? "r" : "co"}" title="${esc(d.file)}">${esc(d.label)}</span>`;
-  const bar = (c, n) => `<span class="prog" title="${c} of ${n} rows checked"><i style="width:${pct(c, n)}%"></i></span><span class="pc">${pct(c, n)}%</span>`;
+  const bar = (c, n) => `<span class="prog" data-l="${Viewer.level(c, n)}" title="${c} of ${n} rows checked"><i style="width:${pct(c, n)}%"></i></span><span class="pc">${pct(c, n)}%</span>`;
   function listHTML() {
     if (S.err) return `<p class="empty">${esc(S.err)}</p>`;
     if (!S.home.length) return `<div class="empty center"><p class="lab">Estimates</p><p>No estimates yet.</p><p class="muted">Press <span class="kbd">+</span> or drop workbooks on the page to add them.</p></div>`;

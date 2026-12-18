@@ -1,9 +1,9 @@
 /* SubmittalSearch shell (#25), taken from the Jobs tab: DESIGN.md › UI › Look (decided in #12). Bento cells, 6px corners on a 16px gap, Airy density.
-   Colour roles light / dark (Changed, #102: an overridden estimate value); text on accent, card label, header, band and mate is cream. Tab-specific rules live in each tab's own CSS. */
+   Colour roles light / dark (Changed, #102: an overridden estimate value, the Mate blue since 2026-12-18); text on accent, card label, header, band, mate and changed is cream. Tab-specific rules live in each tab's own CSS. */
 :root{
   --page:#e7e7e7; --panel:#fefbf9; --ink:#1f1d1e; --ink2:#4a4749; --ink3:#6f6a69;
   --line:rgba(31,29,30,.13); --line2:rgba(31,29,30,.22); --hover:rgba(31,29,30,.05); --sel:rgba(31,29,30,.08);
-  --accent:#ad5130; --card:#7d4c1f; --head:#7d4c1f; --band:#ad5130; --mate:#3e778e; --select:#2f5f86; --changed:#b273ac; --cream:#f7efe3; --on-part:#1c1714;
+  --accent:#ad5130; --card:#7d4c1f; --head:#5e4434; --band:#ad5130; --mate:#3e778e; --select:#2f5f86; --changed:var(--mate); --cream:#f7efe3; --on-part:#1c1714;
   --p0:#c47455; --p1:#8b933e; --p2:#0fa196; --p3:#618dce; --p4:#b273ac;
   --blue:#2f5f86; --blue2:#86a9c4; --thumb-dk:#342e29; --shc:rgba(60,40,20,.35); --glass:rgba(254,251,249,.9);
   --r:6px; --gap:16px;
@@ -17,7 +17,7 @@
 :root.dark{
   --page:#1a1511; --panel:#342e29; --ink:#f0e8da; --ink2:#cfc6b8; --ink3:#a39a8d;
   --line:rgba(240,232,218,.1); --line2:rgba(240,232,218,.2); --hover:rgba(240,232,218,.06); --sel:rgba(240,232,218,.1);
-  --accent:#b85a36; --band:#b85a36; --mate:#3d6888; --select:#4f80a8; --changed:#cf94c9;
+  --accent:#b85a36; --band:#b85a36; --mate:#3d6888; --select:#4f80a8; --changed:var(--mate);
   --p0:#e19678; --p1:#aab266; --p2:#54bfb4; --p3:#83adea; --p4:#cf94c9;
   --blue:#8db3d4; --blue2:#4f80a8; --shc:rgba(0,0,0,.6); --glass:rgba(52,46,41,.92);
   --caret:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23cfc6b8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");

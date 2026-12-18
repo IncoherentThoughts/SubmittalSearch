@@ -1,17 +1,22 @@
 /* Overrides and comments in the estimate viewer (#102, DESIGN.md › Estimating › Overrides and comments). Colour roles
-   only: the shell's Changed role (--changed, light and dark) for overridden values and the row's edge mark; text on it is
-   --on-part, as on the part colours. Fields, buttons and confirms are the Estimates tab's (.fld, .btn, .confirm in
-   estimates.css); cells, .kv and fold headers are the shell's. */
+   only: the shell's Changed role (--changed, the Mate blue since 2026-12-18, light and dark) for overridden values and the
+   ring round a changed cell or field; text on it is cream, as on the mate colour. --chg-ink is that blue as text and lines
+   on the panel: the same in light mode, a lighter step in dark mode (the mate fill is too dark to read on the dark panel).
+   Fields, buttons and confirms are the Estimates tab's (.fld, .btn, .confirm in estimates.css); cells, .kv and fold
+   headers are the shell's. */
+:root{--chg-ink:var(--changed)}
+:root.dark{--chg-ink:#7fa6c4}
 
 /* an overridden value: the Changed colour on the panel, a Changed chip on coloured cells (block header, ESTIMATE, ROW) */
-.est-view .ov{color:var(--changed);font-weight:600}
-.est-view .bh .ov,.est-view .hd .ov,.est-view .band .ov{color:var(--on-part);background:var(--changed);padding:0 5px;border-radius:3px;font-weight:500}
+.est-view .ov{color:var(--chg-ink);font-weight:600}
+.est-view .bh .ov,.est-view .hd .ov,.est-view .band .ov{color:var(--cream);background:var(--changed);padding:0 5px;border-radius:3px;font-weight:500}
 .est-view .bh .u .ov{font-size:12px}
-/* the row's edge mark; Added / Removed pills; a removed row stays in place, struck through */
-.et tr.row.chg td:first-child{box-shadow:inset 3px 0 0 var(--changed)}
+/* a changed table cell: the whole cell ringed in the Changed colour (no bar at the row's edge); Added / Removed pills;
+   a removed row stays in place, struck through */
+.et tr.row td:has(.ov){box-shadow:inset 0 0 0 1.5px var(--chg-ink)}
 .opill{display:inline-flex;align-items:center;margin-left:8px;padding:0 7px;border-radius:999px;font:500 10.5px/1.6 var(--mono);
-  color:var(--changed);box-shadow:inset 0 0 0 1px var(--changed);white-space:nowrap;text-decoration:none}
-.band .opill,.hd .opill{color:var(--on-part);background:var(--changed);box-shadow:none}
+  color:var(--chg-ink);box-shadow:inset 0 0 0 1px var(--chg-ink);white-space:nowrap;text-decoration:none}
+.band .opill,.hd .opill{color:var(--cream);background:var(--changed);box-shadow:none}
 .et tr.row.rem td:not(.cbc){opacity:.5}
 .et tr.row.rem td:not(.cbc)>*:not(.opill):not(.cmk),.et tr.row.rem td.n,.et tr.row.rem td.nt{text-decoration:line-through}
 .et tr.row.rem input[type=checkbox]{visibility:hidden}
@@ -88,10 +93,10 @@
 .ova .btn,.olink,.ac,.cm .cacts .ico{transition:background-color var(--t-fast) ease-out,color var(--t-fast) ease-out}
 #ccell{view-transition-name:vt-ccell}
 
-/* the ROW card's fields, editable at once: a changed one has the Changed colour at its edge and a dot by its label */
+/* the ROW card's fields, editable at once: a changed one is ringed in the Changed colour and has a dot by its label */
 .oed{margin-top:10px}
-.ofl.chg .fld{box-shadow:inset 3px 0 0 var(--changed)}
-.ofl.chg .lab::after{content:"";display:inline-block;width:6px;height:6px;margin-left:5px;border-radius:50%;background:var(--changed);vertical-align:1px}
+.ofl.chg .fld{box-shadow:inset 0 0 0 2px var(--chg-ink)}
+.ofl.chg .lab::after{content:"";display:inline-block;width:7px;height:7px;margin-left:5px;border-radius:50%;background:var(--changed);box-shadow:0 0 0 1.5px var(--cream);vertical-align:0}
 /* a table cell edited in place (double-click): the input fills the cell */
 .et td.ied{padding:0;background:var(--panel)}
 .et tr.row.sel td.ied{background:var(--panel)}
