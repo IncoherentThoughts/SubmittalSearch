@@ -3,7 +3,7 @@ import json, math, os, sys, tempfile, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-import jobsapi  # noqa: E402
+from submittals import jobsapi  # noqa: E402
 from engine import build_shapes, sheets  # noqa: E402
 
 IDX = {'files': {

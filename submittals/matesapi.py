@@ -1,7 +1,7 @@
 """Jump to mate data (DESIGN.md › Jump to mate): one job's cable mates, from <data_dir>/mates/<job id>.json as built
 by engine/build_mates.py. Read-only.
 
-Route (dispatched from server.py)
+Route (dispatched from submittals/routes.py)
   /api/mates/<job id>   {id, sheets: {<sheet key>: {<shape id>: cable}}}; 404 for an unknown id or no mates file
   cable: {status, cls, tag?, grid?, mate_grid?, mate_device?, mate_terminal?, mate?: {sheet, shape}}
 
@@ -11,7 +11,7 @@ the viewer shows "mate unknown" with the stored hints. Nothing is guessed here.
 """
 import os
 
-from jobsapi import ID_RE, _load
+from .jobsapi import ID_RE, _load
 
 KEEP = ('status', 'cls', 'tag', 'grid', 'mate_grid', 'mate_device', 'mate_terminal')
 

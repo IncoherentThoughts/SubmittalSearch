@@ -1,6 +1,6 @@
 """Jobs tab data: read-only views of the built job library (<data_dir>/jobs) and the field examples (<data_dir>/fx).
 
-Routes (dispatched from server.py; JSON unless noted)
+Routes (dispatched from submittals/routes.py; JSON unless noted)
   /api/jobs                   the job list: <data_dir>/jobs/index.json as built, newest first
   /api/jobs/<id>              one job's manifest, each section with `source` (the folder the drawing is in,
                               under config `source_root`, for click-to-copy; '' when that is not set)

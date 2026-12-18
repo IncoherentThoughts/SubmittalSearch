@@ -1,6 +1,6 @@
 """Jobs home panel (DESIGN.md › UI › Jobs home panel): the library's numbers, in one JSON object.
 
-Route (dispatched from server.py)
+Route (dispatched from submittals/routes.py)
   /api/home-stats   {jobs, in_progress, sheets, drawings, span: [first month, last month] | null,
                      latest: {id, name, number} | null, per_year: [[year, jobs], ...] oldest first,
                      kinds: [[kind, sheets], ...] five commonest drawing kinds then Other,

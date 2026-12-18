@@ -21,7 +21,7 @@ cable mates and the search index (`engine/`; the other jobs are copied from the 
 in-progress jobs (drawings, no issued submittal yet) are included and flagged `in_progress`; jobs left out on purpose
 in `jobs.json` stay out. A drawing gone from the source moves to `<sd_history>/_mirror_removed/`. A failed render keeps
 the old sheets. Source folders are only listed and read. Manual only: the Jobs tab's Refresh button runs the same
-command (`/api/refresh`, `refreshapi.py`); nothing schedules it. `--job "<name>"` limits it to one job, `--json` prints
+command (`/api/refresh`, `submittals/refreshapi.py`); nothing schedules it. `--job "<name>"` limits it to one job, `--json` prints
 progress events. `$SDB_CONFIG` points every step at another config (a scratch library for checks).
 
 ## Coverage rules (`coverage.py`)

@@ -13,7 +13,7 @@
  * Each selected shape gets a tight outline; several also get one rectangle around them all (layer "select", colour
  * role --select). The selection bar sits in the stage's bottom-left dock: "n selected · Copy · ×"; after a copy it turns
  * green with "n shapes copied", then fades; the selection stays (as in Visio) and the bar returns when it changes.
- * Copy: POST /api/copy-shapes {sheet, shapes} (copyapi.py): the server puts the shapes on the Windows clipboard.
+ * Copy: POST /api/copy-shapes {sheet, shapes} (submittals/copyapi.py): the server puts the shapes on the Windows clipboard.
  */
 (function () {
   "use strict";

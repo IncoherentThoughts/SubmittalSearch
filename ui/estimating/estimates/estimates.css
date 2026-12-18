@@ -1,0 +1,3 @@
+/* Estimates tab (Estimating section): an empty page for now (#97); the home list and viewer come with #100 and after. */
+.body.est{grid-template-columns:1fr}
+.est .empty{display:grid;place-items:center;align-content:center;gap:6px;text-align:center}

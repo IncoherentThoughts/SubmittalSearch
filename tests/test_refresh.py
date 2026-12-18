@@ -11,7 +11,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, 'pipeline'))
 import refresh  # noqa: E402
-import refreshapi  # noqa: E402
+from submittals import refreshapi  # noqa: E402
 from engine import build_index  # noqa: E402
 from tests.fixtures import make_index, SPEC  # noqa: E402
 

@@ -1,7 +1,9 @@
 /* SubmittalSearch shell (#25), taken from the Jobs tab: the header, theme, logo, icons, helpers and click-to-copy every tab shares.
  * Load it in <head> (not deferred): it sets the theme class before first paint.
- *   Shell.header({ tab, home, nav, search, tools })  the header HTML: logo (a link to home), tabs (+ nav), search box, tools + theme toggle
- *     tab     label of the current tab in Shell.TABS
+ *   Shell.header({ section, tab, home, nav, search, tools })  the header HTML: logo (a link to home), section switch, tabs (+ nav),
+ *                     search box, tools + theme toggle
+ *     section "Submittals" (default) or "Estimating": the switch shows it, the tabs are its Shell.SECTIONS tabs
+ *     tab     label of the current tab in that section's tabs
  *     home    { href, label } for the logo link (default "#", "Home")
  *     nav     HTML after the tabs (e.g. a Guide button)
  *     search  HTML of the search box after its icon (the <input> and anything around it)
@@ -10,7 +12,10 @@
  *                     onShow() runs when this page, prerendered, is shown (route the hash it was opened at)
  * Jobs (/jobs/) and the finder (/) are two pages: each prerenders the other, so a tab switch between them shows a page
  * that is already drawn, then crossfades like the tabs within a page. Browsers without prerendering load it as before.
- *   Shell.$, $$, esc, store, isDark, svgI(icon), ib(icon, act, label, extra), I (icons), TABS, cp(text, shown)
+ * Estimating pages prerender the finder (/), where the switch back to Submittals goes.
+ *   Shell.$, $$, esc, store, isDark, svgI(icon), ib(icon, act, label, extra), I (icons), TABS, SECTIONS, cp(text, shown)
+ *   Shell.SECTIONS    [[label, href, tabs]]: Submittals (TABS) and Estimating. The switch is plain links (a page load each way)
+ *                     and remembers nothing: Submittals opens at /, Estimating at its first tab (DESIGN.md › Estimating › Sections)
  *   Shell.fxSlug(m)   a field example's shape type as the finder's #fx/<slug>
  *   Shell.sq(v)       the header search text every tab shares (sessionStorage, so it rides along to the other page):
  *                     Shell.sq() reads it, Shell.sq(v) keeps v. A tab shown with text in it runs its own search for it.
@@ -67,10 +72,15 @@
   // a field example's shape type as it appears in the finder's #fx/<slug> (fx.js links, Jobs returns there)
   const fxSlug = m => "t-" + String(m).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const TABS = [["Jobs", "/jobs/"], ["Shapes", "/"], ["Parts", "/#parts"], ["Field examples", "/#fx"]];
-  function header({ tab, home = {}, nav = "", search = "", tools = "" } = {}) {
+  const SECTIONS = [["Submittals", "/", TABS], ["Estimating", "/estimating/estimates/", [["Estimates", "/estimating/estimates/"]]]];
+  function header({ section = "Submittals", tab, home = {}, nav = "", search = "", tools = "" } = {}) {
+    const tabs = (SECTIONS.find(([l]) => l === section) || SECTIONS[0])[2];
+    // the switch's links are not .tab: the finder routes its own .tab clicks by hash, and these always load the other section
+    const sw = `<div class="sect" role="group" aria-label="Section">${SECTIONS.map(([l, h]) =>
+      `<a class="sw" href="${h}"${l === section ? ' aria-current="true"' : ""}>${l}</a>`).join("")}</div>`;
     return `<header class="top">
       <div class="cell brand"><a href="${home.href || "#"}" aria-label="${home.label || "Home"}"><span class="logo">${logoSVG()}</span></a></div>
-      <nav class="cell"><div class="tabs">${TABS.map(([l, h]) => `<a class="tab" href="${h}"${l === tab ? ' aria-current="page"' : ""}>${l}</a>`).join("")}${nav}</div></nav>
+      <nav class="cell">${sw}<div class="tabs">${tabs.map(([l, h]) => `<a class="tab" href="${h}"${l === tab ? ' aria-current="page"' : ""}>${l}</a>`).join("")}${nav}</div></nav>
       <div class="cell"><div class="sbox"><span class="muted" style="display:grid">${svgI("search")}</span>
         ${search}</div></div>
       <div class="cell">${tools}${ib(isDark() ? "sun" : "moon", "theme", isDark() ? "Light mode" : "Dark mode")}</div></header>`;
@@ -101,7 +111,7 @@
   const prefDark = () => { const t = localStorage.getItem("sf-theme"); return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; };
   if (window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports("speculationrules")) {
     const s = document.createElement("script"); s.type = "speculationrules";
-    s.textContent = JSON.stringify({ prerender: [{ urls: [location.pathname.startsWith("/jobs/") ? "/" : "/jobs/"], eagerness: "immediate" }] });
+    s.textContent = JSON.stringify({ prerender: [{ urls: [/^\/(jobs|estimating)\//.test(location.pathname) ? "/" : "/jobs/"], eagerness: "immediate" }] });
     document.head.append(s);
   }
   let onShow = () => {};
@@ -134,5 +144,5 @@
     return paintLogo();
   }
 
-  window.Shell = { $, $$, esc, store, sq, isDark, I, svgI, ib, cp, TABS, header, init, logoSVG, paintLogo, copy, fxSlug, morph };
+  window.Shell = { $, $$, esc, store, sq, isDark, I, svgI, ib, cp, TABS, SECTIONS, header, init, logoSVG, paintLogo, copy, fxSlug, morph };
 })();

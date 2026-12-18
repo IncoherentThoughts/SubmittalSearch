@@ -1,6 +1,6 @@
 /* Jobs home panel (DESIGN.md › UI › Jobs home panel): a fetch-style stats panel in place of the big first job card.
  * Shown by app.js on the grid with no filter and the Newest sort. Three cards wide, two rows tall, on the page colour.
- * Data: /api/home-stats (homeapi.py), fetched once (again after a refresh). Logos: the app mark (Shell) and the
+ * Data: /api/home-stats (submittals/homeapi.py), fetched once (again after a refresh). Logos: the app mark (Shell) and the
  * company wordmark (/brand/logo.svg), recoloured to the palette. Latest opens the newest job; the synonyms count opens
  * the review (data-act="review", handled by app.js).
  */

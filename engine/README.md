@@ -86,7 +86,7 @@ which drives the per-part highlight colors. `marks` are character ranges in `sni
 
 ## Server endpoint
 
-`GET /api/search?q=…&scope=…&together=…` (`engine/search_api.py`, one route in `server.py`). `scope` is `all`
+`GET /api/search?q=…&scope=…&together=…` (`engine/search_api.py`, one route in `submittals/routes.py`). `scope` is `all`
 (default), `job`, `section` or `page`, with `job=<id>`, `section=<file>`, `sheet=<key>` as needed (the string form
 `job:<id>` etc. also works); `together` is `job` (default), `section` or `sheet`; `soo=1` also searches SOO text; `limit` caps listed items (counts
 still cover every hit). 200 returns the `Engine.search()` result above, 400 `{error}` for a bad query, 503 when no
@@ -121,7 +121,7 @@ Record: `status` (`same-page`, `cross-page`, `stale-cross-file`, `dangling`, `no
 `mate: {sheet, page_id, shape, in_library, found}`; `found` = the sheet is rendered and its SVG has the shape.
 Nothing is guessed. `report.md` / `report.json` give per job: cables, resolved (target found), unresolved, and why
 (dangling, stale, no mate id, target missing). The server serves a job's file slimmed at `/api/mates/<job id>`
-(`matesapi.py`): a `mate` only where `found`.
+(`submittals/matesapi.py`): a `mate` only where `found`.
 
 ## Shapes and Copy to Visio
 
@@ -134,7 +134,7 @@ only on pages with a foreign object. A full build takes about half a minute.
 
 `engine/vsclip.py` builds Visio's clipboard package (`Visio 15.0 Shapes`) for top-level shapes of one page of a
 `.vsdx`: parts found through the relationship files, shapes sliced from the raw page XML, masters and their parts,
-pictures and embeddings carried with their rels. The module docstring has the package layout. `copyapi.py` serves it
+pictures and embeddings carried with their rels. The module docstring has the package layout. `submittals/copyapi.py` serves it
 at `POST /api/copy-shapes` and writes the clipboard.
 
 ## Parts attached to shapes
