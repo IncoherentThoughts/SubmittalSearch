@@ -243,19 +243,10 @@ class Api(ApiBase):
         code, out = self.put_alias({'name': 'x', 'part': {'number': 'NOPE'}})
         self.assertEqual((code, out['error']), (400, 'unknown-part'))
 
-    @staticmethod
-    def refused(call):
-        """The status of a request the server turns down before reading its body. On Windows the refusal can arrive as
-        a connection reset (the server closes with the body unread); that is a refusal too."""
-        try:
-            return call()[0]
-        except (ConnectionResetError, ConnectionAbortedError):
-            return 403
-
     def test_cross_origin_writes_are_refused(self):
         evil = {'Origin': 'http://evil.example'}
-        self.assertEqual(self.refused(lambda: self.put_alias({'name': 'Zone Sensor', 'typed': True}, evil)), 403)
-        self.assertEqual(self.refused(lambda: self.post_links(['OF253A-E2'], headers=evil)), 403)
+        self.assertEqual(self.put_alias({'name': 'Zone Sensor', 'typed': True}, evil)[0], 403)
+        self.assertEqual(self.post_links(['OF253A-E2'], headers=evil)[0], 403)
         self.assertFalse(os.path.exists(os.path.join(self.lib, 'estimating', 'aliases.json')))
         # a foreign Host is refused for reads too (DNS rebinding)
         self.assertEqual(self.req('GET', '/api/estimating/aliases', headers={'Host': 'evil.example'})[0], 403)

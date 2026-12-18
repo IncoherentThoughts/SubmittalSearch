@@ -72,8 +72,52 @@ def parts_check():
         PARTS_READY.set()
 
 
+DRAIN_MAX = 32 * 1024 * 1024                     # a refused write's unread body up to this is read and dropped
+
+
+class _Counted:
+    """The request body stream, counting what a route reads (see Handler.write)."""
+    def __init__(self, f):
+        self.f, self.got = f, 0
+
+    def read(self, n=-1):
+        b = self.f.read(n)
+        self.got += len(b)
+        return b
+
+    def __getattr__(self, name):                  # close(), readline() … go to the stream itself
+        return getattr(self.f, name)
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = 'sd-browser'
+
+    def write(self, hook, *args):
+        """Run a POST / PUT / DELETE: the guards, then each section's hook, then 404. A refusal answers before the body
+        is read; the unread body is then read and dropped, because closing a socket with unread data makes Windows
+        reset the connection, and the client would get a reset instead of the refusal."""
+        try:
+            n = max(0, int(self.headers.get('Content-Length') or 0))
+        except ValueError:
+            n = 0
+        self.rfile = _Counted(getattr(self.rfile, 'f', self.rfile))
+        try:
+            if not self.host_ok() or not self.origin_ok():
+                return self.send_error(403)
+            for s in SECTIONS:
+                if getattr(s, hook)(self, CFG, *args):
+                    return
+            return self.send_error(404)
+        finally:
+            left = n - self.rfile.got
+            if 0 < left <= DRAIN_MAX:
+                while left > 0:
+                    b = self.rfile.read(min(left, 1 << 16))
+                    if not b:
+                        break
+                    left -= len(b)
+            elif left > 0:
+                self.close_connection = True
 
     def log_message(self, fmt, *args):
         if args and str(args[1])[:1] in '45':     # only errors
@@ -182,31 +226,14 @@ class Handler(BaseHTTPRequestHandler):
         return self.do_GET(head=True)
 
     def do_POST(self):
-        if not self.host_ok() or not self.origin_ok():
-            return self.send_error(403)
         u = urlsplit(self.path)
-        for s in SECTIONS:
-            if s.post(self, CFG, u.path, u.query):
-                return
-        return self.send_error(404)
+        return self.write('post', u.path, u.query)
 
     def do_PUT(self):
-        if not self.host_ok() or not self.origin_ok():
-            return self.send_error(403)
-        path = urlsplit(self.path).path
-        for s in SECTIONS:
-            if s.put(self, CFG, path):
-                return
-        return self.send_error(404)
+        return self.write('put', urlsplit(self.path).path)
 
     def do_DELETE(self):
-        if not self.host_ok() or not self.origin_ok():
-            return self.send_error(403)
-        path = urlsplit(self.path).path
-        for s in SECTIONS:
-            if s.delete(self, CFG, path):
-                return
-        return self.send_error(404)
+        return self.write('delete', urlsplit(self.path).path)
 
 
 def main():
