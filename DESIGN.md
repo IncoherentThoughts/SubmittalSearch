@@ -398,6 +398,15 @@ suggestion to confirm, else blank; always editable there. The Submittals Jobs de
 panels.
 - Estimates home: the list of jobs with estimates (name, number, estimator, documents, overall progress), newest first,
   filtered as you type.
+- Estimates home landing panel (2026-12-18, placement in review): the Jobs home panel's fetch look (the shared
+  `ui/shell/fetch.js`, `fetch.css`; title `submittal@estimating`) with estimate numbers from `/api/estimating/stats`:
+  Jobs, Documents (revisions, change orders), Points (the workbooks' I/O totals of each job's current documents, priced
+  blocks only), Progress, Completed, Latest, Added (this month, last date), Estimators; bars: Points by type, Jobs by
+  progress, Added per month. Shown while the box is empty and nothing is being added. Three placements to choose from
+  (`?landing=a|b|c`, removed once one is picked): a the right column while nothing is selected, b a band over the list,
+  c first in the list's scroll as on the Jobs grid.
+- A click on empty space (the blank list under the rows, the page, the empty right column) clears the selection, as
+  Esc does.
 - Home list rows (2026-12-18): a click selects a job (its documents' info cards on the right: job, type, estimator; no
   Open or Delete buttons there any more); a click on the selected row opens its Base, and so does the **Open** button
   that fades and slides in at the far right of the selected row. A right click (or the menu key) opens the row's menu:

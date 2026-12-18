@@ -7,6 +7,10 @@
  *           (Enter in the box opens the only match). A right click on a row (or the menu key) selects it and opens its
  *           menu (/shell/menu.js): Mark completed (every row checked, 100%), Reset (no row checked, 0%) and Delete…
  *           (red), each through a confirm dialog centred over the page: PUT …/<id>/progress {done}, DELETE …/<id>.
+ *           A click on empty space (the blank list below the rows, the page, the empty right column) clears the
+ *           selection, as Esc does.
+ *   Landing the fetch-style numbers panel (landing.js), placed per Landing.where (a review switch, ?landing=a|b|c),
+ *           shown while the box is empty and nothing is being added.
  *   Right:  the count, then the selected job (its name opens the job on the Submittals Jobs tab) and its documents (an
  *           info card each: job, type, estimator), or, while adding, one row per dropped file (job, type, Add). Job
  *           fields are JobPick boxes (jobpick.js).
@@ -33,8 +37,10 @@
       tools: (est ? Viewer.tools() : "") + Shell.ib("plus", "add", "Add estimates", `aria-pressed="${S.drop && !est}"`),
     });
   }
-  const homeBody = () => `<main class="body est">
-      <div class="col estmain"><div id="drop"></div><div class="cell scroll grow" id="list" tabindex="-1"></div></div>
+  // the landing panel's place (Landing.where, a review switch): a the right column, b a band over the list (#land),
+  // c first in the list's scroll (the list is then see-through and its rows sit in a cell of their own, .elist)
+  const homeBody = () => `<main class="body est land-${Landing.where}">
+      <div class="col estmain"><div id="drop"></div>${Landing.where === "b" ? `<div id="land"></div>` : ""}<div class="${Landing.where === "c" ? "" : "cell "}scroll grow" id="list" tabindex="-1"></div></div>
       <aside class="col scroll" id="side"></aside>
     </main>`;
   // a change of view (or the Guide) redraws the header and the body; inside a view each part repaints on its own
@@ -70,8 +76,10 @@
   async function load() {
     try { S.home = await getJSON(API); S.err = ""; } catch (e) { S.err = "Could not load the estimates."; }
     if (S.sel && !S.home.some(g => g.key === S.sel)) S.sel = null;
+    Landing.reload();                                  // the landing's numbers follow every change (render waits for them)
     render();
   }
+  Landing.ready(() => render());
   async function loadLib() {
     try { S.lib = await getJSON("/api/estimating/library"); } catch (_) { S.lib = []; }
   }
@@ -120,6 +128,8 @@
   }
 
   const openId = g => (g.docs.find(d => d.label === "Base") || g.docs[0]).id;
+  // the landing panel: on the plain home list (no filter, not adding), once there are estimates
+  const landing = () => (!S.q.trim() && !S.drop && !S.err && S.home.length ? Landing.html() : "");
 
   /* ---------------- right panel ---------------- */
   function countCell() {
@@ -178,7 +188,9 @@
     if (S.view !== "home") return;
     const list = $("#list"); if (!list) return;
     const st = list.scrollTop;
-    list.innerHTML = listHTML();
+    const c = Landing.where === "c";
+    list.innerHTML = c ? landing() + `<div class="cell elist">${listHTML()}</div>` : listHTML();
+    if (Landing.where === "b") $("#land").innerHTML = landing();
     list.scrollTop = st;
     $("#drop").innerHTML = S.drop ? `<button type="button" class="dropzone" data-act="browse"><span class="dz-plus">${Shell.svgI("plus")}</span><b>Drop estimate workbooks here</b><span class="muted">or click to browse · .xlsx, .xlsm</span></button>` : "";
     $(".est").classList.toggle("dropping", S.drop);
@@ -190,7 +202,8 @@
     const a = document.activeElement, keep = a && a.closest && a.closest("#side") ? a : null;
     if (keep && keep.matches("input,select")) { S.stale = true; return; }   // don't redraw under a field being edited
     S.stale = false;
-    side.innerHTML = Guide.cell() ?? countCell() + (S.drop ? addCells() : selectedCells());
+    const land = Landing.where === "a" && !S.sel ? landing() : "";
+    side.innerHTML = Guide.cell() ?? (land || countCell() + (S.drop ? addCells() : selectedCells()));
   }
 
   /* ---------------- adding ---------------- */
@@ -332,7 +345,8 @@
       if (key !== S.sel) { e.preventDefault(); return selectRow(key); }
       return;
     }
-    const t = e.target.closest("[data-act]"); if (!t) return;
+    const t = e.target.closest("[data-act]");
+    if (!t) return void clickOff(e);
     const act = t.dataset.act, r = t.dataset.row && S.rows.find(x => x.k === +t.dataset.row);
     if (act === "close-drop") return setDrop(false);
     if (act === "browse") return $("#pick").click();
@@ -340,6 +354,14 @@
     if (act === "row-add" && r) return addRowNow(r);
     if (act === "use-author") { const i = $(`.ecard[data-id="${t.dataset.id}"] [data-f=estimator]`); if (i) { i.value = t.textContent.replace(/^Use |\?$/g, ""); saveField(i); } }
   });
+  // a click on empty space clears the selection: not on a row, a control, a cell of the right column, the header, the
+  // drop zone, a menu or a dialog (the blank list under the rows, the page, the landing panel's empty parts do)
+  const KEEP = ".erow[data-key],.top,#side .cell,.dropzone,.cmenu,.mdlg,.jp-list,a,button,input,select,textarea,label";
+  function clickOff(e) {
+    if (!S.sel || e.button || !e.target.closest || e.target.closest(KEEP) || !e.target.isConnected) return;
+    if (getSelection && String(getSelection())) return;   // a drag to select text isn't a click off
+    S.sel = null; render();
+  }
   // selecting a row: its documents in the right panel, its Open button in at its end
   function selectRow(key) {
     S.sel = key; S.drop = false; S.justSel = key;
