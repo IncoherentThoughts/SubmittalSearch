@@ -125,6 +125,8 @@ window.Viewer = (() => {
   const kb = k => `<span class="kbd">${k}</span>`;
   const label = s => (s ? s.label || "Base" : "");
   const typeText = s => (s.type === "revision" ? `Revision of ${label(JOB && JOB.docs.find(x => x.id === s.of)) || "Base"}` : s.type === "change" ? "Change order" : "Base");
+  // the ESTIMATE card's Type: the kind and the document's label, each once ("Base", not "Base · Base")
+  const typeLine = s => [...new Set([typeText(s), label(s)])].join(" · ");
   // a device with qty 0 (or none written) was listed, not priced: greyed
   const grey = r => !r.pt && !(+r.qty > 0) && !(typeof r.qty === "string" && r.qty.trim());
   const KIND = { controller: "controller", enclosure: "enclosure", power: "power supply" };
@@ -157,7 +159,7 @@ window.Viewer = (() => {
   function blockHTML(d, b, i, P) {
     const [c, n] = P.blocks[b.id], shut = S.shut.has(b.id);
     const all = `<input type="checkbox" class="all" data-all="${esc(b.id)}"${n && c === n ? " checked" : ""}${n ? "" : " disabled"} aria-label="Check all of ${esc(b.name)}" title="Check all of ${esc(b.name)}">`;
-    const head = `<div class="bh">${all}<button type="button" class="bt" data-act="bfold" data-b="${esc(b.id)}" aria-expanded="${!shut}" title="${shut ? "Expand" : "Collapse"} ${esc(b.name)}"><b>${ov(d, b, "name", esc(val(d, b, "name")))}</b><span class="u">${ov(d, b, "qty", units(val(d, b, "qty")))}</span></button>
+    const head = `<div class="bh">${all}<button type="button" class="bt" data-act="bfold" data-b="${esc(b.id)}" aria-expanded="${!shut}" title="${shut ? "Expand" : "Collapse"} ${esc(b.name)}"><b>${ov(d, b, "name", esc(val(d, b, "name")))}</b><span class="dot" aria-hidden="true">·</span><span class="u">${ov(d, b, "qty", units(val(d, b, "qty")))}</span></button>
       ${b.not_priced ? `<span class="epill np" title="Every device in this block is at qty 0: listed, not priced">Not priced</span>` : ""}${blockPills(d, b)}${Overrides.blockMarks(d, b)}<span class="sp"></span>${bar(c, n)}</div>`;
     if (shut) return `<section class="eblk${b.not_priced ? " np" : ""}" id="eb${i}" data-b="${esc(b.id)}">${head}</section>`;
     const T = types(d), pts = b.rows.filter(r => r.pt && visible(d, r)), devs = b.rows.filter(r => !r.pt && visible(d, r));
@@ -174,7 +176,7 @@ window.Viewer = (() => {
     return d.parsed.blocks.map((b, i) => blockHTML(d, b, i, P)).join("") + tail(d);
   }
   function curBlock(d) { return d.parsed.blocks.find(b => b.id === S.cur) || d.parsed.blocks[0]; }
-  const titleHTML = (d, b) => (b ? `<b class="ell" id="ttl">${esc(val(d, b, "name"))} <span class="muted">${units(val(d, b, "qty"))}</span></b><span class="ios" id="ttlio">${ios(d, val(d, b, "io"))}</span>` : `<b>No blocks</b>`);
+  const titleHTML = (d, b) => (b ? `<span class="ttl" id="ttl"><b class="ell">${esc(val(d, b, "name"))}</b><span class="dot" aria-hidden="true">·</span><span class="u">${units(val(d, b, "qty"))}</span></span><span class="ios" id="ttlio">${ios(d, val(d, b, "io"))}</span>` : `<b>No blocks</b>`);
   function barHTML(d) {
     const docs = JOB ? JOB.docs : [];
     return `<div class="ch">${ib("back", "home", "Estimates (Esc)")}${ib("prev", "bprev", "Previous block")}${ib("next", "bnext", "Next block")}
@@ -211,7 +213,7 @@ window.Viewer = (() => {
       ${s.job ? `<dt>Job no.</dt><dd>${s.job.number ? cp(s.job.number) : `<span class="muted">none</span>`}</dd>` : `<dt>Job</dt><dd>No job yet</dd>`}
       <dt>Estimator</dt><dd><input class="fld" data-ef="estimator" value="${esc(s.estimator)}" placeholder="${s.author ? esc(s.author) + "?" : "Not set"}" aria-label="Estimator">${!s.estimator && s.author ? `<button type="button" class="link" data-act="use-author">Use ${esc(s.author)}?</button>` : ""}</dd>
       <dt>File</dt><dd class="mono sm">${esc(s.file)}</dd>
-      <dt>Type</dt><dd>${esc(label(s))} · ${esc(typeText(s))}</dd>
+      <dt>Type</dt><dd>${esc(typeLine(s))}</dd>
       <dt>Template</dt><dd>${s.template === "old" ? "old (.xlsm)" : "2026"}</dd>
       <span class="sep"></span>
       <dt>${many ? esc(label(s)) : "Progress"}</dt><dd>${bar(P.checked, P.rows)}</dd>

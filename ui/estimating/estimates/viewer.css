@@ -11,13 +11,15 @@
 
 /* ---------- header bar: title + I/O totals, the document pill, Hide checked ---------- */
 .est-view .stagecell .ch{flex-wrap:wrap;row-gap:6px}
-.est-view .stagecell .ch .t{align-items:center;min-width:160px;overflow:hidden}
-.est-view .stagecell .ch .t>b{flex:0 1 auto;min-width:60px}
-.est-view #ttl .muted{font-weight:400;font-size:13px}
-.ios{display:inline-flex;gap:10px;font:12px var(--mono);color:var(--ink2);white-space:nowrap}
+/* the title: name · units, then the I/O totals, on one baseline; the name gives way (ellipsis) before the units and totals */
+.est-view .stagecell .ch .t{align-items:baseline;gap:18px;min-width:160px;overflow:hidden;line-height:1.3}
+.est-view .ttl{display:flex;align-items:baseline;gap:7px;min-width:0;flex:0 1 auto}
+.est-view .ttl>b{min-width:40px}
+.est-view .ttl .dot,.est-view .ttl .u{flex:none;font-size:13px;color:var(--ink3);white-space:nowrap}
+.ios{display:inline-flex;align-items:baseline;gap:10px;flex:none;font:12px/1.3 var(--mono);color:var(--ink2);white-space:nowrap}
 .ios .io i{font-style:normal;color:var(--ink3);font-size:10.5px;margin-right:3px;letter-spacing:.04em}
 /* document chips: one pill (the shell's toolbar pill), the open document filled in the accent */
-.pill.docs button{padding:3px 10px;font:500 12px/1.3 var(--mono)}
+.pill.docs button{height:23px;padding:0 10px;font:500 12px/1 var(--mono)}
 .pill.docs button:hover{background:var(--hover);color:var(--ink)}
 .pill.docs button[aria-pressed=true]{background:var(--accent);color:var(--cream)}
 /* Hide checked: a toggle pill (as the SOO toggle on Jobs), filled while on, with its key */
@@ -31,9 +33,9 @@
 /* ---------- the stacked document: a sticky block header, then its table ---------- */
 .eblk{margin-bottom:6px}
 .bh{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:10px;padding:9px 14px 9px 12px;min-height:42px;background:var(--head);color:var(--cream)}
-.bh .bt{display:inline-flex;align-items:baseline;gap:8px;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.bh .bt{display:inline-flex;align-items:baseline;gap:7px;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .bh .bt b{font-weight:650}
-.bh .u{font-size:13px;color:color-mix(in srgb,var(--cream) 72%,transparent)}
+.bh .u,.bh .dot{font-size:13px;color:color-mix(in srgb,var(--cream) 72%,transparent)}
 .bh .sp{flex:1}
 .bh .pr{flex:none;width:150px}
 .bh .prog{background:color-mix(in srgb,var(--cream) 22%,transparent)}

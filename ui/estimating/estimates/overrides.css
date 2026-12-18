@@ -31,12 +31,12 @@
 .olink{font-size:12.5px;text-decoration:underline;text-underline-offset:2px;opacity:.9}
 .olink:hover{opacity:1}
 .ova{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:14px}
-.ova .oadds{display:flex;gap:10px;margin-left:auto}
-.band .btn{color:var(--cream);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cream) 45%,transparent);display:inline-flex;align-items:center;gap:6px;padding:5px 8px 5px 12px}
+.ova .oadds{display:flex;align-items:center;gap:10px;margin-left:auto}
+/* pill buttons: the label centred both ways (shortcuts live in the tooltip, not a chip) */
+.band .btn{color:var(--cream);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cream) 45%,transparent);display:inline-flex;align-items:center;justify-content:center;height:28px;padding:0 12px;line-height:1}
 .band .btn:hover{background:color-mix(in srgb,var(--cream) 14%,transparent);color:var(--cream)}
 .band .btn:disabled{opacity:.45;cursor:default;background:none}
 .band .btn.primary,.band .btn.danger{background:var(--cream);color:var(--band);box-shadow:none}
-.band .btn.primary .kbd,.band .btn.danger .kbd{color:var(--band);border-color:color-mix(in srgb,var(--band) 45%,transparent)}
 .band .confirm span{color:var(--cream)}
 .ocf{margin-top:14px}
 
@@ -53,8 +53,7 @@
 .ofl.dt{max-width:150px}
 .band .fld{background:var(--panel);color:var(--ink);border-color:transparent}
 .obtns{display:flex;justify-content:flex-end;gap:8px}
-.obtns .btn{display:inline-flex;align-items:center;gap:6px}
-.obtns .kbd{font-size:9.5px;padding:2px 4px}
+.obtns .btn{display:inline-flex;align-items:center;justify-content:center}
 .oon{justify-self:start;margin:0}
 .oon button{padding:3px 10px;font:500 12px/1.3 var(--mono)}
 

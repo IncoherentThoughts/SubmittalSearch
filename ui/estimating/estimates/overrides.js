@@ -100,7 +100,7 @@ window.Overrides = (() => {
     return `<div class="ovf" role="form" aria-label="Override"><div class="ofg">${L.filter(([k]) => !k.startsWith("io.")).slice(0, 3).map(fld).join("")}</div>
       ${io.length ? `<div class="ofg ios6">${io.map(fld).join("")}</div>` : ""}
       <div class="ofg">${L.filter(([k]) => !k.startsWith("io.")).slice(3).map(fld).join("")}</div>
-      <div class="obtns"><button type="button" class="btn" data-act="ov-cancel">Cancel</button><button type="button" class="btn primary" data-act="ov-save">Save${kb("Enter")}</button></div></div>`;
+      <div class="obtns"><button type="button" class="btn" data-act="ov-cancel">Cancel</button><button type="button" class="btn primary" data-act="ov-save" title="Save (Enter)">Save</button></div></div>`;
   }
   function confirmHTML(d, r) {
     const add = r.added;
@@ -109,9 +109,9 @@ window.Overrides = (() => {
   function rowActs(d, r) {
     const mine = Object.keys(own(d, r)).length || r.added || r.removed;
     const acts = `<div class="ova">
-      <button type="button" class="btn" data-act="ov-edit">Override${kb("E")}</button>
-      <button type="button" class="btn" data-act="ov-cmt">Comment${kb("C")}</button>
-      <button type="button" class="btn" data-act="ov-revert"${mine ? "" : " disabled"}>${r.added ? "Delete" : "Revert"}${kb("R")}</button>
+      <button type="button" class="btn" data-act="ov-edit" title="Override (E)">Override</button>
+      <button type="button" class="btn" data-act="ov-cmt" title="Comment (C)">Comment</button>
+      <button type="button" class="btn" data-act="ov-revert"${mine ? "" : " disabled"} title="${r.added ? "Delete" : "Revert"} (R)">${r.added ? "Delete" : "Revert"}</button>
       ${r.added ? "" : `<button type="button" class="btn" data-act="${r.removed ? "ov-restore" : "ov-remove"}" data-t="${esc(r.id)}">${r.removed ? "Restore" : "Remove"}</button>`}
       <span class="oadds"><button type="button" class="olink" data-act="ov-add" data-b="${esc(r.b.id)}" data-kind="point">+ point</button><button type="button" class="olink" data-act="ov-add" data-b="${esc(r.b.id)}" data-kind="device">+ device</button></span></div>`;
     const body = F.confirm === r.id ? confirmHTML(d, r) : F.form && F.form.kind === "edit" && F.form.target === r.id ? editHTML(d, r) : acts;
@@ -127,7 +127,7 @@ window.Overrides = (() => {
       <label class="ofl"><span class="lab">Comment</span><textarea class="fld" rows="3" data-ovk="text" placeholder="What's wrong, or what to know">${v("text")}</textarea></label>
       <div class="ofg"><label class="ofl"><span class="lab">Source</span><input class="fld" data-ovk="source" value="${v("source")}" placeholder="Document, page or sheet (optional)" autocomplete="off"></label>
       <label class="ofl dt"><span class="lab">Date</span><input class="fld" type="date" data-ovk="date" value="${v("date")}"></label></div>
-      <div class="obtns"><button type="button" class="btn" data-act="ov-cancel">Cancel</button><button type="button" class="btn primary" data-act="ov-csave">Save${kb("Ctrl+Enter")}</button></div></div>`;
+      <div class="obtns"><button type="button" class="btn" data-act="ov-cancel">Cancel</button><button type="button" class="btn primary" data-act="ov-csave" title="Save (Ctrl+Enter)">Save</button></div></div>`;
   }
   function commentHTML(d, c, where) {
     if (F.confirm === "c:" + c.id) return `<div class="cm"><div class="confirm" role="alert"><span>Delete this comment?</span><button type="button" class="btn danger" data-act="ov-cdel-yes" data-c="${c.id}">Delete</button><button type="button" class="btn" data-act="ov-no">Cancel</button></div></div>`;
