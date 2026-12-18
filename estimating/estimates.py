@@ -18,6 +18,15 @@ state.json
              set through Store.check (the viewer, #101)
   overrides / comments   overrides and comments (#102): the model is estimating/overrides.py, written through
              Store.change; progress counts the overridden rows (added rows in, removed rows out)
+  recheck    {row id: revision id}: a checked row that revision changed, unchecked again (#103); cleared when checked
+  carry      a revision's carry-over report (#103, estimating/revisions.py › carry), plus `from`: the document it revised
+
+One checklist per chain (#103, E19): Base and its revisions share checks, overrides, comments and recheck, stored once
+in the state.json of the chain's root (owner(): follow `of` while it names a Base or revision of the job), keyed by row
+id. Every read and write of an estimate goes to its owner's state; a revision's own copy of those keys stays empty.
+A change order is its own owner (its own checks). Adding a revision runs revisions.carry on the shared state; a
+document filed as a revision later (update) has its own checklist merged in first; one leaving a chain, or left at the
+root when the Base is deleted, starts with a copy of it.
 
 Rules kept here (tested in tests/test_estimates_api.py)
   default_type   Base when the job has no document yet, else Revision of its newest document (E11)
@@ -25,7 +34,8 @@ Rules kept here (tested in tests/test_estimates_api.py)
                  (or the file name) holds whole; nothing when it is not one job
   labels         Base, R1, R2… (revisions in upload order), CO1, CO2… (change orders in upload order)
   progress       checked rows per block and per document; a Not priced block counts only once something in it is
-                 checked (the viewer, ui/estimating/estimates/viewer.js, shows the same numbers)
+                 checked (the viewer, ui/estimating/estimates/viewer.js, shows the same numbers); a job's overall
+                 progress counts the newest of Base and its revisions once, plus its change orders (revisions.current)
   for_job        a job's estimator and Base link for the Jobs panel, by library id or job number (E17)
 """
 import datetime, io, json, os, re, secrets, shutil, threading, time
@@ -33,7 +43,7 @@ from email.parser import BytesParser
 from email.policy import HTTP
 
 from web import inside
-from . import overrides, workbook
+from . import overrides, revisions, workbook
 
 ID_RE = re.compile(r'^[0-9a-f]{16}$')
 EXTS = ('.xlsx', '.xlsm')
@@ -254,6 +264,54 @@ class Store:
         f = self.folder(eid)
         return _read_json(os.path.join(f, 'parsed.json')) if f else None
 
+    def _save(self, st):
+        _write_json(os.path.join(self.folder(st['id']), 'state.json'), st)
+
+    # ---- one checklist per chain (#103) ----
+    def owner(self, st, by_id=None):
+        """The state holding st's checklist: the root of its Base / revision chain (st itself for a Base, a change order
+        or a revision whose chain is broken). by_id: {id: state} to look in instead of reading each from disk."""
+        get = by_id.get if by_id is not None else self.state
+        cur, seen = st, {st['id']}
+        while cur.get('type') == 'revision' and cur.get('of') and cur['of'] not in seen:
+            nxt = get(cur['of'])
+            if not nxt or nxt.get('type') not in ('base', 'revision'):
+                break
+            seen.add(nxt['id'])
+            cur = nxt
+        return cur
+
+    def base_of(self, st, docs=None):
+        """The Base state of st's job (the oldest one), or None."""
+        job = st.get('job')
+        docs = docs if docs is not None else (self._docs(job['id']) if job else [])
+        bases = sorted((d for d in docs if d.get('type') == 'base'), key=lambda d: (d.get('uploaded') or '', d['id']))
+        return bases[0] if bases else None
+
+    def compare(self, st, docs=None):
+        """A revision's or change order's differences from its job's Base (revisions.diff) plus {base: its id}; None for
+        a Base, or when the job has none."""
+        if st.get('type') == 'base':
+            return None
+        base = self.base_of(st, docs)
+        if not base:
+            return None
+        out = revisions.diff(self.parsed(base['id']) or {}, self.parsed(st['id']) or {})
+        out['base'] = base['id']
+        return out
+
+    def _carry(self, st, sh):
+        """Run the carry-over for revision st onto its chain's shared state sh; both saved."""
+        prev = self.parsed(st.get('of')) or {}
+        base = self.base_of(st)
+        names = (self.parsed(base['id']) or {},) if base else ()
+        rep = revisions.carry(sh, prev, self.parsed(st['id']) or {}, st['id'], names)
+        rep['from'] = st.get('of')
+        st['carry'] = rep
+        self._save(sh)
+        self._save(st)
+        return rep
+
     # ---- reading a workbook ----
     @staticmethod
     def check_file(file_name, data):
@@ -339,7 +397,16 @@ class Store:
             except BaseException:
                 shutil.rmtree(tmp, ignore_errors=True)
                 raise
-        return self.summary(eid)
+            rep = None
+            if typ == 'revision':                      # its chain's checklist carries over onto it (#103)
+                st = self.state(eid)
+                sh = self.owner(st)
+                if sh['id'] != eid:
+                    rep = self._carry(st, sh)
+        out = self.summary(eid)
+        if rep is not None:
+            out['carry'] = rep
+        return out
 
     def update(self, eid, body):
         """Set job / type / of / estimator of one estimate (only the keys body has)."""
@@ -360,28 +427,51 @@ class Store:
                 moved = 'job' in body and job_id != (st.get('job') or {}).get('id')
                 typ = body.get('type', None if moved else st.get('type'))
                 of = body.get('of', None if moved or 'type' in body else st.get('of'))
+                was = self.owner(st)
                 st['job'], st['type'], st['of'] = self._resolve(eid, job_id, typ, of)
-            _write_json(os.path.join(self.folder(eid), 'state.json'), st)
+                now = self.owner(st)
+                if was['id'] != now['id']:
+                    if was['id'] == eid:               # joins a chain: its own checklist folds into the chain's
+                        revisions.merge(now, st)
+                        self._carry(st, now)
+                    elif now['id'] == eid:             # leaves a chain: starts with a copy of the chain's checklist
+                        st.update(json.loads(json.dumps({k: was.get(k) for k in revisions.SHARED})))
+                        revisions.norm(st)
+                        st.pop('carry', None)
+                    else:                              # from one chain to another: the new chain's checklist applies
+                        self._carry(st, now)
+            self._save(st)
         return self.summary(eid)
 
     def delete(self, eid):
         """Move the estimate's folder to estimating/trash/ (recoverable by hand)."""
         with self.lock:
             src = self.folder(eid)
-            if not src or self.state(eid) is None:
+            st = self.state(eid)
+            if not src or st is None:
                 raise Refused(404, 'not-found', 'No such estimate.')
             os.makedirs(self.trash, exist_ok=True)
             dst = inside(self.trash, '%s-%s' % (eid, time.strftime('%Y%m%d-%H%M%S')))
             if not dst or os.path.exists(dst):
                 raise Refused(409, 'busy', 'Try again.')
+            by_id = {s['id']: s for s in self.states()}
+            heirs = [s for s in by_id.values() if s['id'] != eid and self.owner(s, by_id)['id'] == eid]
             shutil.move(src, dst)
+            # revisions whose checklist lived in the deleted document: each chain left keeps a copy at its new root
+            by_id.pop(eid, None)
+            for root in {self.owner(s, by_id)['id'] for s in heirs}:
+                r = by_id[root]
+                r.update(json.loads(json.dumps({k: st.get(k) for k in revisions.SHARED})))
+                revisions.norm(r)
+                self._save(r)
         return dict(ok=True, id=eid)
 
     # ---- reads for the page ----
-    def summary(self, eid, st=None, label=None):
+    def summary(self, eid, st=None, label=None, by_id=None):
         st = st or self.state(eid)
+        sh = self.owner(st, by_id)
         p = self.parsed(eid) or {}
-        pr = progress(overrides.apply(p, st.get('overrides')), st.get('checks'))
+        pr = progress(overrides.apply(p, sh.get('overrides')), sh.get('checks'))
         if label is None:
             job = st.get('job')
             label = labels(self._docs(job['id'])).get(eid) if job else 'Base'
@@ -393,6 +483,7 @@ class Store:
     def home(self):
         """The home list: one entry per job with estimates (each No-job-yet estimate on its own), newest first."""
         states = self.states()
+        by_id = {s['id']: s for s in states}
         groups = {}
         for st in states:
             j = st.get('job')
@@ -401,9 +492,11 @@ class Store:
         out = []
         for (kind, key), docs in groups.items():
             lab = labels(docs) if kind == 'job' else {docs[0]['id']: 'Base'}
-            items = sorted((self.summary(d['id'], d, lab.get(d['id'])) for d in docs),
+            items = sorted((self.summary(d['id'], d, lab.get(d['id']), by_id) for d in docs),
                            key=lambda s: (s['label'] != 'Base', s['label'][:2] == 'CO', s['uploaded'] or ''))
-            rows, checked = sum(s['rows'] for s in items), sum(s['checked'] for s in items)
+            cur = revisions.current(items)
+            rows = sum(s['rows'] for s in items if s['id'] in cur)
+            checked = sum(s['checked'] for s in items if s['id'] in cur)
             est = next((s['estimator'] for s in items if s['label'] == 'Base' and s['estimator']), '') or \
                 next((s['estimator'] for s in items if s['estimator']), '')
             if kind == 'job':
@@ -439,8 +532,10 @@ class Store:
         if st is None:
             raise Refused(404, 'not-found', 'No such estimate.')
         p = self.parsed(eid)
-        return dict(summary=self.summary(eid, st), state=st, parsed=p,
-                    progress=progress(overrides.apply(p, st.get('overrides')), st.get('checks')))
+        sh = revisions.norm(self.owner(st))
+        state = dict(st, **{k: sh[k] for k in revisions.SHARED})
+        return dict(summary=self.summary(eid, st), state=state, parsed=p, shared=sh['id'], diff=self.compare(st),
+                    progress=progress(overrides.apply(p, sh['overrides']), sh['checks']))
 
     def check(self, eid, body):
         """Check or uncheck rows of one estimate: body {checks: {row id: true | false}}. Only rows its workbook has;
@@ -452,20 +547,21 @@ class Store:
             st = self.state(eid)
             if st is None:
                 raise Refused(404, 'not-found', 'No such estimate.')
-            p = overrides.apply(self.parsed(eid) or {}, st.get('overrides'))
+            sh = revisions.norm(self.owner(st))            # Base and its revisions: one checklist (#103)
+            p = overrides.apply(self.parsed(eid) or {}, sh['overrides'])
             known = {r['id'] for b in p.get('blocks', []) for r in b.get('points', []) + b.get('devices', [])}
             unknown = [k for k in sets if k not in known]
             if unknown:
                 raise Refused(400, 'unknown-row', 'No such row in this estimate: %s.' % unknown[0][:80])
-            checks = dict(st.get('checks') or {})
+            checks = sh['checks']
             for k, v in sets.items():
                 if v:
                     checks[k] = True
+                    sh['recheck'].pop(k, None)             # re-checked: the re-check mark goes
                 else:
                     checks.pop(k, None)
-            st['checks'] = checks
-            _write_json(os.path.join(self.folder(eid), 'state.json'), st)
-        return dict(id=eid, checks=checks, progress=progress(p, checks))
+            self._save(sh)
+        return dict(id=eid, checks=checks, recheck=sh['recheck'], progress=progress(p, checks))
 
     def change(self, eid, fn):
         """Run fn(parsed, state) -> dict on one estimate and save its state (overrides and comments, #102: the ops are
@@ -474,12 +570,13 @@ class Store:
             st = self.state(eid)
             if st is None:
                 raise Refused(404, 'not-found', 'No such estimate.')
+            st = revisions.norm(self.owner(st))            # Base and its revisions: one checklist (#103)
             p = self.parsed(eid) or {}
             try:
                 out = fn(p, st)
             except overrides.Bad as e:
                 raise Refused(404 if e.code == 'not-found' else 400, e.code, e.msg) from None
-            _write_json(os.path.join(self.folder(eid), 'state.json'), st)
-        out.update(id=eid, overrides=st['overrides'], comments=st['comments'], checks=st.get('checks') or {},
-                   progress=progress(overrides.apply(p, st['overrides']), st.get('checks')))
+            self._save(st)
+        out.update(id=eid, overrides=st['overrides'], comments=st['comments'], checks=st['checks'],
+                   recheck=st['recheck'], progress=progress(overrides.apply(p, st['overrides']), st['checks']))
         return out

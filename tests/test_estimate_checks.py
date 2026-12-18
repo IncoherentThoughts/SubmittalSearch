@@ -69,7 +69,8 @@ class Checks(ApiBase):
     def test_home_list_and_restart_keep_the_checks(self):
         eid = self.add_old(job='a1b2c3d4e5f6')
         self.check(eid, {FANS[0]: True, FANS[2]: True})
-        new = self.upload('new.xlsx', make_new_estimate(), job='a1b2c3d4e5f6')[1]['id']
+        # a change order keeps its own checks (a revision would share Base's: tests/test_estimate_revisions.py)
+        new = self.upload('new.xlsx', make_new_estimate(), job='a1b2c3d4e5f6', type='change')[1]['id']
         code, out = self.check(new, {'pump skid::pump 1 s/s': True, 'pump skid::device::ofx48': True})
         self.assertEqual(code, 200, out)
         routes.STORES.clear()                                         # a server restart: nothing kept in memory

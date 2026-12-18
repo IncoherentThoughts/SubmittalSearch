@@ -1,5 +1,6 @@
 """Synthetic index fixtures (made-up jobs and text only)."""
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -344,9 +345,11 @@ def make_old_estimate():
                       ('Misc Spredsheet', {'A4': 'JOB NAME ', 'D4': 'Other Name'})], creator='Ann Author', ext='xlsm')
 
 
-def make_new_estimate():
+def make_new_estimate(edit=None):
     """-> bytes of a 2026-template .xlsx ("FAS Estimate Revised 01-26" style): points sheet `IO Summary`, totals in
-    row 2, blocks marked `x` in AF, no project name or estimator."""
+    row 2, blocks marked `x` in AF, no project name or estimator. edit(row, clear, io), when given, changes the sheet
+    before it is written (a revision or change order of it, #103): row(r, name, ai=…, …) sets a row's cells as below,
+    clear(r) empties row r, io is the cell dict."""
     io = {'A1': 'System/Point Name', 'B1': 'EQ QTY', 'C1': '  AI  ', 'D1': '  DI   ', 'E1': '  DO  ', 'F1': '  AO  ',
           'G1': 'RNET', 'H1': 'TPI', 'I1': 'Notes', 'J1': 'DEV QTY', 'K1': 'Device',
           'C2': Formula('SUMIFS(C3:C99,$AF3:$AF99,"x")', 4), 'E2': 3, 'J2': 9, 'K2': 'Device', 'AE2': 1000}
@@ -379,6 +382,11 @@ def make_new_estimate():
     row(35, 'Equipment Name', qty=1, mark='x')
     row(36, qty=1, dev='100VA Transformer')
     row(51, 'Equipment Name', mark='x')
+    if edit:
+        def clear(r):
+            for k in [k for k in io if re.match(r'[A-Z]+%d$' % r, k)]:
+                del io[k]
+        edit(row, clear, io)
     sheets = [('Summary Sheet', {'A1': 'Total', 'B1': 1000}), ('Estimate Spreadsheet', {'A5': 'LABOR', 'B5': 40}),
               ('IO Summary', io), ('Rates & Standards', {'A1': 'Rate'}), ('Parts List', {'A1': 'OF683XT-E2'})]
     return make_xlsx(sheets, creator='Bo Builder')

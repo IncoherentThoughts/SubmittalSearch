@@ -162,9 +162,12 @@ window.Overrides = (() => {
     const p = saving.then(() => send(method, `${eid}/${sub}`, body)).then(out => {
       const d = V.doc(eid);
       if (d) {
+        // the answer's checklist whole: a deleted added row's check is gone; a revision's are its chain's (#103), so
+        // rows this document doesn't have keep theirs
         d.state.overrides = out.overrides; d.state.comments = out.comments;
+        if (out.checks) d.state.checks = out.checks;
+        if (out.recheck) d.state.recheck = out.recheck;
         V.prep(d);
-        for (const id of Object.keys(d.state.checks)) if (!d.rows.has(id)) delete d.state.checks[id];   // a deleted added row
       }
       return out;
     });

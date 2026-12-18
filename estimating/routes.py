@@ -10,14 +10,18 @@ APIs (JSON; writes are same-origin only, as everywhere: server.py checks Host an
   GET    /api/estimating/library          the job library for the job pickers: [{id, number, name, first_issued}]
   GET    /api/estimating/estimates        the home list: [{key, job, name, number, estimator, newest, docs, rows, checked}]
   POST   /api/estimating/estimates/preview  multipart `file`: what the drop zone's row prefills (nothing is stored)
-  POST   /api/estimating/estimates        multipart `file` + optional `job`, `type`, `of`, `estimator`: add one (201)
-  GET    /api/estimating/estimates/<id>   {summary, state, parsed, progress}
+  POST   /api/estimating/estimates        multipart `file` + optional `job`, `type`, `of`, `estimator`: add one (201);
+                                          a revision's answer has `carry`, its carry-over report (#103)
+  GET    /api/estimating/estimates/<id>   {summary, state, parsed, progress, shared, diff}: state's checks, overrides,
+                                          comments and recheck are the chain's (shared: the id holding them); diff is
+                                          its differences from the job's Base (estimating/revisions.py, #103)
   PUT    /api/estimating/estimates/<id>   JSON {job?, type?, of?, estimator?}
   GET    /api/estimating/jobs/<job>       the Submittals Jobs panel's Estimator row (E17): <job> is a library id or a
                                           job number -> {job, estimator, estimate, label, href} (href: the Base in the
                                           viewer); 404 when the job has no estimate, 400 a bad <job>, 409 a shared number
   PUT    /api/estimating/estimates/<id>/checks  JSON {checks: {row id: true | false}}: check / uncheck rows (the
-                                          viewer's checklist) -> {id, checks, progress}
+                                          viewer's checklist; a revision's go to its chain's) -> {id, checks, recheck,
+                                          progress}
   DELETE /api/estimating/estimates/<id>   move it to <data_dir>/estimating/trash/
   GET    /api/estimating/parts/search?q=  the part picker (#104): catalog search, standard parts first
   POST   /api/estimating/parts/links      JSON {names, notes}: which device names and note part numbers link to a part
