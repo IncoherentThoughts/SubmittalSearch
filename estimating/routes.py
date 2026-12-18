@@ -19,6 +19,11 @@ APIs (JSON; writes are same-origin only, as everywhere: server.py checks Host an
   PUT    /api/estimating/estimates/<id>/checks  JSON {checks: {row id: true | false}}: check / uncheck rows (the
                                           viewer's checklist) -> {id, checks, progress}
   DELETE /api/estimating/estimates/<id>   move it to <data_dir>/estimating/trash/
+  GET    /api/estimating/parts/search?q=  the part picker (#104): catalog search, standard parts first
+  POST   /api/estimating/parts/links      JSON {names, notes}: which device names and note part numbers link to a part
+  GET    /api/estimating/aliases          the name -> part map (<data_dir>/estimating/aliases.json)
+  PUT    /api/estimating/aliases          JSON: pick a part for a name, use it as typed, or clear it
+  (catalog links: estimating/catalog.py)
   PUT    /api/estimating/estimates/<id>/overrides  JSON {target, set | revert | removed}: override, revert, remove
   POST   /api/estimating/estimates/<id>/overrides  JSON {block, kind, set?}: add a row (201)
   POST   /api/estimating/estimates/<id>/comments   JSON {target, text, source?, date?}: add a comment (201)
@@ -35,12 +40,14 @@ this section's; file() returns a local path or None.
 import json, os
 
 from web import UI, inside
-from . import estimates, overrides
+from . import catalog, estimates, overrides
 
 HOME = '/estimating/estimates/'
 API = '/api/estimating/'
 EST = API + 'estimates'
 STORES = {}           # data_dir -> estimates.Store
+LINKS = {}            # data_dir -> catalog.Links
+PARTS, ALIASES = API + 'parts/', API + 'aliases'
 
 
 def mount(cfg, config_path):
@@ -59,6 +66,13 @@ def estimates_store(cfg):
     if s is None:
         s = STORES[cfg['data_dir']] = estimates.Store(cfg['data_dir'])
     return s
+
+
+def links(cfg):
+    k = (cfg['data_dir'], cfg['parts_tool'])
+    if k not in LINKS:
+        LINKS[k] = catalog.Links(os.path.join(cfg['parts_tool'], 'data', 'catalog.json'), cfg['data_dir'])
+    return LINKS[k]
 
 
 def file(cfg, path):
@@ -147,6 +161,10 @@ def get(h, cfg, path, query, head):
             return h.send_json(s.library.jobs()) or True
         if path == EST:
             return h.send_json(s.home()) or True
+        if path == PARTS + 'search':
+            return h.send_json(links(cfg).search(catalog.search_query(query))) or True
+        if path == ALIASES:
+            return h.send_json({'names': links(cfg).aliases()}) or True
         eid = _one_id(path)
         if eid is not None:
             return h.send_json(s.one(eid)) or True
@@ -163,6 +181,11 @@ def post(h, cfg, path, query):
     store(cfg)
     if _notes(h, cfg, 'POST', path):
         return True
+    if path == PARTS + 'links':
+        try:
+            return h.send_json(links(cfg).links(*catalog.links_body(_json(h)))) or True
+        except estimates.Refused as e:
+            return _refused(h, e) or True
     if path not in (EST, EST + '/preview'):
         return h.send_error(404) or True
     s = estimates_store(cfg)
@@ -187,6 +210,11 @@ def put(h, cfg, path):
     store(cfg)
     if _notes(h, cfg, 'PUT', path):
         return True
+    if path == ALIASES:
+        try:
+            return h.send_json(links(cfg).set_alias(_json(h))) or True
+        except estimates.Refused as e:
+            return _refused(h, e) or True
     eid, checks = _one_id(path), _sub_id(path, 'checks')
     if eid is None and checks is None:
         return h.send_error(404) or True

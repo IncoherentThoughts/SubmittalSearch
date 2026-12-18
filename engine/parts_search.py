@@ -12,6 +12,8 @@ Matching, best first
                 (words of 5+ letters, also in a token's leading part); score 30 - 4 * the worst word's kind, +1 when a word hits the part number
                 or maker
 Ties: shorter part numbers first, then by part number.
+PartsIndex.recs keeps those records (a standard one's list entry in `_std`, `_nosd` when the catalog lacks it), so the
+Estimating picker (estimating/catalog.py) answers with records from this same index and search.
 """
 import bisect
 import json
@@ -49,10 +51,12 @@ class PartsIndex:
             if hit:
                 for r in hit:
                     r['_more'] += ' standard ' + more
+                    r.setdefault('_std', s)
             else:
                 recs.append({'PartNumber': s.get('PartNumber', ''), 'Manufacturer': s.get('Manufacturer', ''),
                              'Description': s.get('Description', ''), 'Category': s.get('Category', ''), 'ID': '',
-                             '_more': 'standard ' + more})
+                             '_more': 'standard ' + more, '_std': s, '_nosd': True})
+        self.recs = recs                      # the records hits number (catalog, then standard-only), with _std / _nosd
         self.n_catalog, self.n_extra = len(parts), len(recs) - len(parts)
         self.pn = [pnorm(r.get('PartNumber')) for r in recs]
         self.idn = [pnorm(r.get('ID')) for r in recs]
