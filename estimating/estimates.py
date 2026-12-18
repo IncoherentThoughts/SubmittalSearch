@@ -16,7 +16,8 @@ state.json
              file's author is only offered as a suggestion (E17)
   checks     {row id: true} for every checked row (point or device; ids from workbook.parse, equipment + row name),
              set through Store.check (the viewer, #101)
-  overrides / comments   filled by #102
+  overrides / comments   overrides and comments (#102): the model is estimating/overrides.py, written through
+             Store.change; progress counts the overridden rows (added rows in, removed rows out)
 
 Rules kept here (tested in tests/test_estimates_api.py)
   default_type   Base when the job has no document yet, else Revision of its newest document (E11)
@@ -32,7 +33,7 @@ from email.parser import BytesParser
 from email.policy import HTTP
 
 from web import inside
-from . import workbook
+from . import overrides, workbook
 
 ID_RE = re.compile(r'^[0-9a-f]{16}$')
 EXTS = ('.xlsx', '.xlsm')
@@ -166,8 +167,8 @@ def labels(docs):
 
 
 def block_rows(block):
-    """The ids of a block's checkable rows: its points, then its device list."""
-    return [r['id'] for r in block.get('points', [])] + [d['id'] for d in block.get('devices', [])]
+    """The ids of a block's checkable rows: its points, then its device list (rows marked Removed left out)."""
+    return [r['id'] for r in block.get('points', []) + block.get('devices', []) if not r.get('removed')]
 
 
 def progress(parsed, checks):
@@ -380,7 +381,7 @@ class Store:
     def summary(self, eid, st=None, label=None):
         st = st or self.state(eid)
         p = self.parsed(eid) or {}
-        pr = progress(p, st.get('checks'))
+        pr = progress(overrides.apply(p, st.get('overrides')), st.get('checks'))
         if label is None:
             job = st.get('job')
             label = labels(self._docs(job['id'])).get(eid) if job else 'Base'
@@ -438,7 +439,8 @@ class Store:
         if st is None:
             raise Refused(404, 'not-found', 'No such estimate.')
         p = self.parsed(eid)
-        return dict(summary=self.summary(eid, st), state=st, parsed=p, progress=progress(p, st.get('checks')))
+        return dict(summary=self.summary(eid, st), state=st, parsed=p,
+                    progress=progress(overrides.apply(p, st.get('overrides')), st.get('checks')))
 
     def check(self, eid, body):
         """Check or uncheck rows of one estimate: body {checks: {row id: true | false}}. Only rows its workbook has;
@@ -450,8 +452,8 @@ class Store:
             st = self.state(eid)
             if st is None:
                 raise Refused(404, 'not-found', 'No such estimate.')
-            p = self.parsed(eid) or {}
-            known = {i for b in p.get('blocks', []) for i in block_rows(b)}
+            p = overrides.apply(self.parsed(eid) or {}, st.get('overrides'))
+            known = {r['id'] for b in p.get('blocks', []) for r in b.get('points', []) + b.get('devices', [])}
             unknown = [k for k in sets if k not in known]
             if unknown:
                 raise Refused(400, 'unknown-row', 'No such row in this estimate: %s.' % unknown[0][:80])
@@ -464,3 +466,20 @@ class Store:
             st['checks'] = checks
             _write_json(os.path.join(self.folder(eid), 'state.json'), st)
         return dict(id=eid, checks=checks, progress=progress(p, checks))
+
+    def change(self, eid, fn):
+        """Run fn(parsed, state) -> dict on one estimate and save its state (overrides and comments, #102: the ops are
+        estimating/overrides.py). -> fn's answer plus {id, overrides, comments, checks, progress}."""
+        with self.lock:
+            st = self.state(eid)
+            if st is None:
+                raise Refused(404, 'not-found', 'No such estimate.')
+            p = self.parsed(eid) or {}
+            try:
+                out = fn(p, st)
+            except overrides.Bad as e:
+                raise Refused(404 if e.code == 'not-found' else 400, e.code, e.msg) from None
+            _write_json(os.path.join(self.folder(eid), 'state.json'), st)
+        out.update(id=eid, overrides=st['overrides'], comments=st['comments'], checks=st.get('checks') or {},
+                   progress=progress(overrides.apply(p, st['overrides']), st.get('checks')))
+        return out
