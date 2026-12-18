@@ -1,14 +1,20 @@
 /* Estimates home landing panel (landing.js): the shell's fetch panel (/shell/fetch.css, as on the Jobs home) on the
-   page colour, in a slim left column: no logos, the lines and bars stacked, a size smaller than on Jobs. */
-#land{padding:2px;margin:-2px}
-.lnd{display:flex;flex-direction:column;gap:16px;padding:2px 4px 8px;color:var(--ink);font-family:var(--mono)}
-.lnd .hm-title{font-size:13px;margin-bottom:10px}
-.lnd .hm-kv{gap:3px 10px}
-.lnd .hm-kv dt{font-size:9.5px}
-.lnd .hm-kv .v{font-size:12px}
-.lnd .hm-kv .d{display:block;font-size:10.5px;margin-left:0}
-.lnd .hm-sw{height:9px;margin-top:10px}
-.lnd .hm-bars{grid-template-columns:1fr;gap:14px;margin-top:0;padding-top:12px}
-.lnd .hm-sec h4{font-size:9px;margin-bottom:5px}
-.lnd .hm-row{grid-template-columns:var(--hm-lab,28px) 1fr 22px;gap:7px;margin:3px 0;font-size:10px}
-.lnd .hm-leg{font-size:10px}
+   page colour, in a slim left column pulled toward the page edge: no logos or title, the lines and bars stacked tight.
+   The column scrolls without a visible scrollbar. (The three columns: estimates.css › .body.est.) */
+#land{padding:2px;margin:-2px -2px -2px -10px;scrollbar-width:none}
+#land::-webkit-scrollbar{display:none}
+.lnd{display:flex;flex-direction:column;gap:10px;padding:0 2px 8px 0;color:var(--ink);font-family:var(--mono)}
+.lnd .hm-kv{gap:0 8px}
+.lnd .hm-kv dt{font-size:9px;line-height:1.5}
+.lnd .hm-kv dd{line-height:1.25;margin-bottom:3px}
+.lnd .hm-kv .v{font-size:11.5px}
+.lnd .hm-kv .d{display:block;font-size:10px;line-height:1.2}
+.lnd .hm-sw{height:7px;margin-top:6px}
+.lnd .hm-sw i{width:20px}
+.lnd .hm-bars{grid-template-columns:1fr;gap:9px;margin-top:0;padding-top:9px}
+.lnd .hm-sec h4{font-size:8.5px;margin-bottom:4px}
+.lnd .hm-row{grid-template-columns:var(--hm-lab,26px) 1fr 20px;gap:6px;margin:1px 0;font-size:9.5px}
+.lnd .hm-row .track{height:4px}
+.lnd .hm-stack{height:5px}
+.lnd .hm-leg{gap:0;margin-top:4px;font-size:9.5px;line-height:1.35}
+.lnd .hm-leg span{font-size:9.5px}

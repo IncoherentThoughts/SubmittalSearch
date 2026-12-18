@@ -403,8 +403,8 @@ panels.
   Jobs, Documents (revisions, change orders), Points (the workbooks' I/O totals of each job's current documents, priced
   blocks only), Progress, Completed, Latest, Added (this month, last date), Estimators; bars: Points by type, Jobs by
   progress, Added per month. Shown while the box is empty and nothing is being added. It stands in a slim left
-  column (230px; 200px under 1100px wide) on the page colour, without the logos, its lines and bars stacked and a size
-  smaller than on Jobs (picked 2026-12-18 from four placements: right column, band over the list, as on Jobs, left column).
+  column (180px; 160px under 1100px wide) pulled toward the page edge, on the page colour, without the logos or title
+  line, its lines and bars stacked tight, scrolling with no visible scrollbar (picked 2026-12-18 from four placements: right column, band over the list, as on Jobs, left column).
 - A click on empty space (the blank list under the rows, the page, the empty right column) clears the selection, as
   Esc does.
 - Home list rows (2026-12-18): a click selects a job (its documents' info cards on the right: job, type, estimator; no

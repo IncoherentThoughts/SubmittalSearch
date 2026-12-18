@@ -2,7 +2,7 @@
  * fetch.css) with estimate numbers, on the page colour over the dot grid. Data: /api/estimating/stats
  * (estimating/stats.py), fetched when the home list loads (app.js calls reload() after every load, so edits, marks and
  * deletes show). Latest opens the newest job's estimate.
- * It stands in a slim left column (DESIGN.md › Estimating › Layout), no logos, a size smaller than on Jobs.
+ * It stands in a slim left column (DESIGN.md › Estimating › Layout), no logos or title line, compact.
  * app.js shows it only while the box is empty, nothing is being added and there are estimates.
  */
 window.Landing = (() => {
@@ -41,7 +41,7 @@ window.Landing = (() => {
   function html() {
     load();
     if (!ST) return "";
-    return `<section class="lnd" aria-label="Estimates at a glance"><div class="hm-info">${Fetch.title("submittal", "estimating") + lines() + Fetch.swatches()}</div><div class="hm-bars">${points() + progress() + months()}</div></section>`;
+    return `<section class="lnd" aria-label="Estimates at a glance"><div class="hm-info">${lines() + Fetch.swatches()}</div><div class="hm-bars">${points() + progress() + months()}</div></section>`;
   }
   function reload() { pending = null; return load(); }
   return { html, reload, ready(f) { onReady = f; } };
