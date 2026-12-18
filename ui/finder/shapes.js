@@ -223,7 +223,9 @@
     <div class="tw"><table class="st"><thead><tr><th scope="col">In More Shapes</th><th scope="col">Comes from</th><th scope="col">Notes</th></tr></thead>
     <tr><td>Cable · Controllers and Devices · Misc · Reports · Riser</td><td>Installed SystemDraw (C:\\ProgramData\\SystemDraw\\Stencils\\SystemDraw)</td><td>Replaced when SystemDraw is reinstalled or updated. <b>Controllers and Devices › Controllers</b> is empty on this install.</td></tr>
     ${C.SITE.stencilRows}
-    <tr><td>My Shapes › Favorites</td><td>Documents\\My Shapes</td><td>Your own stencil.</td></tr></table></div>`, catBand());
+    <tr><td>My Shapes › Favorites</td><td>Documents\\My Shapes</td><td>Your own stencil.</td></tr></table></div>
+    <h2>Keys</h2>
+    <p><span class="kbd">/</span> goes to the header search box, on every tab (not while typing in a field).</p>`, catBand());
   }
 
   function route(h) {

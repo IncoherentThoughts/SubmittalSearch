@@ -470,7 +470,6 @@
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (Review.key(e)) return;   // synonym review (#5): its keys while open
     if (Guide.key(e)) return;   // ? and Esc (#8)
-    if (e.key === "/") { e.preventDefault(); $("#q").focus(); return; }
     if (Search.key(e)) return;
     if (S.view === "list") {   // Esc on all jobs: clear the search or filter
       const q = $("#q");
