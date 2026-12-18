@@ -1,6 +1,6 @@
 # SubmittalSearch — notes for Claude
 
-Local, read-only browser for past SystemDraw (Visio) submittal jobs. Read `README.md` and `DESIGN.md` before changing anything; decisions there (Q1–Q29, UI › Look) are settled. Don't reopen them.
+Local, read-only browser for past SystemDraw (Visio) submittal jobs. Read `README.md` and `DESIGN.md` before changing anything; decisions there (Q1–Q29, Estimating E1–E29, UI › Look) are settled. Don't reopen them.
 
 ## This repo is PUBLIC
 Never commit, and never write in issues, PRs or commit messages, any job names, customer names, people's names, company name, SharePoint or local data paths, or rendered data (SVG/PNG/text pulled from jobs). Tests use synthetic fixtures (`tests/fixtures.py`). Machine paths live in the git-ignored `config.local.json`.
