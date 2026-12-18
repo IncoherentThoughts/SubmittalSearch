@@ -1,0 +1,90 @@
+/* Overrides and comments in the estimate viewer (#102, DESIGN.md › Estimating › Overrides and comments). Colour roles
+   only: the shell's Changed role (--changed, light and dark) for overridden values and the row's edge mark; text on it is
+   --on-part, as on the part colours. Fields, buttons and confirms are the Estimates tab's (.fld, .btn, .confirm in
+   estimates.css); cells, .kv and fold headers are the shell's. */
+
+/* an overridden value: the Changed colour on the panel, a Changed chip on coloured cells (block header, ESTIMATE, ROW) */
+.est-view .ov{color:var(--changed);font-weight:600}
+.est-view .bh .ov,.est-view .hd .ov,.est-view .band .ov{color:var(--on-part);background:var(--changed);padding:0 5px;border-radius:3px;font-weight:500}
+.est-view .bh .u .ov{font-size:12px}
+/* the row's edge mark; Added / Removed pills; a removed row stays in place, struck through */
+.et tr.row.chg td:first-child{box-shadow:inset 3px 0 0 var(--changed)}
+.opill{display:inline-flex;align-items:center;margin-left:8px;padding:0 7px;border-radius:999px;font:500 10.5px/1.6 var(--mono);
+  color:var(--changed);box-shadow:inset 0 0 0 1px var(--changed);white-space:nowrap;text-decoration:none}
+.band .opill,.hd .opill{color:var(--on-part);background:var(--changed);box-shadow:none}
+.et tr.row.rem td:not(.cbc){opacity:.5}
+.et tr.row.rem td:not(.cbc)>*:not(.opill):not(.cmk),.et tr.row.rem td.n,.et tr.row.rem td.nt{text-decoration:line-through}
+.et tr.row.rem input[type=checkbox]{visibility:hidden}
+/* a comment marker: a speech mark and the count */
+.cmk{display:inline-flex;align-items:center;gap:3px;margin-left:8px;font:500 11px/1 var(--mono);color:var(--ink3);vertical-align:middle}
+.cmk svg{width:13px;height:13px}
+.bh .cmk{color:color-mix(in srgb,var(--cream) 80%,transparent);margin-left:0}
+.bh .oadd{width:26px;height:26px;color:var(--cream);opacity:.7}
+.bh .oadd:hover{opacity:1;background:color-mix(in srgb,var(--cream) 14%,transparent)}
+.bh .oadd svg{width:14px;height:14px}
+
+/* ROW card: estimate vs override, with Revert per field */
+.ovl{margin-top:4px}
+.ovl .och{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 6px}
+.oest{text-decoration:line-through;opacity:.8}
+.oarr{opacity:.7}
+.olink{font-size:12.5px;text-decoration:underline;text-underline-offset:2px;opacity:.9}
+.olink:hover{opacity:1}
+.ova{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:14px}
+.ova .oadds{display:flex;gap:10px;margin-left:auto}
+.band .btn{color:var(--cream);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cream) 45%,transparent);display:inline-flex;align-items:center;gap:6px;padding:5px 8px 5px 12px}
+.band .btn:hover{background:color-mix(in srgb,var(--cream) 14%,transparent);color:var(--cream)}
+.band .btn:disabled{opacity:.45;cursor:default;background:none}
+.band .btn.primary,.band .btn.danger{background:var(--cream);color:var(--band);box-shadow:none}
+.band .btn.primary .kbd,.band .btn.danger .kbd{color:var(--band);border-color:color-mix(in srgb,var(--band) 45%,transparent)}
+.band .confirm span{color:var(--cream)}
+.ocf{margin-top:14px}
+
+/* the forms: the override form in the ROW card, the comment form in the Comments cell */
+.ovf{display:grid;gap:10px;margin-top:14px}
+.ofg{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.ofg.ios6{grid-template-columns:repeat(auto-fill,minmax(46px,1fr))}
+.ofl{display:grid;gap:4px;min-width:0}
+.ofl .lab{font-size:10px}
+.band .ofl .lab{color:color-mix(in srgb,var(--cream) 80%,transparent)}
+.ofl.n .fld{font-family:var(--mono);text-align:right}
+.ofl.io .fld{padding:5px 6px}
+.ovf textarea.fld{resize:vertical;min-height:62px;font:inherit;font-size:13px;line-height:1.4}
+.ofl.dt{max-width:150px}
+.band .fld{background:var(--panel);color:var(--ink);border-color:transparent}
+.obtns{display:flex;justify-content:flex-end;gap:8px}
+.obtns .btn{display:inline-flex;align-items:center;gap:6px}
+.obtns .kbd{font-size:9.5px;padding:2px 4px}
+.oon{justify-self:start;margin:0}
+.oon button{padding:3px 10px;font:500 12px/1.3 var(--mono)}
+
+/* the Comments cell (panel colour) */
+.ccell{flex:none}
+.ccell .fhd{margin-bottom:4px}
+.ccell .fhd .ico{width:26px;height:26px}
+.ccell .cn{color:var(--accent);margin-left:4px}
+.ccell.folded .cbody{display:none}
+.cbody>p{margin:4px 0 0}
+.cm{padding:10px 0;border-top:1px solid var(--line)}
+.cbody>.ovf+.cm,.cbody>.cm:first-child{border-top:0}
+.cm .ctx{margin:0;font-size:13.5px;white-space:pre-wrap;overflow-wrap:anywhere}
+.cm .cmeta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:5px 0 0;font-size:12px;color:var(--ink3)}
+.cm .cmeta .opill{margin-left:0;color:var(--ink3);box-shadow:inset 0 0 0 1px var(--line2)}
+.cm .csrc{overflow-wrap:anywhere}
+.cm .cacts{margin-left:auto;display:flex;gap:2px}
+.cm .cacts .ico{width:24px;height:24px;color:var(--ink3)}
+.cm .cacts .ico:hover{color:var(--ink);background:var(--hover)}
+.cm .cacts svg{width:13px;height:13px}
+
+/* ESTIMATE card: All comments */
+.allc{display:grid;gap:6px;margin-top:4px}
+.allc .sep{height:1px;background:color-mix(in srgb,currentColor 20%,transparent);margin:7px 0 4px}
+.allc>p{margin:0}
+.acl{display:grid;max-height:240px;overflow-y:auto;margin:0 -8px}
+.ac{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;text-align:left;padding:5px 8px;border-radius:4px;font-size:13px}
+.ac:hover{background:color-mix(in srgb,var(--cream) 12%,transparent)}
+.ac .acn{grid-column:1/-1;font:500 10.5px/1.5 var(--mono);letter-spacing:.04em;text-transform:uppercase}
+.hd .acn{color:color-mix(in srgb,var(--cream) 72%,transparent)}
+.ac .acd{font-size:11.5px;opacity:.75}
+.ova .btn,.olink,.ac,.cm .cacts .ico{transition:background-color var(--t-fast) ease-out,color var(--t-fast) ease-out}
+#ccell{view-transition-name:vt-ccell}
