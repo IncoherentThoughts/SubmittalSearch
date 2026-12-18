@@ -594,6 +594,45 @@ class Store:
             self._save(sh)
         return dict(id=eid, checks=checks, recheck=sh['recheck'], progress=progress(p, checks))
 
+    def complete(self, eid, body):
+        """Mark a job completed, or reset it (the home list's row menu, 2026-12-18): body {done: true | false}, for
+        every document of eid's job (eid alone when it has no job). done: every row of every counted block is checked
+        (a Not priced block only when something in it already is), so each document reads 100%; false: every check is
+        dropped (0%). Re-check marks stay. -> {ok, docs: [{id, checked, rows}]}."""
+        if not isinstance(body, dict) or set(body) != {'done'} or not isinstance(body['done'], bool):
+            raise Refused(400, 'bad-request', 'Send {"done": true or false}.')
+        done = body['done']
+        with self.lock:
+            st = self.state(eid)
+            if st is None:
+                raise Refused(404, 'not-found', 'No such estimate.')
+            by_id = {s['id']: s for s in self.states()}
+            job = st.get('job')
+            docs = [s for s in by_id.values() if (s.get('job') or {}).get('id') == job['id']] if job else [by_id[eid]]
+            owners = {}
+            for d in docs:
+                sh = revisions.norm(self.owner(d, by_id))       # Base and its revisions: one checklist (#103)
+                owners[sh['id']] = sh
+                if not done:
+                    sh['checks'] = {}
+                    continue
+                p = overrides.apply(self.parsed(d['id']) or {}, sh['overrides'])
+                for b in p.get('blocks', []):
+                    ids = block_rows(b)
+                    if b.get('not_priced') and not any(sh['checks'].get(i) for i in ids):
+                        continue
+                    for i in ids:
+                        sh['checks'][i] = True
+                        sh['recheck'].pop(i, None)
+            for sh in owners.values():
+                self._save(sh)
+            out = []
+            for d in docs:
+                sh = owners[self.owner(d, by_id)['id']]
+                pr = progress(overrides.apply(self.parsed(d['id']) or {}, sh['overrides']), sh['checks'])
+                out.append(dict(id=d['id'], checked=pr['checked'], rows=pr['rows']))
+        return dict(ok=True, docs=out)
+
     def change(self, eid, fn):
         """Run fn(parsed, state) -> dict on one estimate and save its state (overrides and comments, #102: the ops are
         estimating/overrides.py). -> fn's answer plus {id, overrides, comments, checks, progress}."""

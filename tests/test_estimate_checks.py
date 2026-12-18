@@ -130,5 +130,59 @@ class Checks(ApiBase):
         self.assertEqual(self.req('GET', '/api/estimating/estimates/' + eid)[1]['state']['checks'], {})
 
 
+class Complete(ApiBase):
+    """The home list's Mark completed / Reset (2026-12-18): PUT /api/estimating/estimates/<id>/progress {done}."""
+    check, add_old = Checks.check, Checks.add_old
+
+    def done(self, eid, done, headers=None, body=None):
+        body = json.dumps({'done': done} if body is None else body).encode()
+        return self.req('PUT', '/api/estimating/estimates/%s/progress' % eid, body, 'application/json', headers)
+
+    def test_mark_completed_then_reset_the_whole_job(self):
+        eid = self.add_old(job='a1b2c3d4e5f6')
+        co = self.upload('new.xlsx', make_new_estimate(), job='a1b2c3d4e5f6', type='change')[1]['id']
+        self.check(eid, {FANS[0]: True})
+        code, out = self.done(co, True)                                # any document of the job marks all of it
+        self.assertEqual(code, 200, out)
+        self.assertEqual(sorted(d['id'] for d in out['docs']), sorted([eid, co]))
+        self.assertTrue(all(d['checked'] == d['rows'] > 0 for d in out['docs']), out)
+        g = self.req('GET', '/api/estimating/estimates')[1][0]
+        self.assertEqual(g['checked'], g['rows'])                      # 100%
+        st = self.req('GET', '/api/estimating/estimates/' + eid)[1]['state']
+        self.assertNotIn(GIZMO, st['checks'])                          # a Not priced block stays out
+        self.assertEqual(set(st['checks']), set(FANS + FAN_DEVS))
+        code, out = self.done(eid, False)
+        self.assertEqual(code, 200, out)
+        self.assertTrue(all(d['checked'] == 0 for d in out['docs']), out)
+        routes.STORES.clear()
+        g = self.req('GET', '/api/estimating/estimates')[1][0]
+        self.assertEqual(g['checked'], 0)
+        for i in (eid, co):
+            self.assertEqual(self.req('GET', '/api/estimating/estimates/' + i)[1]['state']['checks'], {})
+
+    def test_a_not_priced_block_already_started_is_completed_too(self):
+        eid = self.add_old()                                           # no job: this estimate alone
+        self.check(eid, {GIZMO: True})
+        out = self.done(eid, True)[1]
+        self.assertEqual(out['docs'], [dict(id=eid, checked=10, rows=10)])
+
+    def test_only_the_job_of_the_estimate(self):
+        a = self.add_old(job='a1b2c3d4e5f6')
+        b = self.add_old()
+        self.done(a, True)
+        self.assertEqual(self.req('GET', '/api/estimating/estimates/' + b)[1]['state']['checks'], {})
+
+    def test_bad_requests(self):
+        eid = self.add_old()
+        for body in ({'done': 'yes'}, {}, {'done': True, 'x': 1}, [True]):
+            code, out = self.done(eid, None, body=body)
+            self.assertEqual(code, 400, body)
+        self.assertEqual(self.done('0123456789abcdef', True)[0], 404)
+        self.assertEqual(self.done('..', True)[0], 404)
+        for origin in ('http://evil.example', 'null'):
+            self.assertEqual(self.done(eid, True, {'Origin': origin})[0], 403)
+        self.assertEqual(self.req('GET', '/api/estimating/estimates/' + eid)[1]['state']['checks'], {})
+
+
 if __name__ == '__main__':
     unittest.main()

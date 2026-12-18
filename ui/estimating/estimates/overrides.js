@@ -1,14 +1,18 @@
 /* Overrides and comments in the estimate viewer (#102, DESIGN.md › Estimating › Overrides and comments, Keys). The viewer
  * (viewer.js) calls these from its hooks; the state lives in the estimate's state.json (estimating/overrides.py has the
  * model) and comes back whole after every write.
- *   state.overrides  {fields: {target: {field: value}}, added: [{id, block, kind, at, <field>…}], removed: {row id: at}}
+ *   state.overrides  {fields: {target: {field: value}}, added: [{id, block, kind, at, after?, <field>…}], removed: {row id: at}}
+ *                    an added row sits after the row `after` names ('' the top of its list; none: the end), as the server
+ *                    places it (overrides.py › place); rows(d, b) gives a block's rows in that order
  *   state.comments   [{id, target, text, source, date, at}]       a target is a block id or a row id
  *   fields           block: name, qty   point: name, io.<type>, notes, device, device_qty   device row: name, qty
  * Shown: an overridden value in the Changed colour (--changed), the estimate's value on hover; a mark at the row's edge;
  *   Added / Removed pills (a removed row stays, struck through); a comment marker with the count. The ROW card lists
  *   estimate vs override with Revert per field, then the row's fields, editable at once (no Override step: Enter or
- *   leaving a field saves it, Esc puts it back), then Comment (C), Revert (R, asks first), Remove / Restore, Add point /
- *   Add device. The Comments cell (panel colour) lists the row's and its block's comments; the ESTIMATE card has All
+ *   leaving a field saves it, Esc puts it back), then Comment (C), Revert (R, asks first), Remove / Restore. A right click
+ *   on a table row (or the menu key) selects it and opens its menu (/shell/menu.js): Insert row above / below (a blank
+ *   row of the same kind, point or block device, right there, its name cell open to type in; Esc on it untouched deletes
+ *   it), Comment, Revert…, Remove / Restore (Delete row for an added one). The Comments cell (panel colour) lists the row's and its block's comments; the ESTIMATE card has All
  *   comments. Double-click a table cell to edit it in place (Enter or leaving saves, Esc cancels, Tab / Shift+Tab save
  *   and move to the next / previous editable cell); E puts the focus in the ROW card's field of the cell last clicked.
  * API: /api/estimating/estimates/<id>/overrides and …/comments[/<cid>] (estimating/routes.py), same-origin JSON.
@@ -47,9 +51,28 @@ window.Overrides = (() => {
   // the rows an estimate doesn't have, as the viewer's rows (prep() adds b and its own flags)
   function added(d, b, kind) {
     return ov(d).added.filter(a => a.block === b.id && a.kind === kind).map(a => kind === "point"
-      ? { id: a.id, row: null, name: a.name, io: Object.fromEntries(types(d).map(t => [t, a["io." + t]])), notes: a.notes || "", device: a.device, device_qty: a.device_qty, pt: true, added: true, at: a.at }
-      : { id: a.id, row: null, name: a.name, qty: a.qty, kind: null, pt: false, added: true, at: a.at });
+      ? { id: a.id, row: null, name: a.name, io: Object.fromEntries(types(d).map(t => [t, a["io." + t]])), notes: a.notes || "", device: a.device, device_qty: a.device_qty, pt: true, added: true, at: a.at, after: a.after }
+      : { id: a.id, row: null, name: a.name, qty: a.qty, kind: null, pt: false, added: true, at: a.at, after: a.after });
   }
+  // the estimate's rows with the added ones in place (the server's rule, estimating/overrides.py › place): after the row
+  // `after` names, at the top for '', else (none, or that row gone) at the end; placed in the order they were added
+  function place(L, extra) {
+    const out = [...L];
+    let pending = [...extra];
+    while (pending.length) {
+      const left = [];
+      for (const r of pending) {
+        if (r.after == null) out.push(r);
+        else if (r.after === "") out.unshift(r);
+        else { const i = out.findIndex(x => x.id === r.after); if (i < 0) left.push(r); else out.splice(i + 1, 0, r); }
+      }
+      if (left.length === pending.length) { out.push(...left); break; }
+      pending = left;
+    }
+    return out;
+  }
+  // a block's rows as the table shows them: its points, then its device list, each with its added rows in place
+  const rows = (d, b) => [...place(b.points.map(r => ({ ...r, pt: true })), added(d, b, "point")), ...place(b.devices.map(r => ({ ...r, pt: false })), added(d, b, "device"))];
   function val(d, x, k) {
     if (isBlock(x) && k === "io") {
       const R = x.rows || [];
@@ -115,8 +138,7 @@ window.Overrides = (() => {
     const acts = `<div class="ova">
       <button type="button" class="btn" data-act="ov-cmt" title="Comment (C)">Comment</button>
       <button type="button" class="btn" data-act="ov-revert"${mine ? "" : " disabled"} title="${r.added ? "Delete" : "Revert"} (R)">${r.added ? "Delete" : "Revert"}</button>
-      ${r.added ? "" : `<button type="button" class="btn" data-act="${r.removed ? "ov-restore" : "ov-remove"}" data-t="${esc(r.id)}">${r.removed ? "Restore" : "Remove"}</button>`}
-      <span class="oadds"><button type="button" class="olink" data-act="ov-add" data-b="${esc(r.b.id)}" data-kind="point">+ point</button><button type="button" class="olink" data-act="ov-add" data-b="${esc(r.b.id)}" data-kind="device">+ device</button></span></div>`;
+      ${r.added ? "" : `<button type="button" class="btn" data-act="${r.removed ? "ov-restore" : "ov-remove"}" data-t="${esc(r.id)}">${r.removed ? "Restore" : "Remove"}</button>`}</div>`;
     return changesHTML(d, r) + editHTML(d, r) + (F.confirm === r.id ? confirmHTML(d, r) : acts) + (F.err ? `<p class="emsg" role="alert">${esc(F.err)}</p>` : "");
   }
 
@@ -255,16 +277,44 @@ window.Overrides = (() => {
     const out = f.cid ? await run(V.id(), "PUT", `comments/${f.cid}`, body) : await run(V.id(), "POST", "comments", { target: f.on === "block" ? r.b.id : r.id, ...body });
     if (!out) { F.form = f; V.paint(); focusSoon(); }
   }
-  // a new row: selected, its name field focused and selected (typing replaces the default name; Esc deletes the row)
-  async function addRow(bid, kind) {
+  // a new, blank row (the block header's +, or Insert row above / below a row: pos {after | before: row id}): selected,
+  // its name cell open in place to type in (Esc on it untouched deletes the row again)
+  async function addRow(bid, kind, pos) {
     F.form = null; F.confirm = null; F.cell = null;
-    const eid = V.id(), out = await run(eid, "POST", "overrides", { block: bid, kind });
+    const eid = V.id(), out = await run(eid, "POST", "overrides", { block: bid, ...(kind ? { kind } : {}), ...(pos || {}) });
     if (!out || V.id() !== eid) return;
+    F.cell = { row: out.row, k: "name", fresh: true };
+    V.unfold("row");
     V.select(out.row, true);
     F.fresh = out.row;
-    V.unfold("row"); V.paint();
-    const el = fieldEl("name"); if (el && F.fresh === out.row) { el.focus(); el.select(); }
   }
+  // the right-click menu of a table row (the row is selected first)
+  function rowMenu(e, r) {
+    const d = V.doc(V.id()), mine = Object.keys(own(d, r)).length || r.added || r.removed;
+    Menu.open(e, [
+      { act: "above", label: "Insert row above", title: `A blank ${r.pt ? "point" : "block device"} row above this one` },
+      { act: "below", label: "Insert row below", title: `A blank ${r.pt ? "point" : "block device"} row below this one` },
+      "-",
+      { act: "cmt", label: "Comment…", title: "Comment (C)" },
+      { act: "revert", label: r.added ? "Delete row…" : "Revert…", disabled: !mine, title: `${r.added ? "Delete this added row" : "Revert every change"} (R)` },
+      ...(r.added ? [] : [{ act: r.removed ? "restore" : "remove", label: r.removed ? "Restore" : "Remove", title: r.removed ? "Take the Removed mark off" : "Keep the row, struck through, out of progress" }]),
+    ], act => {
+      const eid = V.id(); if (V.sel() !== r.id) return;
+      if (act === "above" || act === "below") return addRow(r.b.id, null, { [act === "above" ? "before" : "after"]: r.id });
+      if (act === "cmt") return comment();
+      if (act === "revert") return askRevert();
+      run(eid, "PUT", "overrides", { target: r.id, removed: act === "remove" });
+    });
+  }
+  document.addEventListener("contextmenu", e => {
+    const tr = V && V.id() && e.target.closest && e.target.closest(".et tr.row[data-r]"); if (!tr || e.target.closest(".cin")) return;
+    const d = V.doc(V.id()), r = d && d.rows.get(tr.dataset.r); if (!r) return;
+    e.preventDefault();
+    if (V.sel() !== r.id) V.select(r.id);
+    // the keyboard's menu key has no position: under the row's name (the row was just redrawn)
+    const t = !e.clientX && !e.clientY && trOf(r.id), at = t ? (b => ({ x: b.left + 40, y: b.bottom }))(t.getBoundingClientRect()) : e;
+    rowMenu(at, d.rows.get(r.id));
+  });
   // the comment form's field gets the focus once it is drawn (and again once the click that opened it is done)
   function refocus() {
     if (!F.form) return;
@@ -361,7 +411,13 @@ window.Overrides = (() => {
       whenUp(() => { if (V.sel() !== C.row) V.select(C.row, true); else V.paint(); });
     });
   }
-  function cancelCell() { F.cell = null; V.paint(); }
+  // Esc: the cell as it was; a new row still blank and untouched (Insert row, +) is deleted again
+  function cancelCell() {
+    const C = F.cell; F.cell = null;
+    const d = V.doc(V.id()), r = C && d && d.rows.get(C.row);
+    if (r && r.added && F.fresh === r.id && !r.name) { F.fresh = null; run(V.id(), "PUT", "overrides", { target: r.id, revert: "all" }); return; }
+    V.paint();
+  }
 
   /* ---------------- events (the viewer routes them here first) ---------------- */
   function click(e) {
@@ -439,7 +495,7 @@ window.Overrides = (() => {
   document.addEventListener("focusin", e => { const k = e.target.dataset && e.target.dataset.ovk; if (k && F.form && e.target.closest(".ocm")) F.form.focus = k; });
 
   return {
-    init(ctx) { V = ctx; }, val, wrap, rowCls, marks, blockMarks, added, removed, rowActs, comments: commentsCell, allComments,
+    init(ctx) { V = ctx; }, val, wrap, rowCls, marks, blockMarks, rows, removed, rowActs, comments: commentsCell, allComments,
     edit, comment, askRevert, key, click, before, painted, set, revert,
     reset() { F.form = null; F.confirm = null; F.err = ""; F.field = null; F.edit = null; F.fresh = null; F.cell = null; F.keep = null; },
   };
