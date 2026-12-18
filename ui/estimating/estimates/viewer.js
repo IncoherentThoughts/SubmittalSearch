@@ -27,7 +27,7 @@
  *   Viewer.paintBody()                  redraw the <main> only (the Guide, a fold)
  * Hooks left for what comes next (each is the one place it plugs in):
  *   #102 overrides and comments (overrides.js, the Overrides object): val() reads every shown value, ov() marks an
- *        overridden one in the Changed colour; rowActs() estimate vs override, Override / Comment / Revert on the ROW
+ *        overridden one in the Changed colour; rowActs() estimate vs override, the row's fields (editable at once), Comment / Revert on the ROW
  *        cell; rowCells() the Comments cell; marks() Added / Removed and a row's comment marker; blockMarks() a block's.
  *        prep() adds the added rows and flags removed ones (left out of progress). E, C, R and Esc go to Overrides first.
  *   #104 catalog links (parts.js, EstParts): device() renders every device name and notes() every note, linked to the
@@ -98,7 +98,7 @@ window.Viewer = (() => {
   const blockPills = (d, b) => Revisions.blockPills(d, b);       // #103 R / CO chips on a block header
   const blockTail = (d, b, cols) => Revisions.blockTail(d, b, cols);   // #103 rows only in the other document
   const tail = d => Revisions.tail(d);                            // #103 equipment only in a revision or change order
-  const rowActs = (d, r) => Revisions.rowInfo(d, r) + Overrides.rowActs(d, r);   // #103 R / Base lines; #102 Override (E) / Comment (C) / Revert (R)
+  const rowActs = (d, r) => Revisions.rowInfo(d, r) + Overrides.rowActs(d, r);   // #103 R / Base lines; #102 the row's fields, Comment (C) / Revert (R)
   const rowCells = (d, r) => EstParts.cell(r.pt ? val(d, r, "device") : val(d, r, "name"), r, d.summary.id) + Overrides.comments(d, r);   // #104 part card / Pick part, then #102 Comments
   EstParts.init({ paint: () => { if ($("main.est-view")) paintBody(); } });
 
@@ -221,14 +221,11 @@ window.Viewer = (() => {
   function rowHTMLCard(d) {
     const r = S.sel && d.rows.get(S.sel);
     if (!r) return `<div class="cell band pad${folded("row")}" id="rowcard">${Shell.foldHd("row", "Row", !FOLD.row)}<dl class="kv"></dl><p class="hint">Select a point or device. ${kb("↑")} ${kb("↓")} move, ${kb("Space")} ticks it.</p></div>`;
-    const pt = r.pt, io = pt ? val(d, r, "io") : {}, t = types(d).filter(k => +io[k] || (typeof io[k] === "string" && io[k].trim()));
-    const dev = pt ? val(d, r, "device") : val(d, r, "name"), dq = pt ? val(d, r, "device_qty") : val(d, r, "qty");
-    return `<div class="cell band pad${folded("row")}" id="rowcard">${Shell.foldHd("row", pt ? "Point" : "Device", !FOLD.row)}<h2 class="dname">${pt ? ov(d, r, "name", esc(val(d, r, "name"))) : ov(d, r, "name", esc(dev))}</h2><dl class="kv">
-      <dt>Block</dt><dd>${ov(d, r.b, "name", esc(val(d, r.b, "name")))}${r.b.not_priced ? " · Not priced" : ""}</dd>
-      ${pt ? `<dt>I/O</dt><dd class="mono">${t.length ? t.map(k => ov(d, r, "io." + k, `${k} ${esc(io[k])}`)).join(", ") : "none"}</dd>
-        <dt>Device</dt><dd>${dev ? `${ov(d, r, "device_qty", esc(dq ?? ""))} × ${ov(d, r, "device", device(dev))}` : `<span class="muted">none</span>`}</dd>
-        ${val(d, r, "notes") ? `<dt>Notes</dt><dd>${ov(d, r, "notes", notes(val(d, r, "notes")))}</dd>` : ""}`
-      : `<dt>Qty</dt><dd class="mono">${ov(d, r, "qty", esc(dq ?? ""))}${grey(r) ? " · not priced" : ""}</dd>${KIND[r.kind] ? `<dt>Kind</dt><dd>${KIND[r.kind]}</dd>` : ""}`}
+    const pt = r.pt;
+    // the row's values are the ROW card's fields (Overrides.rowActs, editable at once): here only what they don't show
+    return `<div class="cell band pad${folded("row")}" id="rowcard">${Shell.foldHd("row", pt ? "Point" : "Device", !FOLD.row)}<h2 class="dname">${ov(d, r, "name", esc(val(d, r, "name")))}</h2><dl class="kv">
+      <dt>Block</dt><dd>${ov(d, r.b, "name", esc(val(d, r.b, "name")))}${r.b.not_priced ? " · Not priced" : ""}${!pt && grey(r) ? " · not priced" : ""}</dd>
+      ${!pt && KIND[r.kind] ? `<dt>Kind</dt><dd>${KIND[r.kind]}</dd>` : ""}
       <dt>Sheet row</dt><dd class="mono sm">${r.added ? "added, not in the workbook" : `${esc(d.parsed.sheet || "")} · ${esc(r.row)}`}</dd>
       <dt>Checked</dt><dd>${checked(d, r.id) ? "Yes" : "No"}</dd>
       </dl>${rowActs(d, r)}</div>${rowCells(d, r)}`;
@@ -249,6 +246,7 @@ window.Viewer = (() => {
   function paintBody() {
     const m = $("main.body"); if (!m) return A.paint();
     const keep = ["#stg", ".toccell", ".ecol"].map(s => { const el = $(s); return el ? el.scrollTop : 0; });
+    Overrides.before();   // #102: the field being typed in (or the cell edited in place) carries over
     m.outerHTML = body();
     ["#stg", ".toccell", ".ecol"].forEach((s, i) => { const el = $(s); if (el) el.scrollTop = keep[i]; });
     painted();

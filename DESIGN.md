@@ -343,6 +343,10 @@ where the estimate turns out wrong. Numbers in brackets (E1…) refer to this in
   Rows can be added (marked Added) and removed (kept, struck through, marked Removed). The workbook is never edited.
 - Overridden values show in a new **Changed** colour role (mauve, `#b273ac` light / `#cf94c9` dark), with a mark at the
   row's edge. Hover shows the estimate's value; the row card shows estimate vs override with **Revert**.
+- Editing needs no Override step (2026-12-18): a selected row's fields (and its block's name and units) are editable in
+  the row card at once; Enter or leaving a field saves it, Esc puts it back. Double-clicking a table cell edits it in
+  place, through the same override: Enter or leaving saves, Esc cancels, Tab / Shift+Tab save and move to the next /
+  previous editable cell. A changed field is marked in the Changed colour once saved.
 - Comments attach to a block or a row, any number each: text, an optional source (document and page or sheet, plain
   text, e.g. where the evidence was found) and a date. A marker on the row; the comments in the right panel; an
   **All comments** list per estimate.
@@ -385,9 +389,9 @@ panels.
   emoji-like boxes). The selected row is a solid fill in the Selection colour, with no bar at its edge.
 - Document chips: one pill of `Base` `R1` `CO1`, the open one filled in the accent, no dots between them.
 - Progress bars in the Selection colour (`--blue` in dark mode); cream on header- and band-coloured cells.
-- Key hints show as faint squares (`.kbd`), as in the Guide: Hide checked `H`, Override `E`, Comment `C`, Revert `R`.
+- Key hints show as faint squares (`.kbd`), as in the Guide: Hide checked `H`, Comment `C`, Revert `R`.
 - Right column as solid cells, like the Jobs details: **ESTIMATE** in the header colour, **ROW** in the band colour
-  (type, device, notes, R / CO chips, estimate vs override with Revert, Override and Comment), then the part laid out
+  (block, R / CO chips, estimate vs override with Revert, the row's fields editable in place, Comment), then the part laid out
   as on the Parts tab (header-colour cell with the part number and its blue `STANDARD` tag, the standard-part cell in
   the mate colour), or **Pick part** when the device isn't a catalog part, then **Comments** on the panel colour.
   Each folds like the Jobs details. The column keeps room for the cells' shadows (a scroll box must not clip them).
@@ -399,7 +403,7 @@ panels.
 - `/` focuses the open tab's search box, on every tab of both sections. In Estimating: on the home list it filters
   (job name, number, estimator); inside an estimate it finds point names, devices and notes across its documents,
   Enter / Shift+Enter step through the hits.
-- Inside an estimate: `↑` `↓` rows, `Space` check, `E` override the selected field, `C` comment, `R` revert (with a
+- Inside an estimate: `↑` `↓` rows, `Space` check, `E` edit the selected field (the focus in the row card's field of the cell last clicked), `C` comment, `R` revert (with a
   confirm), `T` TOC, `H` hide checked, `Esc` up. All listed in the Guide.
 
 ## Build order (Q27)
