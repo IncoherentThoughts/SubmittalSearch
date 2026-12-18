@@ -1,0 +1,118 @@
+/* The estimate viewer (#101, DESIGN.md › Estimating › Layout). The frame (TOC, stage, right column, fold headers) is the
+   shell's viewer frame (shell.css), taken from the Jobs viewer; this is what an estimate adds: the stacked document, its
+   header bar's widgets, and the right column's cells. Colour roles only (light and dark come from the shell). */
+.est-view{grid-template-columns:var(--tocw,270px) minmax(0,1fr) 340px}
+.est-view.notoc{grid-template-columns:minmax(0,1fr) 340px}
+@media (max-width:1100px){.est-view{grid-template-columns:var(--tocw,230px) minmax(0,1fr) 280px}.est-view.notoc{grid-template-columns:minmax(0,1fr) 280px}}
+.est-view .sm{font-size:12px}
+.est-view mark{background:color-mix(in srgb,var(--accent) 28%,transparent);color:inherit;border-radius:2px}
+.stg{position:relative;min-height:0;outline:0}
+.stagecell:fullscreen{background:var(--panel)}
+
+/* ---------- header bar: title + I/O totals, the document pill, Hide checked ---------- */
+.est-view .stagecell .ch{flex-wrap:wrap;row-gap:6px}
+.est-view .stagecell .ch .t{align-items:center;min-width:160px;overflow:hidden}
+.est-view .stagecell .ch .t>b{flex:0 1 auto;min-width:60px}
+.est-view #ttl .muted{font-weight:400;font-size:13px}
+.ios{display:inline-flex;gap:10px;font:12px var(--mono);color:var(--ink2);white-space:nowrap}
+.ios .io i{font-style:normal;color:var(--ink3);font-size:10.5px;margin-right:3px;letter-spacing:.04em}
+/* document chips: one pill (the shell's toolbar pill), the open document filled in the accent */
+.pill.docs button{padding:3px 10px;font:500 12px/1.3 var(--mono)}
+.pill.docs button:hover{background:var(--hover);color:var(--ink)}
+.pill.docs button[aria-pressed=true]{background:var(--accent);color:var(--cream)}
+/* Hide checked: a toggle pill (as the SOO toggle on Jobs), filled while on, with its key */
+.tg{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 11px;border-radius:999px;font-size:12.5px;color:var(--ink2);border:1px solid var(--line2);margin:0 4px;white-space:nowrap}
+.tg:hover{color:var(--ink);border-color:var(--ink3)}
+.tg[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.tg[aria-pressed=true] .kbd{color:var(--panel);border-color:color-mix(in srgb,var(--panel) 45%,transparent)}
+.est-view .kbd{display:inline-block;min-width:18px;text-align:center;opacity:.8}
+.hd .kbd,.band .kbd{color:color-mix(in srgb,var(--cream) 80%,transparent);border-color:color-mix(in srgb,var(--cream) 40%,transparent)}
+
+/* ---------- the stacked document: a sticky block header, then its table ---------- */
+.eblk{margin-bottom:6px}
+.bh{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:10px;padding:9px 14px 9px 12px;min-height:42px;background:var(--head);color:var(--cream)}
+.bh .bt{display:inline-flex;align-items:baseline;gap:8px;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.bh .bt b{font-weight:650}
+.bh .u{font-size:13px;color:color-mix(in srgb,var(--cream) 72%,transparent)}
+.bh .sp{flex:1}
+.bh .pr{flex:none;width:150px}
+.bh .prog{background:color-mix(in srgb,var(--cream) 22%,transparent)}
+:root .bh .prog i{background:var(--cream)}
+.bh .pc{color:color-mix(in srgb,var(--cream) 80%,transparent);width:auto;min-width:42px}
+.epill{display:inline-flex;align-items:center;padding:1px 8px;border-radius:999px;font:500 11px/1.5 var(--mono);white-space:nowrap;
+  background:color-mix(in srgb,var(--cream) 22%,transparent);color:var(--cream)}
+/* Not priced: greyed, its header a step toward the faint ink */
+.eblk.np .bh{background:color-mix(in srgb,var(--head) 55%,var(--ink3))}
+.eblk.np .et tbody td:not(.cbc){color:var(--ink3)}
+.toc .sh.np{color:var(--ink3)}
+
+.et{width:100%;border-collapse:collapse;font-size:13.5px}
+.et th{font:500 10.5px/1 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--ink3);text-align:left;padding:8px;
+  border-bottom:1px solid var(--line2);white-space:nowrap;position:sticky;top:42px;z-index:2;background:var(--panel)}
+/* the block's I/O totals in the column titles; zero totals faint */
+.et th .ct{display:inline-block;margin-left:5px;font:600 12px var(--mono);letter-spacing:0;color:var(--ink);text-transform:none}
+.et th .ct.z{color:var(--ink3);font-weight:400}
+.et td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}
+.et td.dvc{white-space:normal;min-width:140px}
+/* faint vertical lines between columns */
+.et td+td,.et th+th{border-left:1px solid var(--line)}
+.et .n{text-align:right;font-family:var(--mono);font-size:12.5px;width:52px}
+.et .cbc{width:34px;text-align:center;padding-left:12px}
+.et .nm{min-width:160px}
+.et td.nt{white-space:normal;min-width:110px;color:var(--ink3);font-size:12.5px}
+.et .dv{font-family:var(--mono);font-size:12.5px}
+.et tr.row{cursor:default}
+.et tr.row:hover td{background:var(--hover)}
+/* checked rows stay in place, dimmed; the selected row is a solid fill in the Selection colour, no edge bar */
+.et tr.row.chk td:not(.cbc){opacity:.45}
+.et tr.row.grey td:not(.cbc){color:var(--ink3)}
+.et tr.row.sel td{background:color-mix(in srgb,var(--select) 16%,var(--panel))}
+.et tr.row.sel td:not(.cbc){opacity:1}
+.et tr.sub td{padding-top:12px;border-bottom:0;border-left:0}
+
+/* checkboxes: plain squares, an outline, filled with the text colour and a thin tick when checked */
+.est-view input[type=checkbox]{appearance:none;-webkit-appearance:none;width:14px;height:14px;margin:0;vertical-align:middle;cursor:pointer;
+  border:1.5px solid var(--ink3);border-radius:2px;background:transparent;display:inline-grid;place-content:center;flex:none}
+.est-view input[type=checkbox]:hover{border-color:var(--ink)}
+.est-view input[type=checkbox]:checked{background:var(--ink2);border-color:var(--ink2)}
+.est-view input[type=checkbox]:checked::after{content:"";width:6px;height:3px;border-left:1.5px solid var(--panel);border-bottom:1.5px solid var(--panel);transform:translateY(-1px) rotate(-45deg)}
+.est-view input[type=checkbox]:disabled{opacity:.4;cursor:default}
+.bh input[type=checkbox]{border-color:color-mix(in srgb,var(--cream) 75%,transparent)}
+.bh input[type=checkbox]:hover{border-color:var(--cream)}
+.bh input[type=checkbox]:checked{background:var(--cream);border-color:var(--cream)}
+.bh input[type=checkbox]:checked::after{border-color:var(--head)}
+
+/* ---------- TOC: documents (progress in the count) and their blocks ---------- */
+.est-view .toc .sh{grid-template-columns:minmax(0,1fr) auto;padding-left:32px}
+.est-view .toc .sh .n{text-align:right}
+.tocload{margin:2px 0 6px 32px}
+
+/* ---------- right column: solid cells like the Jobs details; room for their shadows ---------- */
+.ecol{overflow-y:auto;overflow-x:hidden;padding:0 18px 40px;margin:0 -18px}
+.ecol>.cell{flex:none}
+.ecol>.cell.hd,.ecol>.cell.band{box-shadow:0 2px 4px -1px rgba(0,0,0,.12),0 22px 38px -20px rgba(40,25,10,.45)}
+:root.dark .ecol>.cell.hd,:root.dark .ecol>.cell.band{box-shadow:0 3px 6px -2px rgba(0,0,0,.45),0 26px 44px -18px rgba(0,0,0,.85)}
+.ecol>.gd{flex:1}
+.est-view .dname{font-size:17px;font-weight:650;line-height:1.25;margin:0 0 14px;overflow-wrap:anywhere}
+.est-view .kv dd .pr{width:100%}
+.est-view .kv dd .pc{width:auto}
+.est-view .hint{margin:0;font-size:13px;opacity:.9}
+.est-view .folded .hint,.efind.folded .fbody{display:none}
+.emsg{margin:12px 0 0;font-size:12.5px;padding:6px 10px;border-radius:4px;background:color-mix(in srgb,var(--cream) 16%,transparent)}
+.band .dv{font-family:var(--mono);font-size:12.5px}
+
+/* FIND: hits in every document of the job; the current one marked like a selected search hit on Jobs (a bar at its edge) */
+.efind .fc{font:600 12px var(--mono);color:var(--accent);margin-right:2px}
+.efind .fhd .ico{width:26px;height:26px}
+.efind .fbody{margin:0 -10px}
+.efind .hits{display:grid;max-height:280px;overflow-y:auto}
+.efind .hit{position:relative;display:grid;gap:1px;text-align:left;padding:6px 10px;border-radius:4px;font-size:13px;min-width:0}
+.efind .hit:hover{background:var(--hover)}
+.efind .hit.on{background:var(--sel);border-radius:0 4px 4px 0}
+.efind .hit.on::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent)}
+.efind .fbody>p{margin:0 10px}
+
+.tg,.pill.docs button,.efind .hit,.et tr.row td{transition:background-color var(--t-fast) ease-out,color var(--t-fast) ease-out,border-color var(--t-fast) ease-out}
+#estcard{view-transition-name:vt-estcard}
+#rowcard{view-transition-name:vt-rowcard}
+#efind{view-transition-name:vt-find}

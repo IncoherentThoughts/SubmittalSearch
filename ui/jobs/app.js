@@ -30,7 +30,7 @@
     label: key => { const m = man(), x = m && flat(m).find(x => x.key === key); return x ? x.label : null; } });   // jump to mate (#4)
   if (window.Select) Select.attach(view, { state: () => ({ id: S.id, key: S.key }), shapes: id => shapeNames(id), onChange: () => paintPick() });   // copy to Visio (#66)
 
-  async function getJSON(u) { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: HTTP ${r.status}`); return r.json(); }
+  const getJSON = Shell.getJSON;
   function manifest(id) {
     if (!MAN[id]) MAN[id] = getJSON(`/api/jobs/${id}`).then(m => (MAN[id] = m), e => { delete MAN[id]; throw e; });
     return Promise.resolve(MAN[id]);
@@ -171,10 +171,7 @@
     return `<div class="toc${wide ? " tocwide" : ""}" id="toc">${secs || '<p class="empty">No sheet matches.</p>'}</div>`;
   }
   // a foldable section's header row: label, then a chevron (the whole row folds), then any extra buttons
-  function foldHd(k, lab, extra = "") {
-    const open = !FOLD[k];
-    return `<div class="fhd" data-act="fold" data-k="${k}" role="button" tabindex="0" aria-expanded="${open}" title="${open ? "Fold" : "Unfold"}"><span class="lab">${lab}</span><span class="fch">${svgI("next")}</span>${extra}</div>`;
-  }
+  const foldHd = (k, lab, extra = "") => Shell.foldHd(k, lab, !FOLD[k], extra);
   function detailsHTML(m, x) {
     const row = (k, v) => (v ? `<dt>${k}</dt><dd>${v}</dd>` : "");
     // job no. and PM, then the open sheet; the rest of the job's facts sit in a "More" fold, shut by default

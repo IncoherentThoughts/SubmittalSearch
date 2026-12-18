@@ -11,8 +11,10 @@ APIs (JSON; writes are same-origin only, as everywhere: server.py checks Host an
   GET    /api/estimating/estimates        the home list: [{key, job, name, number, estimator, newest, docs, rows, checked}]
   POST   /api/estimating/estimates/preview  multipart `file`: what the drop zone's row prefills (nothing is stored)
   POST   /api/estimating/estimates        multipart `file` + optional `job`, `type`, `of`, `estimator`: add one (201)
-  GET    /api/estimating/estimates/<id>   {summary, state, parsed}
+  GET    /api/estimating/estimates/<id>   {summary, state, parsed, progress}
   PUT    /api/estimating/estimates/<id>   JSON {job?, type?, of?, estimator?}
+  PUT    /api/estimating/estimates/<id>/checks  JSON {checks: {row id: true | false}}: check / uncheck rows (the
+                                          viewer's checklist) -> {id, checks, progress}
   DELETE /api/estimating/estimates/<id>   move it to <data_dir>/estimating/trash/
   /api/estimating/...                     anything else: 404
 Storage and rules: estimating/estimates.py. Errors are {ok: false, error: code, message} with a 4xx status.
@@ -65,6 +67,23 @@ def _one_id(path):
         if rest and '/' not in rest:
             return rest
     return None
+
+
+def _sub_id(path, sub):
+    """The <id> of /api/estimating/estimates/<id>/<sub>, else None."""
+    tail = '/' + sub
+    if path.startswith(EST + '/') and path.endswith(tail):
+        return _one_id(path[:-len(tail)])
+    return None
+
+
+def _json(h):
+    if not (h.headers.get('Content-Type') or '').startswith('application/json'):
+        raise estimates.Refused(415, 'not-json', 'Send JSON.')
+    try:
+        return json.loads(_body(h, 256 * 1024))
+    except (ValueError, UnicodeDecodeError):
+        raise estimates.Refused(400, 'bad-request', 'Not JSON.') from None
 
 
 def _refused(h, e):
@@ -128,16 +147,13 @@ def put(h, cfg, path):
     if not path.startswith(API):
         return False
     store(cfg)
-    eid = _one_id(path)
-    if eid is None:
+    eid, checks = _one_id(path), _sub_id(path, 'checks')
+    if eid is None and checks is None:
         return h.send_error(404) or True
     try:
-        if not (h.headers.get('Content-Type') or '').startswith('application/json'):
-            raise estimates.Refused(415, 'not-json', 'Send JSON.')
-        try:
-            body = json.loads(_body(h, 64 * 1024))
-        except (ValueError, UnicodeDecodeError):
-            raise estimates.Refused(400, 'bad-request', 'Not JSON.') from None
+        body = _json(h)
+        if checks is not None:
+            return h.send_json(estimates_store(cfg).check(checks, body)) or True
         return h.send_json(estimates_store(cfg).update(eid, body)) or True
     except estimates.Refused as e:
         return _refused(h, e) or True

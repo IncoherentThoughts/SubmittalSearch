@@ -112,6 +112,85 @@ input,select{font:inherit;color:inherit}
 .cp:hover{border-bottom-style:solid}
 .cp.ok::after{content:" ✓";font-weight:700}
 
+/* ---------- viewer frame (taken from the Jobs viewer, shared with the Estimates viewer: DESIGN.md › Estimating › Layout) ----------
+   .body.sheet: a docked TOC (.toccell, hidden with .notoc), the stage (.stagecell: a header bar .ch, then the content)
+   and the right column of cells (aside.col; cells fold with Shell.foldHd + .folded). */
+.body.sheet{grid-template-columns:var(--tocw,270px) minmax(0,1fr) 320px}
+.body.sheet.notoc{grid-template-columns:minmax(0,1fr) 320px}
+.body.sheet.notoc>.toccell{display:none}
+@media (max-width:1100px){.body.sheet{grid-template-columns:var(--tocw,230px) minmax(0,1fr) 260px}}
+@media (max-width:900px){
+  .body.sheet{grid-template-columns:var(--tocw,200px) minmax(0,1fr) 230px}
+  .body.sheet.notoc{grid-template-columns:minmax(0,1fr) 230px}
+}
+.sheet>aside.col{overflow-y:auto}
+.stagecell{display:grid;grid-template-rows:auto 1fr;grid-template-columns:minmax(0,1fr);overflow:hidden}   /* minmax: a long sheet title never widens the stage past its cell */
+.stagecell .ch{gap:4px;padding:8px 10px}
+.stagecell .ch .t{margin:0 8px;display:flex;align-items:baseline;gap:10px;min-width:0;flex:1}
+.fhd{display:flex;align-items:center;gap:6px;margin:-6px -6px 8px 0;min-height:28px;cursor:pointer;user-select:none;border-radius:4px}
+.fhd .lab{flex:1}
+.fhd .fch{display:grid;place-items:center;width:24px;height:24px;border-radius:4px;opacity:.8}
+.fhd .fch svg{width:14px;height:14px}
+.fhd[aria-expanded=true] .fch{transform:rotate(90deg)}
+.fhd:hover .fch{opacity:1;background:color-mix(in srgb,var(--cream) 14%,transparent)}
+.fhd:focus-visible{outline:2px solid var(--cream);outline-offset:2px}
+.folded .kv,.folded .kv~*{display:none}
+.folded .dname{margin-bottom:0}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;font-size:13px;color:var(--ink2)}
+.keys .ks{display:flex;gap:4px}
+
+/* ---------- TOC ---------- */
+.toc{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding:6px}
+/* a section row: chevron, name, its hit badge tied to the name, then (pushed right) saved date and sheet count.
+   Text items sit on the name's first baseline; the chevron is centred on that first line (20px), so a name that wraps
+   in the docked panel keeps everything on its top line. Sheet rows start where the section name starts (32px). */
+.toc details>summary{list-style:none;display:flex;align-items:baseline;gap:8px;padding:8px 10px;border-radius:4px;cursor:pointer;font-weight:600;line-height:20px}
+.toc details>summary::-webkit-details-marker{display:none}
+.toc details>summary::before{content:"";align-self:flex-start;width:6px;height:6px;margin:7px 6px 0 2px;border-right:1.5px solid var(--ink3);border-bottom:1.5px solid var(--ink3);transform:translateX(-1px) rotate(-45deg);transition:transform var(--t) var(--ease);flex:none;box-sizing:border-box}
+.toc details[open]>summary::before{transform:translateY(-1.5px) rotate(45deg)}
+.toc summary:hover{background:var(--hover)}
+.toc summary>.ell{flex:0 1 auto}
+.toc summary .sv,.toc summary .c{margin-left:auto;padding-left:10px;font:11px/20px var(--mono);color:var(--ink3);font-weight:400;flex:none}
+.toc summary .sv+.c{margin-left:0;padding-left:0}
+.toc .sh{position:relative;display:grid;grid-template-columns:42px 1fr;gap:6px;width:100%;text-align:left;padding:6px 10px 6px 32px;border-radius:4px;color:var(--ink2);font-size:13.5px}
+.toc .sh:hover{background:var(--hover);color:var(--ink)}
+/* the open sheet: a straight accent bar down the left edge (square corners there, so it doesn't curl) */
+.toc .sh.on{background:var(--sel);color:var(--ink);font-weight:600;border-radius:0 4px 4px 0}
+.toc .sh.on::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent)}
+.toc .sh .n{font:11.5px/1.6 var(--mono);color:var(--ink3)}
+/* a sheet with field examples: a small accent dot right after its name, on the name's last line */
+.toc .fxtail{white-space:nowrap}
+.toc .fxd{display:inline-block;width:6px;height:6px;margin:0 0 1px 7px;border-radius:2px;background:var(--accent);vertical-align:middle}
+/* docked TOC: drawing names and the job name wrap (two lines for the job) instead of cutting off in a narrow panel */
+.toc:not(.tocwide) summary .ell{white-space:normal;overflow-wrap:anywhere}
+/* the TOC header (back button, job name) stays put; the sheet list scrolls under it */
+.toccell>.ch{position:sticky;top:0;z-index:2;background:var(--panel)}
+.toccell .ch b.ell{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25}
+.tocwide{display:block;columns:3 280px;column-gap:28px;padding:10px 12px}
+.tocwide details{break-inside:avoid;margin-bottom:12px}
+
+/* viewer frame motion: the stage never animates; the TOC slides in and out */
+/* the drawing never animates: its cell takes its new place at once and shows live (no stretched or doubled picture) */
+.stagecell{view-transition-name:vt-stage}
+::view-transition-group(vt-stage),::view-transition-new(vt-stage){animation:none}
+::view-transition-old(vt-stage){display:none}
+.toccell{view-transition-name:vt-toc}
+/* TOC groups open and shut (a click on the group; a re-render just shows them) */
+.toc details{interpolate-size:allow-keywords}
+.toc details::details-content{height:0;overflow:clip;opacity:0;
+  transition:height var(--t) var(--ease),opacity var(--t-fast) ease-out,content-visibility var(--t) allow-discrete}
+.toc details[open]::details-content{height:auto;opacity:1}
+@media (prefers-reduced-motion:no-preference){
+  /* the sheets panel (T) slides in from the left, and back out */
+  ::view-transition-new(vt-toc):only-child{animation:vt-toc-in var(--t-slow) var(--ease) both}
+  ::view-transition-old(vt-toc):only-child{animation:vt-toc-out var(--t-fast) ease-in both}
+}
+@keyframes vt-toc-in{from{opacity:0;transform:translateX(-16px)}}
+@keyframes vt-toc-out{to{opacity:0;transform:translateX(-16px)}}
+@media (prefers-reduced-motion:reduce){
+  .toc details::details-content{transition-property:opacity,content-visibility}
+}
+
 /* ---------- cards (job cards; also Field examples, and the frame of shape cards) ---------- */
 .jcard{display:flex;flex-direction:column;text-align:left;text-decoration:none;color:inherit;min-width:0;background:var(--panel);overflow:hidden;position:relative;border-radius:var(--r);
   box-shadow:0 0 0 1px var(--line2),0 8px 18px -14px var(--shc)}

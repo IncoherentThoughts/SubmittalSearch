@@ -6,27 +6,10 @@
  * Opens from the ? button by the search box, the header's Guide link (both data-act="guide") and the ? key (not while
  * typing). Esc or ? closes it.
  *
- * Hooks app.js calls (one line each):
- *   Guide.init({render})   app context
- *   Guide.cell()           the guide cell for the aside while open, else null (the aside keeps its usual cells)
- *   Guide.toggle()         open / close and re-render
- *   Guide.isOpen()         for aria-pressed on the openers
- *   Guide.key(e)           keydown outside inputs: true = handled (? toggles, Esc closes)
+ * This file is the Jobs content only; the cell, opening and closing, its keys and the hooks app.js calls
+ * (Guide.init / cell / toggle / isOpen / key) are the shell's Guide frame (ui/shell/guide.js), shared with Estimating.
  */
-(function () {
-  "use strict";
-  let A = null, open = false;
-
-  const k = s => `<kbd>${s}</kbd>`;
-  const row = (ex, txt) => `<div class="gd-row"><code>${ex}</code><span>${txt}</span></div>`;
-  const key = (keys, txt) => `<div class="gd-row gd-key"><span class="gd-ks">${keys}</span><span>${txt}</span></div>`;
-  const sw = (c, txt, cls = "") => `<div class="gd-row gd-col"><span class="gd-sw${cls}" style="--c:${c}"></span><span>${txt}</span></div>`;
-  const sec = (lab, body) => `<section class="gd-sec"><h3 class="lab">${lab}</h3>${body}</section>`;
-
-  function html() {
-    return `<div class="cell gd scroll grow" id="guide" role="region" aria-label="Guide">
-      <div class="ch gd-ch"><span class="lab" style="flex:1">Guide</span><button class="ico" type="button" data-act="guide" aria-label="Close the guide (Esc)" title="Close the guide (Esc)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div>
-      <div class="gd-body">
+window.Guide = Shell.guide(({ k, row, key, sw, sec }) => `
       <p class="gd-p">The header box searches the catalog. On the job list it filters jobs as you type and ${k("Enter")} searches the text on every sheet; in a job, ${k("Enter")} there leaves the drawing for that search on all jobs (on a field example: all field examples). Its text goes with you to the other tabs, which search it too. Case doesn't matter.</p>
       <p class="gd-p">To search inside a job or field example, ${k("Ctrl+F")} opens the hits panel at the top of the right column: its own box, under the hit count, searches the scope picked beside it. It also opens when you open a job from an All-jobs result.</p>
       ${sec("Search", `
@@ -86,15 +69,4 @@
         ${key(`${k("D")}`, "I don't know: out of search, comes back last")}
         ${key(`${k("S")} ${k("←")}`, "skip / back")}`)}
       ${sec("This guide", `${key(`${k("?")}`, "open / close")}${key(`${k("Esc")}`, "close")}`)}
-      </div></div>`;
-  }
-
-  function toggle() { open = !open; if (A) A.render(); }
-  function keyHandler(e) {
-    if (e.key === "?") { e.preventDefault(); toggle(); return true; }
-    if (open && e.key === "Escape" && !document.fullscreenElement) { e.preventDefault(); toggle(); return true; }
-    return false;
-  }
-
-  window.Guide = { init(ctx) { A = ctx; }, cell: () => (open ? html() : null), toggle, isOpen: () => open, key: keyHandler };
-})();
+`);
