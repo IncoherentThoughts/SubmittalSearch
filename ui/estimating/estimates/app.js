@@ -9,7 +9,7 @@
  *           (red), each through a confirm dialog centred over the page: PUT …/<id>/progress {done}, DELETE …/<id>.
  *           A click on empty space (the blank list below the rows, the page, the empty right column) clears the
  *           selection, as Esc does.
- *   Landing the fetch-style numbers panel (landing.js), placed per Landing.where (a review switch, ?landing=a|b|c),
+ *   Landing the fetch-style numbers panel (landing.js), placed per Landing.where (a review switch, ?landing=a|b|c|d),
  *           shown while the box is empty and nothing is being added.
  *   Right:  the count, then the selected job (its name opens the job on the Submittals Jobs tab) and its documents (an
  *           info card each: job, type, estimator), or, while adding, one row per dropped file (job, type, Add). Job
@@ -38,9 +38,10 @@
     });
   }
   // the landing panel's place (Landing.where, a review switch): a the right column, b a band over the list (#land),
-  // c first in the list's scroll (the list is then see-through and its rows sit in a cell of their own, .elist)
+  // c first in the list's scroll (the list is then see-through and its rows sit in a cell of their own, .elist),
+  // d a slim left column (#land) as wide as the right one
   const homeBody = () => `<main class="body est land-${Landing.where}">
-      <div class="col estmain"><div id="drop"></div>${Landing.where === "b" ? `<div id="land"></div>` : ""}<div class="${Landing.where === "c" ? "" : "cell "}scroll grow" id="list" tabindex="-1"></div></div>
+      ${Landing.where === "d" ? `<aside class="col scroll" id="land"></aside>` : ""}<div class="col estmain"><div id="drop"></div>${Landing.where === "b" ? `<div id="land"></div>` : ""}<div class="${Landing.where === "c" ? "" : "cell "}scroll grow" id="list" tabindex="-1"></div></div>
       <aside class="col scroll" id="side"></aside>
     </main>`;
   // a change of view (or the Guide) redraws the header and the body; inside a view each part repaints on its own
@@ -190,7 +191,7 @@
     const st = list.scrollTop;
     const c = Landing.where === "c";
     list.innerHTML = c ? landing() + `<div class="cell elist">${listHTML()}</div>` : listHTML();
-    if (Landing.where === "b") $("#land").innerHTML = landing();
+    if (Landing.where === "b" || Landing.where === "d") $("#land").innerHTML = landing();
     list.scrollTop = st;
     $("#drop").innerHTML = S.drop ? `<button type="button" class="dropzone" data-act="browse"><span class="dz-plus">${Shell.svgI("plus")}</span><b>Drop estimate workbooks here</b><span class="muted">or click to browse · .xlsx, .xlsm</span></button>` : "";
     $(".est").classList.toggle("dropping", S.drop);

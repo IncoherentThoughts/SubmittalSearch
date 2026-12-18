@@ -402,9 +402,9 @@ panels.
   `ui/shell/fetch.js`, `fetch.css`; title `submittal@estimating`) with estimate numbers from `/api/estimating/stats`:
   Jobs, Documents (revisions, change orders), Points (the workbooks' I/O totals of each job's current documents, priced
   blocks only), Progress, Completed, Latest, Added (this month, last date), Estimators; bars: Points by type, Jobs by
-  progress, Added per month. Shown while the box is empty and nothing is being added. Three placements to choose from
-  (`?landing=a|b|c`, removed once one is picked): a the right column while nothing is selected, b a band over the list,
-  c first in the list's scroll as on the Jobs grid.
+  progress, Added per month. Shown while the box is empty and nothing is being added. Four placements to choose from
+  (`?landing=a|b|c|d`, removed once one is picked): a the right column while nothing is selected, b a band over the list,
+  c first in the list's scroll as on the Jobs grid, d a slim left column as wide as the right one, stacked and smaller.
 - A click on empty space (the blank list under the rows, the page, the empty right column) clears the selection, as
   Esc does.
 - Home list rows (2026-12-18): a click selects a job (its documents' info cards on the right: job, type, estimator; no

@@ -2,17 +2,18 @@
  * fetch.css) with estimate numbers, on the page colour over the dot grid. Data: /api/estimating/stats
  * (estimating/stats.py), fetched when the home list loads (app.js calls reload() after every load, so edits, marks and
  * deletes show). Latest opens the newest job's estimate.
- * Placement (Landing.where): REVIEW SWITCH, to be removed once the user picks one: ?landing=a|b|c in the page URL.
+ * Placement (Landing.where): REVIEW SWITCH, to be removed once the user picks one: ?landing=a|b|c|d in the page URL.
  *   a  the right column, in the count cell's place while no job is selected and nothing is being added
  *   b  a band pinned above the list in the centre: logos, lines and bars side by side; the list scrolls under it
  *   c  as on the Jobs grid: the panel stands first in the centre and scrolls away with the list under it
+ *   d  a slim left column, the right column's width: logos, lines and bars stacked, a size smaller
  * app.js shows it only while the box is empty, nothing is being added and there are estimates.
  */
 window.Landing = (() => {
   const { esc } = Shell;
   const { n } = Fetch;
   const DEFAULT = "c";
-  const where = (/[?&]landing=([abc])\b/i.exec(location.search) || [])[1]?.toLowerCase() || DEFAULT;
+  const where = (/[?&]landing=([abcd])\b/i.exec(location.search) || [])[1]?.toLowerCase() || DEFAULT;
   let ST = null, WORD = "", pending = null, onReady = () => {};
 
   function load() {
