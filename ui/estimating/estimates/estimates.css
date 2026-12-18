@@ -59,8 +59,32 @@
 .top [data-act=add][aria-pressed=true]{background:var(--accent);color:var(--cream)}
 
 /* ---------- right panel ---------- */
-.bandsub{font-size:13px;opacity:.9}
+.est aside .band .stat{margin-bottom:0}
 .gname{font-weight:650;font-size:16px;line-height:1.3;margin-top:6px}
+/* a linked job's name opens it on the Submittals Jobs tab; the viewer's Estimate card has the same link (Drawings) */
+.glink{display:block;color:inherit;text-decoration:none}
+.glink:hover{text-decoration:underline;text-underline-offset:3px}
+.garr{display:inline-grid;vertical-align:-1px;margin-left:5px;opacity:.75}
+.garr svg,.jlink svg{width:12px;height:12px}
+.glink:hover .garr{opacity:1}
+.jno{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.jlink{display:inline-flex;align-items:center;gap:3px;color:inherit;opacity:.8;font-size:12px;text-decoration:none}
+.jlink:hover{opacity:1;text-decoration:underline;text-underline-offset:3px}
+
+/* the job picker (jobpick.js): a dropdown fixed right under its box, the box's width and left edge */
+.jp-list{position:fixed;z-index:60;overflow-y:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line2);border-radius:var(--r);
+  box-shadow:0 10px 24px -12px var(--shc);padding:4px;font-size:13px}
+/* the number above the name: the box is narrow, so the name wraps (two lines at most) rather than being cut */
+.jp-o{display:grid;gap:2px;padding:6px 8px;border-radius:4px;cursor:pointer;min-width:0;line-height:1.3}
+.jp-m{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.jp-o:hover{background:var(--hover)}
+.jp-o.on{background:var(--sel)}
+.jp-o.cur .jp-m{font-weight:600}
+.jp-n{font:11.5px/1.2 var(--mono);color:var(--ink3);min-width:0}
+.jp-n:empty{display:none}
+.jp-o .nj{font-style:italic;color:var(--ink2)}
+.jp-list mark{background:none;color:var(--accent);font-weight:600}
+.jp-none,.jp-more{margin:0;padding:8px;color:var(--ink3);font-size:12.5px}
 .ecard .ch{gap:10px}
 .ecard .kv{grid-template-columns:78px minmax(0,1fr);align-items:center}
 .ecard .kv dd.sm{font-size:12px}

@@ -3,7 +3,12 @@
  * the content only. Keys live in app.js, viewer.js and parts.js (revisions.js binds none) (and / in the shell); tests/test_guide.py fails if a bound key is
  * missing here, or if a key shown here is bound nowhere. */
 window.Guide = Shell.guide(({ k, key, sw, sec }) => `
-      <p class="gd-p">The list shows every job with estimates, newest first; the header box filters it as you type (job name, number, estimator). Click a job to open its Base estimate; the round button at the end of a row shows its documents' job, type and estimator instead. The <b>+</b> button adds workbooks.</p>
+      <p class="gd-p">The list shows every job with estimates, newest first; the header box filters it as you type (job name, number, estimator). Click a job to open its Base estimate; the round button at the end of a row shows its documents' job, type and estimator instead. The <b>+</b> button adds workbooks. A selected job's name opens it on the Submittals Jobs tab, to see its drawings (in an estimate: <b>Drawings</b> on the Estimate card).</p>
+      ${sec("Job", `<p class="gd-p">A document's Job box (its info card, or its row while adding) lists the library's jobs under it as you type, by job number or name. An empty box files it under <b>No job yet</b>.</p>
+        ${key(`${k("↑")} ${k("↓")}`, "in a Job box: move through the jobs")}
+        ${key(`${k("Enter")}`, "in a Job box: pick the highlighted job")}
+        ${key(`${k("Tab")}`, "in a Job box: complete to the highlighted job (else the first)")}
+        ${key(`${k("Esc")}`, "in a Job box: put it back as it was")}`)}
       <p class="gd-p">In an estimate the same box finds point names, devices and notes in every document of the job; the hits list at the top of the right column jumps to one.</p>
       ${sec("Estimate", `<p class="gd-p">Every block of the document scrolls in one column under its header; the bar's title follows the block in view. Tick a row when it is on the submittal; a block's box ticks all its rows. Progress counts the ticked rows of priced blocks: a <b>Not priced</b> block (all its devices at qty 0) counts only once something in it is ticked.</p>`)}
       ${sec("Catalog parts", `<p class="gd-p">A device whose name is a catalog part number links to it (dotted underline), and so do part numbers inside notes. Other names get <b>Pick part</b> on the row's part cell: search the catalog (standard parts first) or <b>Use as typed</b>. A pick is kept for the name in every estimate. The part cell's <b>Open in Parts</b> shows it on the Parts tab.</p>

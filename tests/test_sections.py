@@ -146,9 +146,23 @@ class Header(unittest.TestCase):
                          '/estimating/estimates/guide.js', '/estimating/estimates/parts.js',
                          '/estimating/estimates/overrides.js', '/estimating/estimates/revisions.js',
                          '/estimating/estimates/viewer.js', '/shell/dots.js',
-                         '/estimating/estimates/app.js'])
+                         '/estimating/estimates/jobpick.js', '/estimating/estimates/app.js'])
         app = read('ui', 'estimating', 'estimates', 'app.js')
         self.assertIn('section: "Estimating", tab: "Estimates"', app)
+
+    def test_job_picker_and_job_links(self):
+        # the Job fields are the JobPick dropdown (no datalist); a linked job opens on the Jobs tab by library id
+        app = read('ui', 'estimating', 'estimates', 'app.js')
+        self.assertNotIn('<datalist', app)
+        self.assertNotIn('list="jobs-dl"', app)
+        self.assertIn('JobPick.field(\'data-f="job"', app)
+        self.assertIn('JobPick.field(\'data-rf="job"', app)
+        self.assertIn('"/jobs/#" + encodeURIComponent(j.id)', app)
+        self.assertIn('href="/jobs/#${encodeURIComponent(s.job.id)}"', read('ui', 'estimating', 'estimates', 'viewer.js'))
+        pick = read('ui', 'estimating', 'estimates', 'jobpick.js')
+        for k in ('ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'):
+            self.assertIn('e.key === "%s"' % k, pick)
+        self.assertIn('No matching jobs', pick)
 
 
 if __name__ == '__main__':
