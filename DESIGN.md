@@ -15,7 +15,8 @@ Decisions below were settled in a design interview on 2026-12-15. Numbers (Q1…
 | Code vs data (Q3) | This repo holds code and docs only. Generated job data (sheet SVGs, thumbnails, search index) lives outside the repo, in a folder set in `config.local.json` (git-ignored). Shape catalog and parts catalog are read in place from the tools that build them (Q21). |
 | Tags (Q12) | Stored in a local JSON file the app reads and writes. One-time import from the hosted page's database. |
 | External dependencies | None at runtime: fonts bundled, no CDN, no hosted runtime. |
-| Writes | Never to SharePoint or the job drawings. The app is read-only apart from its own tags / synonyms files. |
+| Writes | Never to SharePoint or the job drawings. The app is read-only apart from its own tags / synonyms files and the Estimating section's own data (uploaded estimate copies, checks, overrides, comments). |
+| Sections (decided 2026-12-18) | Two sections: **Submittals** (today's tabs: Shapes, Parts, Field examples, Jobs) and **Estimating** (Estimates now, more estimating tools later). See › Estimating. |
 
 ## Page coverage (Q4, Q13)
 
@@ -268,6 +269,119 @@ A `refresh` command (and a Refresh button) compares source drawing dates with th
 re-indexes and re-renders **only the drawings that changed**, in a background (hidden) Visio, and picks up new jobs.
 In-progress jobs are included and show the drawing's last-saved date. It never runs on its own.
 
+## Estimating (decided 2026-12-18)
+
+A second section of the app, kept apart from the submittal tools so more estimating features can live there later.
+Its first tab, **Estimates**, loads a job's estimate workbooks and shows what was quoted: equipment, points with their
+I/O types, devices and quantities. It is a checklist to tick off while drawing the submittal, with overrides and comments
+where the estimate turns out wrong. Numbers in brackets (E1…) refer to this interview.
+
+**Sections (E1)**
+- The header strip gets a section switch left of the tabs: **Submittals | Estimating**. Submittals keeps today's tabs
+  and URLs unchanged. `http://localhost:8790/` still opens Submittals (E27, for now); the switch remembers nothing.
+- Estimating pages live under `/estimating/<tab>/` (`ui/estimating/<tab>/`), its API under `/api/estimating/…`, its
+  server code in an `estimating/` package that registers its own routes, its data in `<data_dir>/estimating/`.
+- `server.py` becomes a thin router: each section mounts its routes; today's `*api.py` modules move into a
+  `submittals/` package. That refactor lands first, on its own, with no change in behaviour.
+- Shared by both: the shell (look, header, theme) and the parts catalog. The sections link to each other only by deep
+  link (job number, part ID), never by importing each other's code.
+
+**Workbooks (survey, E2, E10)**
+- Two template generations, both read: the old `.xlsm` (points sheet `I;O summary`) and the 2026 `.xlsx` (points sheet
+  `IO Summary`, plus a fixed `Parts List` of about 140 device names). Both become one shape: document → equipment blocks →
+  points and devices.
+- Only the points sheet is read. Costs, labour, wire and conduit, valve and damper dollar amounts, and the freeform
+  small change-order sheet are left out (they hold nothing a submittal needs).
+- Old format: block header row = name in A, "Total Equipment Quantity =" in H, qty in I. Points: name in A, AI / DI /
+  DO / AO counts in B–E. Devices: a list in the same block (M = device, L = qty) beside the points, not tied to them; it
+  also holds labour lines (e.g. an area comm run), shown as written.
+- New format: block header row = name in A, qty in B, marked `x` in AF. Points: name in A, AI / DI / DO / AO / RNET /
+  TPI counts in C–H, notes in I, device qty in J, device in K. A device cell of `AI` / `DI` / `DO` / `AO` means the point
+  has no device. Controllers, enclosures and power supplies sit on rows with no point name.
+- Point counts are totals for the block, not per unit.
+- Device names are estimate shorthand, not part numbers; about a fifth match a catalog part number exactly (controllers,
+  zone sensors).
+- The job number is not inside the workbook (the old format has a project name and an ESTIMATOR cell; the new one has
+  neither).
+
+**Reading rules (E5, E8, E8b)**
+- Old format: devices show as the block's device list under its points; never guess which point a device belongs to.
+- New format: a device counts as its row's point's device only when its qty is above 0 and it is not a controller,
+  enclosure or power supply; otherwise it joins the block's device list (estimators also use column K as a parts list
+  beside the points).
+- Everything shows as written: no correction of points typed in the wrong I/O column (seen: a block with its DOs under
+  AO and AOs under RNET, a one-column typing shift). The fix is an override plus a comment.
+- A block whose devices are all qty 0 was listed but not priced (out of scope): greyed, labelled **Not priced**, its
+  points still listed, left out of progress unless something in it is checked. A qty-0 device shows greyed.
+- Notes show verbatim on their row; an exact catalog part number inside a note links to the part (E9).
+
+**Getting estimates in (E3, E11, E12, E22, E23, E26)**
+- A **+** button in the header tools on every Estimating page opens a drop zone: drop files, or click to browse. Each
+  dropped file gets a row in the right panel: job (from the library list, prefilled when the file name or project name
+  gives it), type (Base / Revision of … / Change order; Base when the job has none yet, else Revision of the newest),
+  and **Add**. Several files at once are fine. No folder scanning.
+- Stored per estimate in `estimating/estimates/<id>/`: `source.xlsx|xlsm` (untouched copy), `parsed.json`,
+  `state.json` (checks, overrides, comments). Estimates stay loaded between sessions; nothing is re-uploaded.
+- An estimate can be filed under **No job yet**: it shows on the home list by the workbook's project name, else its
+  file name, and can be attached to a library job later from its info card.
+- **Delete** (info card, with a confirm) moves the folder to `estimating/trash/`, recoverable by hand.
+
+**Several documents per job (E13, E18, E19)**
+- A job opens on its **Base** estimate. Base, its revisions and change orders are each viewable on their own.
+- A revision's changes show on Base as chips: a Base row the revision changed, added or removed gets `R1` (mate colour,
+  like jump to mate) opening that row in the revision; a block only in the revision gets one "added in R1" line.
+- A change order's rows matched to a Base block by equipment name show as one chip on that block (`CO1 · +3 pts`); new
+  equipment shows as one line at the end.
+- Opening a revision or change order shows it in full, with its differences from Base marked. No merged view.
+- Checks, overrides and comments are shared by Base and its revisions, matched by equipment name + row name: one
+  checklist per job. A row a revision changed is unchecked again with "re-check: changed in R1". A later revision upload
+  carries everything over and lists what didn't match. Change orders keep their own checks.
+
+**Overrides and comments (E6, E14, E15)**
+- Every field of a row can be overridden: equipment name and qty, point name, I/O counts, device, device qty, notes.
+  Rows can be added (marked Added) and removed (kept, struck through, marked Removed). The workbook is never edited.
+- Overridden values show in a new **Changed** colour role (mauve, `#b273ac` light / `#cf94c9` dark), with a mark at the
+  row's edge. Hover shows the estimate's value; the row card shows estimate vs override with **Revert**.
+- Comments attach to a block or a row, any number each: text, an optional source (document and page or sheet, plain
+  text, e.g. where the evidence was found) and a date. A marker on the row; the comments in the right panel; an
+  **All comments** list per estimate.
+
+**Catalog links (E7, E24, E25)**
+- A device name that is an exact catalog part number links automatically. Others get a one-time **pick part**, kept in
+  an editable name → part map (`estimating/aliases.json`) used by every estimate.
+- One picker for both picking a part for a name and swapping a row's device: catalog search, standard parts first,
+  plus **Use as typed** for a device not in the catalog. Picking for a name updates the map; swapping overrides that
+  row only. It asks which you mean when it could be either.
+- A linked device shows a part card: part number, manufacturer, description, category, standard-part tag, cutsheet link
+  if the catalog has one, and **Open in Parts** (the Submittals Parts tab at that part).
+
+**Estimator (E17)**: set in Estimating only: from the old format's ESTIMATOR cell, else the file's author offered as a
+suggestion to confirm, else blank; always editable there. The Submittals Jobs details panel shows a read-only
+**Estimator** row under PM, from `/api/estimating/jobs/<number>`, linking to the job's estimate.
+
+**Layout (E16, E20, E21)**: the Jobs viewer's frame, main focus in the centre, secondary information and navigation in
+panels.
+- Estimates home: the list of jobs with estimates (name, number, estimator, documents, overall progress), newest first,
+  filtered as you type.
+- Left panel: TOC of documents (Base, R1, CO1, each with progress) and their blocks; **hidden by default** (`T`).
+- Centre header bar: block prev / next, title (`AHU-1 · 3 units`), I/O totals, document chips (`Base · R1 · CO1`);
+  Hide checked, expand / collapse, fullscreen.
+- Right column of collapsible cards: **FIND** (while searching), **ESTIMATE** (job, number, estimator, file, type,
+  progress, All comments), **ROW** (the selected point or device: part card, estimate vs override with Revert,
+  comments, R / CO chips).
+- Centre stage: to be chosen from a throwaway prototype of three options: **A** stacked document (every block scrolls,
+  sticky block headers), **C** block cards → table (a grid of block cards with progress; one opens its table, Esc goes
+  back), **D** points-first (one table of every point grouped by block, type and device filter chips). The prototype
+  also tries the section switch.
+- Each row has a checkbox, each block an "all" box. Checked rows stay in place, dimmed; **Hide checked** hides them.
+
+**Keys (E28, E29)**
+- `/` focuses the open tab's search box, on every tab of both sections. In Estimating: on the home list it filters
+  (job name, number, estimator); inside an estimate it finds point names, devices and notes across its documents,
+  Enter / Shift+Enter step through the hits.
+- Inside an estimate: `↑` `↓` rows, `Space` check, `E` override the selected field, `C` comment, `R` revert (with a
+  confirm), `T` TOC, `H` hide checked, `Esc` up. All listed in the Guide.
+
 ## Build order (Q27)
 
 Each phase is usable on its own.
@@ -277,6 +391,9 @@ Each phase is usable on its own.
    jump to mate. Field examples open in the viewer.
 3. **Search**: index, scopes, matching, `+` / `-`, highlighting, synonyms and review, guide page.
 4. **Refresh**: update command and button.
+5. **Estimating** (2026-12-18): sections refactor, estimate parser, upload and storage, layout prototype, viewer and
+   checks, overrides and comments, revisions and change orders, catalog links, estimator row (the
+   `phase 6: estimating` issues).
 
 ## Staged for later
 
