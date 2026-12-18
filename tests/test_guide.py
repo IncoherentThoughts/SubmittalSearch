@@ -10,7 +10,8 @@ sys.path.insert(0, ROOT)
 import server  # noqa: E402
 
 UI = os.path.join(ROOT, 'ui', 'jobs')
-KEYED = ('app.js', 'search.js', 'mates.js', 'select.js', 'guide.js', 'review.js')   # every file with a keydown handler
+# every file with a keydown handler (the shell's, relative to ui/jobs, binds / for every tab)
+KEYED = ('app.js', 'search.js', 'mates.js', 'select.js', 'guide.js', 'review.js', os.path.join('..', 'shell', 'shell.js'))
 # keys bound only to activate a focused click-to-copy / re-roll control, like a button (not a shortcut)
 NOT_SHORTCUTS = {' '}
 SHOWN = {'ArrowLeft': '←', 'ArrowRight': '→', 'ArrowUp': '↑', 'ArrowDown': '↓', 'Escape': 'Esc', '-': '−',
@@ -28,7 +29,7 @@ def bound_keys():
     keys = set()
     for name in KEYED:
         js = read(name)
-        found = re.findall(r'e\.key === "([^"]+)"', js)
+        found = re.findall(r'e\.key [!=]== "([^"]+)"', js)
         for k in found:
             if k in NOT_SHORTCUTS:
                 continue
@@ -119,6 +120,32 @@ class Guide(unittest.TestCase):
         self.assertIn('case "guide": Guide.toggle()', app)
         self.assertIn('Guide.key(e)', app)
         self.assertEqual(app.count('Guide.cell()'), 3)       # list, contents and sheet asides
+
+
+class SlashKey(unittest.TestCase):
+    """/ focuses the header search box on every tab (#98, DESIGN.md › Estimating › Keys): one handler, in the shell."""
+    def test_shell_binds_it_once_with_the_guards(self):
+        js = read(os.path.join('..', 'shell', 'shell.js'))
+        self.assertEqual(len(re.findall(r'e\.key [!=]== "/"', js)), 1)
+        for guard in ('e.ctrlKey', 'e.altKey', 'e.metaKey', 'isContentEditable', 'input,textarea,select', 'e.preventDefault()'):
+            self.assertIn(guard, js)
+        self.assertIn('.top .sbox input[type=search]', js)
+
+    def test_no_page_binds_it_itself(self):
+        ui = os.path.dirname(UI)
+        for d, _, files in os.walk(ui):
+            for name in files:
+                path = os.path.join(d, name)
+                if not name.endswith('.js') or os.path.normcase(path) == os.path.normcase(os.path.join(ui, 'shell', 'shell.js')):
+                    continue
+                with open(path, encoding='utf-8') as f:
+                    self.assertNotRegex(f.read(), r'e\.key [!=]== "/"', path)
+
+    def test_every_header_search_box_is_type_search(self):
+        ui = os.path.dirname(UI)
+        for rel in (('jobs', 'app.js'), ('finder', 'app.js'), ('estimating', 'estimates', 'app.js')):
+            with open(os.path.join(ui, *rel), encoding='utf-8') as f:
+                self.assertIn('<input id="q" type="search"', f.read(), rel)
 
 
 if __name__ == '__main__':

@@ -52,7 +52,7 @@
         ${sw("var(--accent)", "accent: hit counts, the current sheet and tab, field example boxes")}
         ${sw("var(--mate)", "mate: the selected cable, its mate bar and the mate flash")}`)}
       ${sec("Search keys", `
-        ${key(`${k("/")}`, "go to the header box")}
+        ${key(`${k("/")}`, "go to the header box, on every tab (not while typing in a field)")}
         ${key(`${k("Ctrl+F")}`, "in a job: open the hits panel and its box; on the job list: the header box")}
         ${key(`${k("Enter")}`, "search; again on the same text: next hit")}
         ${key(`${k("Shift+Enter")}`, "previous hit")}

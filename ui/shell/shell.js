@@ -22,7 +22,9 @@
  *   Shell.morph(fn)   run fn (a DOM change) as a view transition: named cells slide and resize, the rest crossfades.
  *                     fn runs later (next frame) where the browser has view transitions, so read nothing back from the DOM
  *                     right after; a morph started inside another just runs fn. Durations and names: shell.css › motion.
- * Click-to-copy: any [data-copy] element copies its value on click / Enter / Space; no toast, the text ticks briefly (.cp.ok). */
+ * Click-to-copy: any [data-copy] element copies its value on click / Enter / Space; no toast, the text ticks briefly (.cp.ok).
+ * Keys: "/" focuses the header's search box (the <input type="search"> in Shell.header's search), on every tab; pages
+ * don't bind it themselves. */
 (function () {
   "use strict";
   try { const t = localStorage.getItem("sf-theme"); if (t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches) document.documentElement.classList.add("dark"); } catch (e) {}
@@ -132,6 +134,14 @@
   });
   document.addEventListener("keydown", e => {
     if (e.target.matches && e.target.matches("[data-copy]") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.target.click(); }
+  });
+  // "/" focuses the open tab's header search box, on every tab of both sections (DESIGN.md › Estimating › Keys);
+  // not while typing in a field, nor with Ctrl, Alt or Meta held. The page's own handlers leave "/" to this one.
+  const typing = t => t && (t.isContentEditable || (t.matches && t.matches("input,textarea,select")));
+  document.addEventListener("keydown", e => {
+    if (e.key !== "/" || e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented || typing(e.target)) return;
+    const q = $(".top .sbox input[type=search]");
+    if (q) { e.preventDefault(); q.focus(); }
   });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", ev => {
     if (localStorage.getItem("sf-theme")) return;
