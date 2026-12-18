@@ -10,7 +10,7 @@ window.Guide = Shell.guide(({ k, key, sw, sec }) => `
         ${key(`${k("↑")} ${k("↓")}`, "in the picker's box: move through the parts")}
         ${key(`${k("Enter")}`, "in the picker's box: pick the part")}
         ${key(`${k("Esc")}`, "in the picker's box: close the picker")}`)}
-      ${sec("Overrides and comments", `<p class="gd-p">Where the estimate is wrong, override it: any field of a row or its block, as many as needed. The workbook is never edited. <b>+</b> on a block header (or <b>+ point</b> / <b>+ device</b> on the row card) adds a row; <b>Remove</b> keeps a row in place, struck through. Comments take a source (document, page or sheet) and a date; the Estimate card lists them all.</p>
+      ${sec("Overrides and comments", `<p class="gd-p">Where the estimate is wrong, override it: any field of a row or its block, as many as needed. A selected row's fields are editable in its card at once, or double-click a cell in the table to edit it in place. The workbook is never edited. <b>+</b> on a block header (or <b>+ point</b> / <b>+ device</b> on the row card) adds a row; <b>Remove</b> keeps a row in place, struck through. Comments take a source (document, page or sheet) and a date; the Estimate card lists them all.</p>
         ${sw("var(--changed)", "Changed: an overridden value, with a mark at its row's edge; hover shows the estimate's value")}`)}
       ${sec("Revisions and change orders", `<p class="gd-p">A job opens on its Base; the document pill (<b>Base</b> <b>R1</b> <b>CO1</b>) and the contents panel switch documents. Base and its revisions share one checklist: a tick, override or comment in one shows in the others. A revision upload carries it over: a row the revision changed is unticked again and marked <b>re-check</b>, and the revision's Estimate card lists what didn't match. Change orders keep their own ticks.</p>
         ${sw("var(--mate)", "R1 on a Base row or block: the revision changed or removed it (click: open it there); CO1 +3 pts: a change order on that equipment. In a revision, a value it changed from Base, Base's value on hover")}`)}
@@ -21,10 +21,11 @@ window.Guide = Shell.guide(({ k, key, sw, sec }) => `
         ${key(`${k("↑")} ${k("↓")}`, "previous / next row")}
         ${key(`${k("Space")}`, "tick / untick the selected row")}
         ${key(`${k("H")}`, "hide / show ticked rows")}
-        ${key(`${k("E")}`, "override the selected row (the field last clicked; double-click a cell does the same)")}
+        ${key(`${k("E")}`, "edit the selected row: the focus in its card's field of the cell last clicked")}
         ${key(`${k("C")}`, "comment on the selected row, or its block")}
         ${key(`${k("R")}`, "revert every change to the selected row (asks first; deletes an added row)")}
-        ${key(`${k("Enter")}`, "in the override form: save")}
+        ${key(`${k("Enter")}`, "in a field of the row card, or a cell edited in place: save (leaving it saves too)")}
+        ${key(`${k("Tab")}`, "in a cell edited in place: save, then the next cell (Shift+Tab: the previous)")}
         ${key(`${k("Ctrl+Enter")}`, "in a comment: save")}
         ${key(`${k("T")}`, "show / hide the contents panel (documents and their blocks)")}
         ${key(`${k("Esc")}`, "in the box: clear it; in a form or a confirm: cancel; else up: the row, then the estimate, then the selected job")}`)}
