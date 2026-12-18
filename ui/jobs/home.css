@@ -1,66 +1,6 @@
-/* Jobs home panel (home.js; DESIGN.md › UI › Jobs home panel). No cell: it sits on the page colour, all monospace. */
+/* Jobs home panel (home.js; DESIGN.md › UI › Jobs home panel): where it sits in the job grid. The panel's own look
+   (logos, title, stat lines, bars, halos) is the shell's /shell/fetch.css, shared with the Estimates home. */
 .jobsgrid{container-type:inline-size}
 .home{grid-column:span 3;grid-row:span 2;min-width:0;display:flex;flex-direction:column;gap:30px;padding:22px clamp(24px,5%,72px) 12px;color:var(--ink);font-family:var(--mono)}
 @container (max-width:790px){.home{grid-column:span 2}}
 @container (max-width:520px){.home{grid-column:span 1}}
-
-/* top: mark over wordmark, then the title and the stat lines, centred as a pair */
-.hm-top{display:grid;grid-template-columns:auto auto;justify-content:center;align-items:center;gap:56px}
-.hm-logos{display:flex;flex-direction:column;align-items:center;gap:14px;padding-top:4px}
-.hm-mark{width:180px;height:180px;flex:none}
-.hm-word{width:320px;max-width:100%;height:auto}
-.hm-word .hm-wa{fill:var(--ink2)}
-.hm-word .hm-wb{fill:var(--accent)}
-.hm-info{min-width:0}
-
-/* title: a fetch user@host line, the name underlined, then a blinking block cursor */
-.hm-title{display:flex;align-items:center;margin-bottom:14px;font:700 18px/1.2 var(--mono);white-space:pre}
-.hm-name{border-bottom:1.5px solid var(--accent);padding-bottom:3px}
-.hm-name b{color:var(--accent)}
-.hm-name i{font-style:normal;color:var(--ink2)}
-.hm-cur{display:inline-block;width:.62em;height:1.05em;margin-left:.6em;background:color-mix(in srgb,var(--accent) 70%,var(--ink));animation:hm-blink 1.06s steps(1) infinite}
-@keyframes hm-blink{50%{opacity:0}}
-
-/* stat lines: label, value, grey detail */
-.hm-kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px;margin:0;align-items:baseline}
-.hm-kv dt{font:600 12.5px/1.6 var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}
-.hm-kv dd{margin:0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hm-kv .v{font:500 16px var(--mono)}
-.hm-kv .v a{color:inherit;font-weight:600;text-decoration:none}
-.hm-kv .v a:hover,.hm-kv .v a:focus-visible{text-decoration:underline}
-.hm-kv .d,.hm-kv .d button{font:14px var(--mono);color:var(--ink3)}
-.hm-kv .d button{padding:0;background:none;border:0;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
-.hm-kv .d button:hover,.hm-kv .d button:focus-visible{color:var(--accent)}
-.hm-sw{display:flex;width:max-content;height:16px;margin-top:16px}
-.hm-sw i{width:26px;box-shadow:inset 0 0 0 1px var(--line)}
-
-/* bars: three across under a thin rule, smaller than the lines */
-.hm-bars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px;margin-top:auto;padding-top:18px;border-top:1px solid var(--line2)}
-.hm-sec h4{margin:0 0 7px;font:600 10px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
-.hm-sec h4 .tot{margin-left:6px;font-weight:400;color:var(--ink3)}
-.hm-row{display:grid;grid-template-columns:34px 1fr 26px;gap:10px;align-items:center;margin:4px 0;font:11px var(--mono);color:var(--ink2)}
-.hm-row .c{text-align:right}
-.hm-row .track{height:6px;border-radius:2px;background:var(--line);overflow:hidden}
-.hm-row .track i{display:block;height:100%}
-.hm-stack{display:flex;gap:2px;height:7px}
-.hm-stack i{min-width:3px}
-.hm-leg{display:grid;gap:2px;margin:7px 0 0;padding:0;list-style:none;font-size:11.5px;color:var(--ink2)}
-.hm-leg li{display:grid;grid-template-columns:8px 1fr auto;gap:8px;align-items:center}
-.hm-leg li i{width:8px;height:8px}
-.hm-leg span{font-size:11px;color:var(--ink3)}
-.hm-leg em{display:inline-block;min-width:3.2em;font-style:normal;text-align:right}
-
-/* narrower grids: logos above the lines, then bars stacked */
-@container (max-width:700px){
-  .hm-top{grid-template-columns:minmax(0,auto);gap:24px}
-  .hm-logos{flex-direction:row;justify-content:center}
-  .hm-mark{width:96px;height:96px}
-  .hm-word{width:220px}
-}
-@container (max-width:520px){.hm-bars{grid-template-columns:1fr;gap:18px}}
-
-/* halos: drawn straight on the page, so no box: a soft fuzz in the page colour follows each glyph and shape and the
-   dot grid (dots.js) fades out just round it, showing again in the gaps between words, rows and bars */
-.hm-logos svg,.hm-title,.hm-kv,.hm-sw,.hm-sec{filter:var(--halo)}
-
-@media (prefers-reduced-motion:reduce){.hm-cur{animation:none}}
