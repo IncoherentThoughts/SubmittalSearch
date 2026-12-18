@@ -212,3 +212,173 @@ def make_vsdx():
         for k, v in parts.items():
             z.writestr(k, v)
     return o.getvalue()
+
+
+# ---- estimate workbooks (made-up equipment, points and devices) ----------------------------------------------------
+
+class Inline(str):
+    """A cell written as an inline string (t="inlineStr") instead of a shared string."""
+
+
+class Formula:
+    """A formula cell with its cached value (number or text)."""
+
+    def __init__(self, formula, cached):
+        self.formula, self.cached = formula, cached
+
+
+def _xesc(s):
+    return str(s).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('"', '&quot;')
+
+
+def make_xlsx(sheets, creator=None, ext='xlsx'):
+    """sheets: [(name, {'A1': value, ...}), ...] -> bytes of a minimal workbook. Values: int / float (number), str
+    (shared string), Inline (inline string), Formula (formula + cached value). Sheet parts are numbered in reverse
+    and reached through the workbook rels, so a reader must follow them. creator -> docProps/core.xml."""
+    import io
+    import re
+    import zipfile
+    strings = []
+
+    def cell(ref, v):
+        if isinstance(v, Inline):
+            return '<c r="%s" t="inlineStr"><is><t xml:space="preserve">%s</t></is></c>' % (ref, _xesc(v))
+        if isinstance(v, Formula):
+            if isinstance(v.cached, str):
+                return '<c r="%s" t="str"><f>%s</f><v>%s</v></c>' % (ref, _xesc(v.formula), _xesc(v.cached))
+            return '<c r="%s"><f>%s</f><v>%s</v></c>' % (ref, _xesc(v.formula), v.cached)
+        if isinstance(v, str):
+            strings.append(v)
+            return '<c r="%s" t="s"><v>%d</v></c>' % (ref, len(strings) - 1)
+        return '<c r="%s"><v>%s</v></c>' % (ref, v)
+
+    def key(ref):
+        col, row = re.match(r'([A-Z]+)(\d+)$', ref).groups()
+        return int(row), len(col), col
+
+    main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+    parts = {}
+    n = len(sheets)
+    for i, (name, cells) in enumerate(sheets):
+        rows = {}
+        for ref in sorted(cells, key=key):
+            rows.setdefault(key(ref)[0], []).append(cell(ref, cells[ref]))
+        parts['xl/worksheets/sheet%d.xml' % (n - i)] = (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="%s"><sheetData>%s</sheetData>'
+            '</worksheet>' % (main, ''.join('<row r="%d">%s</row>' % (r, ''.join(c)) for r, c in sorted(rows.items()))))
+    parts['xl/workbook.xml'] = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="%s" xmlns:r="%s"><sheets>%s</sheets>'
+        '</workbook>' % (main, _RNS, ''.join('<sheet name="%s" sheetId="%d" r:id="rId%d"/>' % (_xesc(nm), i + 1, i + 1)
+                                             for i, (nm, _) in enumerate(sheets))))
+    parts['xl/_rels/workbook.xml.rels'] = _rels(
+        *[('rId%d' % (i + 1), _RO + 'worksheet', 'worksheets/sheet%d.xml' % (n - i)) for i in range(n)],
+        ('rId%d' % (n + 1), _RO + 'sharedStrings', 'sharedStrings.xml'))
+    # one rich-text shared string (runs), as Excel writes for partly formatted cells
+    parts['xl/sharedStrings.xml'] = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<sst xmlns="%s">%s</sst>'
+        % (main, ''.join('<si><r><t xml:space="preserve">%s</t></r><r><rPr><b/></rPr><t xml:space="preserve">%s</t>'
+                         '</r></si>' % (_xesc(s[:2]), _xesc(s[2:])) if i % 2 else
+                         '<si><t xml:space="preserve">%s</t></si>' % _xesc(s) for i, s in enumerate(strings))))
+    parts['_rels/.rels'] = _rels(('rId1', _RO + 'officeDocument', 'xl/workbook.xml'),
+                                 ('rId2', _RP + 'metadata/core-properties', 'docProps/core.xml'))
+    if creator is not None:
+        parts['docProps/core.xml'] = (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties '
+            'xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
+            'xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:creator>%s</dc:creator>'
+            '<cp:lastModifiedBy>Someone Else</cp:lastModifiedBy></cp:coreProperties>' % _xesc(creator))
+    if ext == 'xlsm':
+        parts['xl/vbaProject.bin'] = b'not really vba'
+    o = io.BytesIO()
+    with zipfile.ZipFile(o, 'w', zipfile.ZIP_DEFLATED) as z:
+        for k, v in parts.items():
+            z.writestr(k, v)
+    return o.getvalue()
+
+
+_RNS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+_RP = 'http://schemas.openxmlformats.org/package/2006/'
+
+
+def _old_block(cells, row, name, qty, points, devices):
+    """Old template block at `row`: header, then points [(name, AI, DI, DO, AO, notes)], devices [(qty, name)] in
+    L / M from the header row down, beside the points. A blank count is left out of the sheet."""
+    cells.update({'A%d' % row: name, 'H%d' % row: 'Total Equipment Quantity =', 'I%d' % row: qty})
+    for i, (pname, *counts, notes) in enumerate(points, 1):
+        r = row + i
+        cells['A%d' % r] = pname
+        for col, v in zip('BCDE', counts):
+            if v != '':
+                cells['%s%d' % (col, r)] = v
+        if notes:
+            cells['H%d' % r] = notes
+    for i, (q, dev) in enumerate(devices):
+        if q != '':
+            cells['L%d' % (row + i)] = q
+        cells['M%d' % (row + i)] = dev
+    # the template's controller I/O tally beside every block: never points
+    cells.update({'I%d' % (row + 4): 1, 'J%d' % (row + 4): 'DO', 'J%d' % (row + 5): 'UI', 'J%d' % (row + 6): 'AO'})
+
+
+def make_old_estimate():
+    """-> bytes of an old-template .xlsm ("FAS ESTIMATE WS" style): estimate sheet with PROJECT NAME and ESTIMATOR,
+    points sheet `I;O summary` with two blocks, a blank template block and a totals row, plus sheets to ignore."""
+    est = {'A7': 'PROJECT NAME', 'C7': 'Sample Tower Retrofit', 'A17': 'PROJECT MANAGER COMMITTED', 'C17': 'Pat Example',
+           'A19': 'ESTIMATOR', 'C19': Inline('Q. Estimator'), 'A40': 'TOTAL', 'D40': 12345.5}
+    io = {'A1': 'System/Point Name', 'B1': '    Inputs', 'D1': '   Outputs', 'H1': 'Notes',
+          'B2': '  AI  ', 'C2': '  DI   ', 'D2': '  DO  ', 'E2': '  AO  ', 'M2': 'DEVICE'}
+    _old_block(io, 3, 'Widget Fans', Formula('=2+3', 5), [
+        ('Fan Enable', '', '', 5, '', 'Disconnect & Reconnect'),
+        ('Fan Status', 5, '', '', '', ''),
+        ('Additional Points', '', '', '', '', ''),
+    ], [(5, 'Disconnect Controls'), (Formula('=I3', 5), 'Current Switch (30-60-120A)'), (1, 'OF253A-E2'),
+        (1, 'Area comm run')])
+    # unused template block, left as shipped
+    _old_block(io, 14, 'Equipment Name', 1, [], [])
+    # a block whose devices are listed but not priced (blank or 0 qty)
+    _old_block(io, 25, 'Spare Gizmos', 2, [('Gizmo Status', 2, '', '', '', '')],
+               [('', 'Current Switch (30-60-120A)'), (0, 'Relay In Box (SPDT) 120VAC')])
+    io.update({'B40': 7, 'C40': Formula('=SUM(C3:C39)', 0), 'D40': 5})  # the sheet's totals row: no name
+    wire = {'A2': 'Job Name : ______', 'A3': 'Estimator : ______', 'B10': 999}
+    return make_xlsx([('Estimate Spreadsheet', est), ('Wire Conduit ', wire), ('I;O summary', io),
+                      ('Misc Spredsheet', {'A4': 'JOB NAME ', 'D4': 'Other Name'})], creator='Ann Author', ext='xlsm')
+
+
+def make_new_estimate():
+    """-> bytes of a 2026-template .xlsx ("FAS Estimate Revised 01-26" style): points sheet `IO Summary`, totals in
+    row 2, blocks marked `x` in AF, no project name or estimator."""
+    io = {'A1': 'System/Point Name', 'B1': 'EQ QTY', 'C1': '  AI  ', 'D1': '  DI   ', 'E1': '  DO  ', 'F1': '  AO  ',
+          'G1': 'RNET', 'H1': 'TPI', 'I1': 'Notes', 'J1': 'DEV QTY', 'K1': 'Device',
+          'C2': Formula('SUMIFS(C3:C99,$AF3:$AF99,"x")', 4), 'E2': 3, 'J2': 9, 'K2': 'Device', 'AE2': 1000}
+
+    def row(r, name='', ai='', di='', do='', ao='', rnet='', tpi='', notes='', qty='', dev='', mark=''):
+        for col, v in zip(('A', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'AF'),
+                          (name, ai, di, do, ao, rnet, tpi, notes, qty, dev, mark)):
+            if v != '':
+                io['%s%d' % (col, r)] = v
+
+    # block 1: a pump skid, qty 2
+    row(3, 'Pump Skid', ai=Formula('SUM(C4:C18)', 3), do=Formula('SUM(E4:E18)', 2), mark='x')
+    io['B3'] = 2
+    row(4, 'Pump 1 S/S', do=1, qty=1, dev='Relay In Box (SPDT) 120VAC')
+    row(5, 'Pump 1 Status', ai=1, notes='  6" Butterfly & <spare>  ', qty=1, dev='Current Transducer (30-60-120A')
+    row(6, 'Pump 1 Speed', ao=1, qty=1, dev='AO')            # device cell AO: no device
+    row(7, 'Pump 2 S/S', ai=1, qty=Inline('1'), dev=Inline('DO'))  # counts in the wrong column, kept as typed
+    row(8, 'Loop Flow', ai=1, notes=Inline('see sheet M-2'), qty=0, dev='Flow Meter')  # qty 0: listed, not priced
+    row(9, 'Chiller Integration', tpi=1, rnet=2)
+    row(10, 'VFD', qty=1, dev='OF683XT-E2')                  # a controller on a named row: block device
+    row(11, qty=1, dev='OFX48')                              # device-only rows: controller, enclosure, PSU
+    row(12, qty=1, dev='24" x 20" Enclosure')
+    row(13, qty=1, dev='DC Power Supply (10A)')
+    row(14, qty=4)                                           # a qty with no device: nothing
+    # block 2: listed, nothing priced
+    row(19, 'Future Coils', mark=Inline('X'))
+    row(20, 'Coil Valve', ao=1, qty=0, dev='Valve Actuator')
+    row(21, qty=0, dev='OF253A-E2')
+    # blank template blocks: one with the template's default transformer
+    row(35, 'Equipment Name', qty=1, mark='x')
+    row(36, qty=1, dev='100VA Transformer')
+    row(51, 'Equipment Name', mark='x')
+    sheets = [('Summary Sheet', {'A1': 'Total', 'B1': 1000}), ('Estimate Spreadsheet', {'A5': 'LABOR', 'B5': 40}),
+              ('IO Summary', io), ('Rates & Standards', {'A1': 'Rate'}), ('Parts List', {'A1': 'OF683XT-E2'})]
+    return make_xlsx(sheets, creator='Bo Builder')
