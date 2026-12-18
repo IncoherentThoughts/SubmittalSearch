@@ -1,11 +1,14 @@
 /* The Estimates tab, the Estimating section's one tab (DESIGN.md › Estimating › Getting estimates in, Layout): the home
- * list of jobs with estimates and adding workbooks. The estimate viewer comes later (#101).
+ * list of jobs with estimates, adding workbooks, and the estimate viewer (viewer.js).
+ * Routes (the hash, as on the Jobs tab):  #  the home list    #<estimate id>[/<row id>]  that estimate in the viewer
  *   Centre: the jobs with estimates (name, number, estimator, documents, progress), newest first, filtered as you type in
- *           the header search box ("/" focuses it: the shell's handler).
- *   Right:  the count, then the selected job's documents (an info card each: job, type, estimator, Delete with a
+ *           the header search box ("/" focuses it: the shell's handler). A row opens its job's Base in the viewer (Enter
+ *           in the box opens the only match); the round button at its end selects it instead.
+ *   Right:  the count, then the selected job's documents (an info card each: job, type, estimator, Open, Delete with a
  *           confirm), or, while adding, one row per dropped file (job, type, Add).
- *   +       (header tools) opens the drop zone over the list: drop files or click to browse. Dragging files onto the
- *           page opens it too. Esc closes it, then clears the selection.
+ *   +       (header tools, in the viewer too) opens the drop zone over the list: drop files or click to browse. Dragging
+ *           files onto the page opens it too. Esc closes it, then clears the selection.
+ *   Guide   the header's Guide link, the ? button by the box and the ? key (the shell's Guide frame; content: guide.js).
  * API: /api/estimating/... (estimating/routes.py). */
 (function () {
   "use strict";
@@ -13,24 +16,57 @@
   const PH = "Filter estimates";
   const API = "/api/estimating/estimates";
   const NOJOB = "No job yet";
-  const S = { home: [], lib: [], q: "", sel: null, drop: false, rows: [], confirm: null, err: "" };
+  const S = { view: "home", home: [], lib: [], q: "", sel: null, drop: false, rows: [], confirm: null, err: "" };
   let rowSeq = 0;
 
-  $("#app").innerHTML = Shell.header({
-    section: "Estimating", tab: "Estimates", home: { href: "/estimating/estimates/", label: "Estimates home" },
-    search: `<input id="q" type="search" autocomplete="off" spellcheck="false" aria-label="${PH}" placeholder="${PH}">`,
-    tools: Shell.ib("plus", "add", "Add estimates", 'aria-pressed="false"'),
-  }) + `<main class="body est">
+  /* ---------------- frame: the header, then the home list or the viewer ---------------- */
+  function header() {
+    const est = S.view === "est", ph = est ? Viewer.placeholder : PH;
+    return Shell.header({
+      section: "Estimating", tab: "Estimates", home: { href: "#", label: "Estimates home" },
+      nav: `<button class="tab gd-link" type="button" data-act="guide" aria-pressed="${Guide.isOpen()}" title="Keys and what the page does (?)">Guide</button>`,
+      search: `<input id="q" type="search" autocomplete="off" spellcheck="false" aria-label="${ph}" placeholder="${ph}" value="${esc(est ? Viewer.q() : S.q)}"><button class="ico gd-q" type="button" data-act="guide" aria-pressed="${Guide.isOpen()}" aria-label="Guide (?)" title="Guide (?)">?</button>`,
+      tools: (est ? Viewer.tools() : "") + Shell.ib("plus", "add", "Add estimates", `aria-pressed="${S.drop && !est}"`),
+    });
+  }
+  const homeBody = () => `<main class="body est">
       <div class="col estmain"><div id="drop"></div><div class="cell scroll grow" id="list" tabindex="-1"></div></div>
       <aside class="col scroll" id="side"></aside>
-    </main>
+    </main>`;
+  // a change of view (or the Guide) redraws the header and the body; inside a view each part repaints on its own
+  function paint() {
+    const q = document.activeElement && document.activeElement.id === "q";
+    $("#frame").innerHTML = header() + (S.view === "est" ? Viewer.body() : homeBody());
+    document.title = "SubmittalSearch · Estimates";
+    if (S.view === "est") Viewer.painted(); else render();
+    if (q) { const i = $("#q"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+  }
+  $("#app").innerHTML = `<div id="frame" style="display:contents"></div>
     <input type="file" id="pick" accept=".xlsx,.xlsm" multiple hidden>
     <datalist id="jobs-dl"></datalist>`;
 
+  /* ---------------- routes: # the list, #<id>[/<row id>] an estimate ---------------- */
+  const go = h => { if (location.hash !== h) location.hash = h; else route(); };
+  function route() {
+    const p = location.hash.slice(1).split("/").map(decodeURIComponent);
+    if (/^[0-9a-f]{16}$/.test(p[0] || "")) {
+      const was = S.view; S.view = "est"; S.drop = false;
+      if (was !== "est") paint();
+      return Viewer.open(p[0], p[1] || null);
+    }
+    if (S.view === "est") { Viewer.close(); S.view = "home"; paint(); }
+    return load();
+  }
+  Viewer.init({
+    paint,
+    home(key) { if (key) S.sel = key; S.confirm = null; go("#"); },
+  });
+
   /* ---------------- data ---------------- */
-  const getJSON = u => fetch(u, { cache: "no-store" }).then(r => (r.ok ? r.json() : Promise.reject(r.status)));
+  const getJSON = Shell.getJSON;
   async function load() {
     try { S.home = await getJSON(API); S.err = ""; } catch (e) { S.err = "Could not load the estimates."; }
+    if (S.sel && !S.home.some(g => g.key === S.sel)) S.sel = null;
     render();
   }
   async function loadLib() {
@@ -68,12 +104,17 @@
     if (S.err) return `<p class="empty">${esc(S.err)}</p>`;
     if (!S.home.length) return `<div class="empty center"><p class="lab">Estimates</p><p>No estimates yet.</p><p class="muted">Press <span class="kbd">+</span> or drop workbooks on the page to add them.</p></div>`;
     const L = visible();
-    const rows = L.map(g => `<button type="button" class="erow${g.key === S.sel ? " on" : ""}" data-key="${esc(g.key)}">
-        <span class="nm ell" title="${esc(g.name)}">${esc(g.name)}</span>${g.job ? `<span>${esc(g.number)}</span>` : `<span class="nj">${NOJOB}</span>`}<span class="ell">${esc(g.estimator)}</span>
-        <span class="docs">${g.docs.map(chip).join("")}</span><span class="pr">${bar(g.checked, g.rows)}</span></button>`).join("");
-    return `<div class="erow ehead"><span>Job</span><span>No.</span><span>Estimator</span><span>Documents</span><span>Progress</span></div>
+    // a row opens its job's Base (else its first document) in the viewer, as a job row opens the job on the Jobs tab;
+    // the round button at its end selects it for the right panel's info cards
+    const rows = L.map(g => `<div class="erow${g.key === S.sel ? " on" : ""}"><a class="elink" href="#${openId(g)}" title="Open ${esc(g.name)}">
+        <span class="nm ell">${esc(g.name)}</span>${g.job ? `<span>${esc(g.number)}</span>` : `<span class="nj">${NOJOB}</span>`}<span class="ell">${esc(g.estimator)}</span>
+        <span class="docs">${g.docs.map(chip).join("")}</span><span class="pr">${bar(g.checked, g.rows)}</span></a>
+        ${Shell.ib("info", "sel", "Documents: job, type, estimator", `data-key="${esc(g.key)}" aria-pressed="${g.key === S.sel}"`)}</div>`).join("");
+    return `<div class="erow ehead"><span class="elink"><span>Job</span><span>No.</span><span>Estimator</span><span>Documents</span><span>Progress</span></span></div>
       ${rows || `<p class="empty">No estimate matches.</p>`}`;
   }
+
+  const openId = g => (g.docs.find(d => d.label === "Base") || g.docs[0]).id;
 
   /* ---------------- right panel ---------------- */
   function countCell() {
@@ -85,7 +126,7 @@
     const sug = !d.estimator && d.author ? `<button type="button" class="link" data-act="use-author" data-id="${d.id}">Use ${esc(d.author)}?</button>` : "";
     const conf = S.confirm === d.id
       ? `<div class="confirm" role="alert"><span>Move this estimate to the trash?</span><button type="button" class="btn danger" data-act="del-yes" data-id="${d.id}">Delete</button><button type="button" class="btn" data-act="del-no">Cancel</button></div>`
-      : `<button type="button" class="btn ghost" data-act="del" data-id="${d.id}">Delete</button>`;
+      : `<button type="button" class="btn ghost" data-act="del" data-id="${d.id}">Delete</button><a class="btn primary" href="#${d.id}">Open</a>`;
     return `<div class="cell ecard" data-id="${d.id}">
       <div class="ch">${chip(d)}<b class="ell" title="${esc(d.file)}">${esc(d.file)}</b></div>
       <div class="pad">
@@ -104,8 +145,8 @@
   function selectedCells() {
     const g = S.home.find(x => x.key === S.sel);
     if (!g) return `<div class="cell pad"><div class="lab" style="margin-bottom:10px">Keys</div><div class="keys">
-        <span class="kbd">/</span><span>filter</span><span class="kbd">+</span><span>add estimates</span><span class="kbd">Esc</span><span>close / clear</span></div>
-        <p class="muted sm" style="margin:12px 0 0">Select a job to set its documents' job, type and estimator.</p></div>`;
+        <span class="kbd">/</span><span>filter</span><span class="kbd">Enter</span><span>open the only match</span><span class="kbd">Esc</span><span>close / clear</span><span class="kbd">?</span><span>guide</span></div>
+        <p class="muted sm" style="margin:12px 0 0">Click a job to open its estimate. The round button at the end of a row sets its documents' job, type and estimator. <b>+</b> adds workbooks.</p></div>`;
     return `<div class="cell hd pad"><div class="lab">${g.job ? esc(g.number || "Job") : NOJOB}</div><div class="gname">${esc(g.name)}</div></div>` + g.docs.map(d => docCard(g, d)).join("");
   }
   function addCells() {
@@ -127,7 +168,9 @@
   }
 
   function render() {
-    const list = $("#list"), st = list.scrollTop;
+    if (S.view !== "home") return;
+    const list = $("#list"); if (!list) return;
+    const st = list.scrollTop;
     list.innerHTML = listHTML();
     list.scrollTop = st;
     $("#drop").innerHTML = S.drop ? `<button type="button" class="dropzone" data-act="browse"><span class="dz-plus">${Shell.svgI("plus")}</span><b>Drop estimate workbooks here</b><span class="muted">or click to browse · .xlsx, .xlsm</span></button>` : "";
@@ -136,10 +179,11 @@
     renderSide();
   }
   function renderSide() {
+    const side = $("#side"); if (!side) return;
     const a = document.activeElement, keep = a && a.closest && a.closest("#side") ? a : null;
     if (keep && keep.matches("input,select")) { S.stale = true; return; }   // don't redraw under a field being edited
     S.stale = false;
-    $("#side").innerHTML = countCell() + (S.drop ? addCells() : selectedCells());
+    side.innerHTML = Guide.cell() ?? countCell() + (S.drop ? addCells() : selectedCells());
   }
 
   /* ---------------- adding ---------------- */
@@ -235,10 +279,13 @@
   // closing the drop zone forgets the rows already added or refused; the ones still to add come back with it
   const setDrop = on => { S.drop = on; if (!on) S.rows = S.rows.filter(r => !r.done && !r.error); render(); };
   document.addEventListener("click", e => {
-    const t = e.target.closest("[data-act],.erow[data-key]"); if (!t) return;
+    const g = e.target.closest("[data-act=guide]");
+    if (g) return Guide.toggle();
+    if (e.target.closest("[data-act=add]")) { if (S.view === "est") { S.drop = true; go("#"); return; } return setDrop(!S.drop); }
+    if (S.view === "est") return void Viewer.click(e);
+    const t = e.target.closest("[data-act]"); if (!t) return;
     const act = t.dataset.act, r = t.dataset.row && S.rows.find(x => x.k === +t.dataset.row);
-    if (t.matches(".erow[data-key]")) { S.sel = S.sel === t.dataset.key ? null : t.dataset.key; S.confirm = null; S.drop = false; return render(); }
-    if (act === "add") return setDrop(!S.drop);
+    if (act === "sel") { S.sel = S.sel === t.dataset.key ? null : t.dataset.key; S.confirm = null; S.drop = false; return render(); }
     if (act === "close-drop") return setDrop(false);
     if (act === "browse") return $("#pick").click();
     if (act === "row-x" && r) { S.rows = S.rows.filter(x => x !== r); return renderSide(); }
@@ -248,7 +295,7 @@
     if (act === "del-yes") return del(t.dataset.id);
     if (act === "use-author") { const i = $(`.ecard[data-id="${t.dataset.id}"] [data-f=estimator]`); if (i) { i.value = t.textContent.replace(/^Use |\?$/g, ""); saveField(i); } }
   });
-  $("#side").addEventListener("focusout", e => { if (S.stale && !(e.relatedTarget && e.relatedTarget.closest("#side"))) setTimeout(renderSide); });
+  document.addEventListener("focusout", e => { if (S.stale && e.target.closest && e.target.closest("#side") && !(e.relatedTarget && e.relatedTarget.closest("#side"))) setTimeout(renderSide); });
   $("#pick").addEventListener("change", e => { addFiles([...e.target.files]); e.target.value = ""; });
   // fields: a stored estimate's fields save on change; a drop row's job re-defaults its type
   document.addEventListener("change", e => {
@@ -264,24 +311,47 @@
     } else if (el.dataset.rf === "type") { r.type = el.value; r.touched = true; }
   });
   document.addEventListener("keydown", e => {
+    if (e.target.matches && e.target.matches("[data-act=fold]") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.target.click(); return; }
     if (e.key === "Enter" && e.target.matches(".ecard input[data-f]")) { e.preventDefault(); saveField(e.target); return; }
-    if (e.key !== "Escape") return;
+    if (e.target.id === "q") {
+      if (S.view === "est") { Viewer.qKey(e); return; }
+      if (e.key === "Enter") { const L = visible(); if (L.length === 1) { e.preventDefault(); go("#" + openId(L[0])); } return; }
+    }
+    const typing = e.target.matches && e.target.matches("input:not([type=checkbox]),textarea,select");
+    if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (Guide.key(e)) return;
+      if (S.view === "est") { Viewer.key(e); return; }
+    }
+    if (S.view === "est" || e.key !== "Escape") return;
     if (e.target.matches && e.target.matches("#side input,#side select")) { e.target.blur(); return render(); }
     if (S.confirm) { S.confirm = null; return renderSide(); }
     if (S.drop) return setDrop(false);
     if (e.target.id === "q" && S.q) { e.target.value = S.q = ""; return render(); }
     if (S.sel) { S.sel = null; render(); }
   });
-  $("#q").addEventListener("input", e => { S.q = e.target.value; render(); });
+  document.addEventListener("input", e => {
+    if (e.target.id !== "q") return;
+    if (S.view === "est") Viewer.input(e.target.value); else { S.q = e.target.value; render(); }
+  });
   // drag files anywhere on the page: the drop zone opens, and a drop anywhere adds them
   const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
-  addEventListener("dragover", e => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = "copy"; if (!S.drop) setDrop(true); $(".dropzone")?.classList.add("over"); });
+  addEventListener("dragover", e => {
+    if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = "copy";
+    if (S.view === "est") { S.drop = true; go("#"); return; }
+    if (!S.drop) setDrop(true); $(".dropzone")?.classList.add("over");
+  });
   addEventListener("dragleave", e => { if (!e.relatedTarget) $(".dropzone")?.classList.remove("over"); });
-  addEventListener("drop", e => { if (!hasFiles(e)) return; e.preventDefault(); $(".dropzone")?.classList.remove("over"); addFiles([...e.dataTransfer.files]); });
+  addEventListener("drop", e => { if (!hasFiles(e)) return; e.preventDefault(); if (S.view === "est") return; $(".dropzone")?.classList.remove("over"); addFiles([...e.dataTransfer.files]); });
 
   // the theme button shows the theme it switches to
   const themeBtn = () => { const b = $("[data-act=theme]"), dk = Shell.isDark(); if (b) b.outerHTML = Shell.ib(dk ? "sun" : "moon", "theme", dk ? "Light mode" : "Dark mode"); };
-  Shell.init({ onTheme: themeBtn, onShow: load });
-  render();
-  loadLib().then(load);
+  Shell.init({ onTheme: themeBtn, onShow: route });
+  // the Guide takes the right column's place: only that column (and the openers' state) is redrawn
+  Guide.init({ render() {
+    $$("[data-act=guide]").forEach(b => b.setAttribute("aria-pressed", Guide.isOpen()));
+    if (S.view === "est") Viewer.paintBody(); else renderSide();
+  } });
+  window.addEventListener("hashchange", route);
+  paint();
+  loadLib().then(route);
 })();

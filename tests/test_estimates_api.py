@@ -61,7 +61,8 @@ class Rules(unittest.TestCase):
         self.assertIsNone(match_job(LIB, 'Tower.xlsx', 'Sample Tower'))    # part of a name is not the job
 
 
-class Api(unittest.TestCase):
+class ApiBase(unittest.TestCase):
+    """A scratch library and server.py on a free port (no tests of its own; test_estimate_checks.py uses it too)."""
     def setUp(self):
         self.lib = tempfile.mkdtemp()
         os.makedirs(os.path.join(self.lib, 'jobs'))
@@ -111,6 +112,8 @@ class Api(unittest.TestCase):
         d = os.path.join(self.lib, 'estimating', *sub)
         return sorted(os.listdir(d)) if os.path.isdir(d) else []
 
+
+class Api(ApiBase):
     # ---- upload ----
     def test_preview_prefills_job_and_stores_nothing(self):
         code, p = self.upload('anything.xlsm', make_old_estimate(), path='/api/estimating/estimates/preview')

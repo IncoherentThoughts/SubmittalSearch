@@ -1,5 +1,5 @@
-/* Estimates tab (Estimating section): the home list, the drop zone and the right panel's cards (#100). The look, frame and
-   header widgets are /shell/shell.css (DESIGN.md › UI › Look); the viewer comes later (#101). */
+/* Estimates tab (Estimating section): the home list, the drop zone and the right panel's cards (#100), and the progress bar
+   the viewer shares. The look, frame and header widgets are /shell/shell.css (DESIGN.md › UI › Look); the viewer: viewer.css. */
 .body.est{grid-template-columns:minmax(0,1fr) 340px}
 @media (max-width:1100px){.body.est{grid-template-columns:minmax(0,1fr) 280px}}
 .estmain{min-width:0}
@@ -11,13 +11,17 @@
 
 /* ---------- home list: one row per job with estimates ---------- */
 #list{outline:0}
-.erow{display:grid;grid-template-columns:minmax(0,2.4fr) 110px minmax(0,1fr) minmax(0,1fr) 150px;gap:12px;align-items:center;text-align:left;
-  padding:11px 16px;border-bottom:1px solid var(--line);width:100%;color:inherit}
+/* a row: the link that opens the job's estimate (as a job row on the Jobs tab), then its round select button */
+.erow{display:grid;grid-template-columns:minmax(0,1fr) 32px;gap:6px;align-items:center;padding:0 10px 0 0;border-bottom:1px solid var(--line);width:100%}
+.elink{display:grid;grid-template-columns:minmax(0,2.4fr) 110px minmax(0,1fr) minmax(0,1fr) 150px;gap:12px;align-items:center;text-align:left;
+  padding:11px 6px 11px 16px;color:inherit;text-decoration:none;min-width:0}
+.elink:focus-visible{outline-offset:-2px}
 .erow:hover{background:var(--hover)}
 .erow.on{background:var(--sel);box-shadow:inset 3px 0 0 var(--accent)}
 .erow .nm{font-weight:600}
 .erow .nj{font-style:italic}
-.erow>span:not(.nm):not(.docs):not(.pr){font:12px var(--mono);color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.elink>span:not(.nm):not(.docs):not(.pr){font:12px var(--mono);color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.erow .ico{border-radius:999px}
 .ehead{position:sticky;top:0;z-index:1;background:var(--panel);box-shadow:inset 0 -1px 0 var(--line),inset 0 0 0 999px var(--sel)}
 .ehead:hover{background:var(--panel)}
 .ehead span{font:500 10.5px/1 var(--mono)!important;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
@@ -29,11 +33,16 @@
 .dchip.r{background:var(--mate);color:var(--cream)}
 .dchip.co{background:var(--band);color:var(--cream)}
 
-/* progress: checked rows of priced blocks */
+/* progress: checked rows of priced blocks; the bar is the Selection colour (--blue in dark mode), cream on header- and
+   band-coloured cells (DESIGN.md › Estimating › Layout). The viewer uses the same bar. */
 .pr{display:flex;align-items:center;gap:8px;min-width:0}
 .prog{flex:1;height:6px;border-radius:6px;background:var(--line);overflow:hidden;min-width:40px}
-.prog i{display:block;height:100%;background:var(--p1)}
-.pc{font:11.5px var(--mono);color:var(--ink3);width:34px;text-align:right}
+.prog i{display:block;height:100%;background:var(--select)}
+:root.dark .prog i{background:var(--blue)}
+.hd .prog,.band .prog{background:color-mix(in srgb,var(--cream) 22%,transparent)}
+:root .hd .prog i,:root .band .prog i{background:var(--cream)}
+.pc{font:11.5px var(--mono);color:var(--ink3);width:34px;text-align:right;white-space:nowrap}
+.hd .pc,.band .pc{color:color-mix(in srgb,var(--cream) 80%,transparent)}
 
 /* ---------- drop zone (over the list while adding) ---------- */
 .dropzone{display:grid;justify-items:center;gap:4px;width:100%;padding:26px 16px;border-radius:var(--r);background:var(--panel);
@@ -60,7 +69,7 @@ select.fld option{background:var(--panel);color:var(--ink)}
 .acts{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:14px}
 .btn{padding:6px 14px;border-radius:999px;font-size:13px;box-shadow:inset 0 0 0 1px var(--line2);color:var(--ink2)}
 .btn:hover{color:var(--ink);background:var(--hover)}
-.btn.primary{background:var(--accent);color:var(--cream);box-shadow:none;font-weight:600}
+.btn.primary{background:var(--accent);color:var(--cream);box-shadow:none;font-weight:600;text-decoration:none}
 .btn.primary:hover{background:color-mix(in srgb,var(--accent) 86%,#000)}
 .btn.danger{background:var(--accent);color:var(--cream);box-shadow:none;font-weight:600}
 .btn.ghost{box-shadow:none}
@@ -80,8 +89,7 @@ select.fld option{background:var(--panel);color:var(--ink)}
 .arow.err p{color:var(--accent)}
 .arow.ok{box-shadow:inset 3px 0 0 var(--p1)}
 .fl{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:8px}
-.keys{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;font-size:13px;color:var(--ink2)}
 .keys .kbd{justify-self:start}
 
-.erow,.btn,.dchip,.link{transition:background-color var(--t-fast) ease-out,color var(--t-fast) ease-out,box-shadow var(--t-fast) ease-out}
+.erow,.elink,.btn,.dchip,.link{transition:background-color var(--t-fast) ease-out,color var(--t-fast) ease-out,box-shadow var(--t-fast) ease-out}
 #list{view-transition-name:vt-main}

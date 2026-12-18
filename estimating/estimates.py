@@ -14,13 +14,17 @@ state.json
   of         a revision's estimate: the id of the document it revises (same job), else null
   estimator  the confirmed estimator ('' when none): the old template's ESTIMATOR cell at upload, else blank; the
              file's author is only offered as a suggestion (E17)
-  checks / overrides / comments   the checklist (filled by the viewer, #101)
+  checks     {row id: true} for every checked row (point or device; ids from workbook.parse, equipment + row name),
+             set through Store.check (the viewer, #101)
+  overrides / comments   filled by #102
 
 Rules kept here (tested in tests/test_estimates_api.py)
   default_type   Base when the job has no document yet, else Revision of its newest document (E11)
   match_job      the library job a file names: a job number in the file name, else the job whose name the project name
                  (or the file name) holds whole; nothing when it is not one job
   labels         Base, R1, R2… (revisions in upload order), CO1, CO2… (change orders in upload order)
+  progress       checked rows per block and per document; a Not priced block counts only once something in it is
+                 checked (the viewer, ui/estimating/estimates/viewer.js, shows the same numbers)
 """
 import datetime, io, json, os, re, secrets, shutil, threading, time
 from email.parser import BytesParser
@@ -159,10 +163,25 @@ def labels(docs):
     return out
 
 
-def rows_total(parsed):
-    """Rows that can be checked: points and devices of priced blocks (Not priced blocks stay out of progress)."""
-    return sum(len(b.get('points', [])) + len(b.get('devices', []))
-               for b in (parsed or {}).get('blocks', []) if not b.get('not_priced'))
+def block_rows(block):
+    """The ids of a block's checkable rows: its points, then its device list."""
+    return [r['id'] for r in block.get('points', [])] + [d['id'] for d in block.get('devices', [])]
+
+
+def progress(parsed, checks):
+    """Checked rows of one document (E21): {blocks: {block id: [checked, rows, counted]}, checked, rows}.
+    A Not priced block is left out of the totals unless something in it is checked; checks of rows the workbook no
+    longer has are ignored."""
+    checks = checks or {}
+    out, done, total = {}, 0, 0
+    for b in (parsed or {}).get('blocks', []):
+        ids = block_rows(b)
+        c = sum(1 for i in ids if checks.get(i))
+        counted = not b.get('not_priced') or c > 0
+        out[b['id']] = [c, len(ids), counted]
+        if counted:
+            done, total = done + c, total + len(ids)
+    return dict(blocks=out, checked=done, rows=total)
 
 
 def parse_multipart(content_type, body):
@@ -359,15 +378,14 @@ class Store:
     def summary(self, eid, st=None, label=None):
         st = st or self.state(eid)
         p = self.parsed(eid) or {}
-        total = rows_total(p)
-        done = sum(1 for v in (st.get('checks') or {}).values() if v)
+        pr = progress(p, st.get('checks'))
         if label is None:
             job = st.get('job')
             label = labels(self._docs(job['id'])).get(eid) if job else 'Base'
         return dict(id=eid, file=st.get('file'), uploaded=st.get('uploaded'), job=st.get('job'), type=st.get('type'),
                     of=st.get('of'), label=label, estimator=st.get('estimator') or '', author=p.get('author') or '',
                     project=p.get('project') or '', template=p.get('template'), blocks=len(p.get('blocks', [])),
-                    rows=total, checked=min(done, total))
+                    rows=pr['rows'], checked=pr['checked'])
 
     def home(self):
         """The home list: one entry per job with estimates (each No-job-yet estimate on its own), newest first."""
@@ -400,4 +418,30 @@ class Store:
         st = self.state(eid)
         if st is None:
             raise Refused(404, 'not-found', 'No such estimate.')
-        return dict(summary=self.summary(eid, st), state=st, parsed=self.parsed(eid))
+        p = self.parsed(eid)
+        return dict(summary=self.summary(eid, st), state=st, parsed=p, progress=progress(p, st.get('checks')))
+
+    def check(self, eid, body):
+        """Check or uncheck rows of one estimate: body {checks: {row id: true | false}}. Only rows its workbook has;
+        a checked row is kept as true, an unchecked one is dropped. -> {id, checks, progress}."""
+        sets = body.get('checks') if isinstance(body, dict) and set(body) == {'checks'} else None
+        if not isinstance(sets, dict) or not sets or not all(isinstance(v, bool) for v in sets.values()):
+            raise Refused(400, 'bad-request', 'Send {"checks": {row id: true or false}}.')
+        with self.lock:
+            st = self.state(eid)
+            if st is None:
+                raise Refused(404, 'not-found', 'No such estimate.')
+            p = self.parsed(eid) or {}
+            known = {i for b in p.get('blocks', []) for i in block_rows(b)}
+            unknown = [k for k in sets if k not in known]
+            if unknown:
+                raise Refused(400, 'unknown-row', 'No such row in this estimate: %s.' % unknown[0][:80])
+            checks = dict(st.get('checks') or {})
+            for k, v in sets.items():
+                if v:
+                    checks[k] = True
+                else:
+                    checks.pop(k, None)
+            st['checks'] = checks
+            _write_json(os.path.join(self.folder(eid), 'state.json'), st)
+        return dict(id=eid, checks=checks, progress=progress(p, checks))
