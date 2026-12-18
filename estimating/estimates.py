@@ -1,0 +1,403 @@
+"""Estimates: upload, storage and the home list (DESIGN.md › Estimating › Getting estimates in, Several documents per
+job, Estimator). Standard library only.
+
+Storage, all under <data_dir>/estimating/ (never anywhere else):
+  estimates/<id>/source.xlsx|xlsm   the uploaded workbook, untouched
+  estimates/<id>/parsed.json        estimating.workbook.parse() of it
+  estimates/<id>/state.json         {id, file, ext, size, uploaded, job, type, of, estimator, checks, overrides, comments}
+  trash/<id>-<stamp>/               a deleted estimate's folder, moved whole (recoverable by hand)
+Ids are made here (16 hex digits), never taken from a client; every path goes through web.inside().
+
+state.json
+  job        {id, number, name} of a library job (<data_dir>/jobs/index.json), or null: "No job yet"
+  type       'base' | 'revision' | 'change'
+  of         a revision's estimate: the id of the document it revises (same job), else null
+  estimator  the confirmed estimator ('' when none): the old template's ESTIMATOR cell at upload, else blank; the
+             file's author is only offered as a suggestion (E17)
+  checks / overrides / comments   the checklist (filled by the viewer, #101)
+
+Rules kept here (tested in tests/test_estimates_api.py)
+  default_type   Base when the job has no document yet, else Revision of its newest document (E11)
+  match_job      the library job a file names: a job number in the file name, else the job whose name the project name
+                 (or the file name) holds whole; nothing when it is not one job
+  labels         Base, R1, R2… (revisions in upload order), CO1, CO2… (change orders in upload order)
+"""
+import datetime, io, json, os, re, secrets, shutil, threading, time
+from email.parser import BytesParser
+from email.policy import HTTP
+
+from web import inside
+from . import workbook
+
+ID_RE = re.compile(r'^[0-9a-f]{16}$')
+EXTS = ('.xlsx', '.xlsm')
+MAX_BYTES = 25 * 1024 * 1024          # one workbook; real estimates are a few MB at most
+TYPES = ('base', 'revision', 'change')
+NUMBER_RE = re.compile(r'(?<!\d)(\d{4}-\d{5})(?!\d)')
+
+
+class Refused(Exception):
+    """A request the API turns down: (HTTP status, error code, message for the page)."""
+
+    def __init__(self, status, code, msg):
+        super().__init__(msg)
+        self.status, self.code, self.msg = status, code, msg
+
+
+# ---- small helpers ---------------------------------------------------------------------------------------------------
+
+def _read_json(path):
+    try:
+        with open(path, encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def _write_json(path, obj):
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(obj, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, path)
+
+
+def _words(s):
+    return re.findall(r'[a-z0-9]+', (s or '').casefold())
+
+
+def _now():
+    """Local time to the microsecond, so documents added in the same second still keep their order."""
+    return datetime.datetime.now().isoformat(timespec='microseconds')
+
+
+def safe_name(name):
+    """The file name a client sent, as a plain base name (no folders), for display only."""
+    name = re.split(r'[\\/]', name or '')[-1].strip()
+    name = re.sub(r'[\x00-\x1f]', '', name)
+    return name[:200]
+
+
+# ---- the job library (read-only; the same index the Jobs tab reads) --------------------------------------------------
+
+class Library:
+    def __init__(self, data_dir):
+        self.path = os.path.join(data_dir, 'jobs', 'index.json')
+        self._cache = (None, [])
+        self._lock = threading.Lock()
+
+    def jobs(self):
+        """[{id, number, name, first_issued}] from <data_dir>/jobs/index.json, cached until it changes."""
+        try:
+            mt = os.path.getmtime(self.path)
+        except OSError:
+            return []
+        with self._lock:
+            if self._cache[0] == mt:
+                return self._cache[1]
+        raw = _read_json(self.path)
+        out = []
+        for j in raw if isinstance(raw, list) else []:
+            if isinstance(j, dict) and isinstance(j.get('id'), str) and j.get('name'):
+                out.append(dict(id=j['id'], number=str(j.get('number') or ''), name=str(j['name']),
+                                first_issued=str(j.get('first_issued') or '')))
+        with self._lock:
+            self._cache = (mt, out)
+        return out
+
+    def get(self, job_id):
+        return next((j for j in self.jobs() if j['id'] == job_id), None)
+
+
+def match_job(jobs, file_name, project=None):
+    """The library job a workbook names, or None. A job number in the file name wins; else the job whose name's words
+    all appear, in order, in the project name (else the file name); the longest such name, and only when one job has it."""
+    for m in NUMBER_RE.findall(file_name or ''):
+        hits = [j for j in jobs if j.get('number') == m]
+        if len(hits) == 1:
+            return hits[0]
+    for text in (project, os.path.splitext(file_name or '')[0]):
+        words = ' %s ' % ' '.join(_words(text))
+        if not words.strip():
+            continue
+        best, n = [], 0
+        for j in jobs:
+            jw = _words(j.get('name'))
+            if len(jw) < 2 and words.strip() != ' '.join(jw):
+                continue                                  # one-word names match only exactly
+            if jw and (' %s ' % ' '.join(jw)) in words:
+                if len(jw) > n:
+                    best, n = [j], len(jw)
+                elif len(jw) == n:
+                    best.append(j)
+        if len(best) == 1:
+            return best[0]
+    return None
+
+
+def default_type(docs):
+    """(type, of) for a new document of a job whose current documents are docs (state dicts): Base when it has none
+    (or no Base), else Revision of its newest document that is not a change order."""
+    if not any(d.get('type') == 'base' for d in docs):
+        return 'base', None
+    chain = [d for d in docs if d.get('type') in ('base', 'revision')]
+    newest = max(chain, key=lambda d: (d.get('uploaded') or '', d.get('id')))
+    return 'revision', newest['id']
+
+
+def labels(docs):
+    """{id: 'Base' | 'R1'… | 'CO1'…} for one job's documents, numbered in upload order."""
+    out, r, co = {}, 0, 0
+    for d in sorted(docs, key=lambda d: (d.get('uploaded') or '', d.get('id'))):
+        if d.get('type') == 'base':
+            out[d['id']] = 'Base'
+        elif d.get('type') == 'revision':
+            r += 1
+            out[d['id']] = 'R%d' % r
+        else:
+            co += 1
+            out[d['id']] = 'CO%d' % co
+    return out
+
+
+def rows_total(parsed):
+    """Rows that can be checked: points and devices of priced blocks (Not priced blocks stay out of progress)."""
+    return sum(len(b.get('points', [])) + len(b.get('devices', []))
+               for b in (parsed or {}).get('blocks', []) if not b.get('not_priced'))
+
+
+def parse_multipart(content_type, body):
+    """-> ({field: str}, [(field, file name, bytes)]) of a multipart/form-data body."""
+    if not (content_type or '').lower().startswith('multipart/form-data'):
+        raise Refused(415, 'not-multipart', 'Send the file as multipart/form-data.')
+    msg = BytesParser(policy=HTTP).parsebytes(b'Content-Type: ' + content_type.encode('latin-1') + b'\r\n\r\n' + body)
+    if not msg.is_multipart():
+        raise Refused(400, 'bad-request', 'The upload could not be read.')
+    fields, files = {}, []
+    for part in msg.iter_parts():
+        name = part.get_param('name', header='content-disposition')
+        if not name:
+            continue
+        data = part.get_payload(decode=True) or b''
+        fname = part.get_filename()
+        if fname is not None:
+            files.append((name, fname, data))
+        else:
+            fields[name] = data.decode('utf-8', 'replace')
+    return fields, files
+
+
+# ---- the store -------------------------------------------------------------------------------------------------------
+
+class Store:
+    def __init__(self, data_dir):
+        self.root = os.path.join(data_dir, 'estimating')
+        self.dir = os.path.join(self.root, 'estimates')
+        self.trash = os.path.join(self.root, 'trash')
+        self.library = Library(data_dir)
+        self.lock = threading.RLock()
+
+    # paths: only ever an id this server made, and always inside the estimates folder
+    def folder(self, eid):
+        if not isinstance(eid, str) or not ID_RE.match(eid):
+            return None
+        return inside(self.dir, eid)
+
+    def _new_id(self):
+        while True:
+            eid = secrets.token_hex(8)
+            if not os.path.exists(os.path.join(self.dir, eid)):
+                return eid
+
+    def states(self):
+        """Every stored estimate's state, newest upload first."""
+        out = []
+        try:
+            names = os.listdir(self.dir)
+        except OSError:
+            return out
+        for n in names:
+            f = self.folder(n)
+            st = _read_json(os.path.join(f, 'state.json')) if f else None
+            if isinstance(st, dict) and st.get('id') == n:
+                out.append(st)
+        out.sort(key=lambda s: (s.get('uploaded') or '', s['id']), reverse=True)
+        return out
+
+    def state(self, eid):
+        f = self.folder(eid)
+        st = _read_json(os.path.join(f, 'state.json')) if f else None
+        return st if isinstance(st, dict) and st.get('id') == eid else None
+
+    def parsed(self, eid):
+        f = self.folder(eid)
+        return _read_json(os.path.join(f, 'parsed.json')) if f else None
+
+    # ---- reading a workbook ----
+    @staticmethod
+    def check_file(file_name, data):
+        """-> (extension, parsed) of an uploaded workbook, or Refused."""
+        ext = os.path.splitext(file_name or '')[1].lower()
+        if ext not in EXTS:
+            raise Refused(415, 'not-a-workbook', 'Only .xlsx and .xlsm estimate workbooks can be added.')
+        if len(data) > MAX_BYTES:
+            raise Refused(413, 'too-large', 'The file is over %d MB.' % (MAX_BYTES // (1024 * 1024)))
+        if not data:
+            raise Refused(400, 'empty', 'The file is empty.')
+        try:
+            return ext, workbook.parse(io.BytesIO(data))
+        except workbook.WorkbookError as e:
+            raise Refused(422, 'unreadable', 'Not an estimate workbook this app reads: %s.' % e) from None
+        except Exception:                            # a damaged package the zip / xml readers choke on
+            raise Refused(422, 'unreadable', 'Not an estimate workbook this app reads.') from None
+
+    def preview(self, file_name, data):
+        """What the drop zone's row prefills, without storing anything: the parse summary, the job the file names and
+        the default type for that job."""
+        _, p = self.check_file(file_name, data)
+        job = match_job(self.library.jobs(), safe_name(file_name), p.get('project'))
+        typ, of = default_type(self._docs(job['id'])) if job else ('base', None)
+        return dict(file=safe_name(file_name), template=p['template'], project=p.get('project'),
+                    estimator=p.get('estimator'), author=p.get('author'), blocks=len(p['blocks']),
+                    points=sum(len(b['points']) for b in p['blocks']),
+                    job=self._job_ref(job) if job else None, type=typ, of=of)
+
+    # ---- writes ----
+    def _docs(self, job_id):
+        return [s for s in self.states() if (s.get('job') or {}).get('id') == job_id]
+
+    @staticmethod
+    def _job_ref(j):
+        return dict(id=j['id'], number=j.get('number', ''), name=j.get('name', ''))
+
+    def _resolve(self, eid, job_id, typ, of):
+        """Check job / type / of for estimate eid (None while adding) -> (job ref | None, type, of)."""
+        if job_id in (None, ''):
+            job = None
+        else:
+            j = self.library.get(job_id) if isinstance(job_id, str) else None
+            if j is None:
+                raise Refused(400, 'unknown-job', 'That job is not in the library.')
+            job = self._job_ref(j)
+        docs = [d for d in self._docs(job['id']) if d['id'] != eid] if job else []
+        if typ in (None, ''):
+            typ, of = default_type(docs) if job else ('base', None)
+        if typ not in TYPES:
+            raise Refused(400, 'bad-type', 'Type is base, revision or change.')
+        if typ == 'revision':
+            if not job:
+                raise Refused(400, 'bad-type', 'A revision needs a job.')
+            if of in (None, ''):
+                of = default_type(docs)[1]
+            if of is None or not any(d['id'] == of and d.get('type') in ('base', 'revision') for d in docs):
+                raise Refused(400, 'bad-of', 'A revision revises the Base or a revision of the same job.')
+        else:
+            of = None
+        return job, typ, of
+
+    def add(self, file_name, data, job_id=None, typ=None, of=None, estimator=None):
+        ext, parsed = self.check_file(file_name, data)
+        with self.lock:
+            job, typ, of = self._resolve(None, job_id, typ, of)
+            os.makedirs(self.dir, exist_ok=True)
+            eid = self._new_id()
+            final = self.folder(eid)
+            tmp = inside(self.dir, '.new-' + eid)
+            if not final or not tmp:
+                raise Refused(500, 'path', 'Storage path refused.')
+            os.makedirs(tmp)
+            try:
+                with open(os.path.join(tmp, 'source' + ext), 'wb') as f:
+                    f.write(data)
+                _write_json(os.path.join(tmp, 'parsed.json'), parsed)
+                est = estimator if isinstance(estimator, str) else (parsed.get('estimator') or '')
+                st = dict(id=eid, file=safe_name(file_name), ext=ext, size=len(data), uploaded=_now(), job=job,
+                          type=typ, of=of, estimator=est.strip()[:120], checks={}, overrides={}, comments=[])
+                _write_json(os.path.join(tmp, 'state.json'), st)
+                os.replace(tmp, final)
+            except BaseException:
+                shutil.rmtree(tmp, ignore_errors=True)
+                raise
+        return self.summary(eid)
+
+    def update(self, eid, body):
+        """Set job / type / of / estimator of one estimate (only the keys body has)."""
+        if not isinstance(body, dict) or not set(body) <= {'job', 'type', 'of', 'estimator'}:
+            raise Refused(400, 'bad-request', 'Only job, type, of and estimator can be set.')
+        with self.lock:
+            st = self.state(eid)
+            if st is None:
+                raise Refused(404, 'not-found', 'No such estimate.')
+            if 'estimator' in body:
+                if not isinstance(body['estimator'], str):
+                    raise Refused(400, 'bad-request', 'Estimator is text.')
+                st['estimator'] = body['estimator'].strip()[:120]
+            if {'job', 'type', 'of'} & set(body):
+                job_id = body['job'] if 'job' in body else (st.get('job') or {}).get('id')
+                if job_id is not None and not isinstance(job_id, str):
+                    raise Refused(400, 'unknown-job', 'That job is not in the library.')
+                moved = 'job' in body and job_id != (st.get('job') or {}).get('id')
+                typ = body.get('type', None if moved else st.get('type'))
+                of = body.get('of', None if moved or 'type' in body else st.get('of'))
+                st['job'], st['type'], st['of'] = self._resolve(eid, job_id, typ, of)
+            _write_json(os.path.join(self.folder(eid), 'state.json'), st)
+        return self.summary(eid)
+
+    def delete(self, eid):
+        """Move the estimate's folder to estimating/trash/ (recoverable by hand)."""
+        with self.lock:
+            src = self.folder(eid)
+            if not src or self.state(eid) is None:
+                raise Refused(404, 'not-found', 'No such estimate.')
+            os.makedirs(self.trash, exist_ok=True)
+            dst = inside(self.trash, '%s-%s' % (eid, time.strftime('%Y%m%d-%H%M%S')))
+            if not dst or os.path.exists(dst):
+                raise Refused(409, 'busy', 'Try again.')
+            shutil.move(src, dst)
+        return dict(ok=True, id=eid)
+
+    # ---- reads for the page ----
+    def summary(self, eid, st=None, label=None):
+        st = st or self.state(eid)
+        p = self.parsed(eid) or {}
+        total = rows_total(p)
+        done = sum(1 for v in (st.get('checks') or {}).values() if v)
+        if label is None:
+            job = st.get('job')
+            label = labels(self._docs(job['id'])).get(eid) if job else 'Base'
+        return dict(id=eid, file=st.get('file'), uploaded=st.get('uploaded'), job=st.get('job'), type=st.get('type'),
+                    of=st.get('of'), label=label, estimator=st.get('estimator') or '', author=p.get('author') or '',
+                    project=p.get('project') or '', template=p.get('template'), blocks=len(p.get('blocks', [])),
+                    rows=total, checked=min(done, total))
+
+    def home(self):
+        """The home list: one entry per job with estimates (each No-job-yet estimate on its own), newest first."""
+        states = self.states()
+        groups = {}
+        for st in states:
+            j = st.get('job')
+            groups.setdefault(('job', j['id']) if j else ('none', st['id']), []).append(st)
+        lib = {j['id']: j for j in self.library.jobs()}
+        out = []
+        for (kind, key), docs in groups.items():
+            lab = labels(docs) if kind == 'job' else {docs[0]['id']: 'Base'}
+            items = sorted((self.summary(d['id'], d, lab.get(d['id'])) for d in docs),
+                           key=lambda s: (s['label'] != 'Base', s['label'][:2] == 'CO', s['uploaded'] or ''))
+            rows, checked = sum(s['rows'] for s in items), sum(s['checked'] for s in items)
+            est = next((s['estimator'] for s in items if s['label'] == 'Base' and s['estimator']), '') or \
+                next((s['estimator'] for s in items if s['estimator']), '')
+            if kind == 'job':
+                j = lib.get(key) or docs[0]['job']
+                name, number, job = j.get('name', ''), j.get('number', ''), self._job_ref(j)
+            else:
+                d = items[0]
+                name, number, job = d['project'] or os.path.splitext(d['file'] or '')[0], '', None
+            out.append(dict(key='%s:%s' % (kind, key), job=job, name=name, number=number, estimator=est,
+                            newest=max(s['uploaded'] or '' for s in items), docs=items, rows=rows, checked=checked))
+        out.sort(key=lambda g: g['newest'], reverse=True)
+        return out
+
+    def one(self, eid):
+        st = self.state(eid)
+        if st is None:
+            raise Refused(404, 'not-found', 'No such estimate.')
+        return dict(summary=self.summary(eid, st), state=st, parsed=self.parsed(eid))

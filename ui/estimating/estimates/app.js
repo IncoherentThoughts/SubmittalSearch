@@ -1,20 +1,287 @@
-/* The Estimates tab, the Estimating section's one tab (DESIGN.md › Estimating › Sections): on the shell, with the section
- * switch set to Estimating. An empty page for now: the home list, upload and the estimate viewer come later.
- * Opening it asks /api/estimating/status, which makes <data_dir>/estimating/ on first use. */
+/* The Estimates tab, the Estimating section's one tab (DESIGN.md › Estimating › Getting estimates in, Layout): the home
+ * list of jobs with estimates and adding workbooks. The estimate viewer comes later (#101).
+ *   Centre: the jobs with estimates (name, number, estimator, documents, progress), newest first, filtered as you type in
+ *           the header search box ("/" focuses it: the shell's handler).
+ *   Right:  the count, then the selected job's documents (an info card each: job, type, estimator, Delete with a
+ *           confirm), or, while adding, one row per dropped file (job, type, Add).
+ *   +       (header tools) opens the drop zone over the list: drop files or click to browse. Dragging files onto the
+ *           page opens it too. Esc closes it, then clears the selection.
+ * API: /api/estimating/... (estimating/routes.py). */
 (function () {
   "use strict";
-  const { $ } = Shell;
+  const { $, $$, esc } = Shell;
   const PH = "Filter estimates";
+  const API = "/api/estimating/estimates";
+  const NOJOB = "No job yet";
+  const S = { home: [], lib: [], q: "", sel: null, drop: false, rows: [], confirm: null, err: "" };
+  let rowSeq = 0;
 
   $("#app").innerHTML = Shell.header({
     section: "Estimating", tab: "Estimates", home: { href: "/estimating/estimates/", label: "Estimates home" },
     search: `<input id="q" type="search" autocomplete="off" spellcheck="false" aria-label="${PH}" placeholder="${PH}">`,
-  }) + `<div class="body est">
-      <main id="main" class="cell empty" tabindex="-1"><p class="lab">Estimates</p><p class="muted">No estimates yet.</p></main>
-    </div>`;
+    tools: Shell.ib("plus", "add", "Add estimates", 'aria-pressed="false"'),
+  }) + `<main class="body est">
+      <div class="col estmain"><div id="drop"></div><div class="cell scroll grow" id="list" tabindex="-1"></div></div>
+      <aside class="col scroll" id="side"></aside>
+    </main>
+    <input type="file" id="pick" accept=".xlsx,.xlsm" multiple hidden>
+    <datalist id="jobs-dl"></datalist>`;
 
-  fetch("/api/estimating/status").catch(() => {});
+  /* ---------------- data ---------------- */
+  const getJSON = u => fetch(u, { cache: "no-store" }).then(r => (r.ok ? r.json() : Promise.reject(r.status)));
+  async function load() {
+    try { S.home = await getJSON(API); S.err = ""; } catch (e) { S.err = "Could not load the estimates."; }
+    render();
+  }
+  async function loadLib() {
+    try { S.lib = await getJSON("/api/estimating/library"); } catch (_) { S.lib = []; }
+    $("#jobs-dl").innerHTML = `<option value="${NOJOB}"></option>` + S.lib.map(j => `<option value="${esc(jobText(j))}"></option>`).join("");
+  }
+  const jobText = j => (j.number ? `${j.number} · ${j.name}` : j.name);
+  const jobByText = t => { t = (t || "").trim(); return !t || t === NOJOB ? null : S.lib.find(j => jobText(j) === t) || S.lib.find(j => j.number && j.number === t) || undefined; };
+  const docsOf = jobId => (S.home.find(g => g.job && g.job.id === jobId) || { docs: [] }).docs;
+  // Base when the job has none yet, else Revision of its newest Base or revision (DESIGN.md › Getting estimates in, E11)
+  function defaultType(jobId, except) {
+    const docs = jobId ? docsOf(jobId).filter(d => d.id !== except) : [];
+    const chain = docs.filter(d => d.type === "base" || d.type === "revision");
+    if (!docs.some(d => d.type === "base")) return "base";
+    chain.sort((a, b) => (a.uploaded < b.uploaded ? 1 : -1));
+    return "revision:" + chain[0].id;
+  }
+  function typeOptions(jobId, value, except) {
+    const docs = jobId ? docsOf(jobId).filter(d => d.id !== except && (d.type === "base" || d.type === "revision")) : [];
+    const o = [["base", "Base"], ...docs.map(d => ["revision:" + d.id, `Revision of ${d.label}`]), ["change", "Change order"]];
+    return o.map(([v, l]) => `<option value="${v}"${v === value ? " selected" : ""}${!jobId && v !== "base" ? " disabled" : ""}>${esc(l)}</option>`).join("");
+  }
+  const typeValue = d => (d.type === "revision" ? "revision:" + d.of : d.type);
+  const splitType = v => { const [type, of] = (v || "base").split(":"); return { type, of: of || "" }; };
+
+  /* ---------------- home list ---------------- */
+  const visible = () => {
+    const words = S.q.toLowerCase().split(/\s+/).filter(Boolean);
+    return S.home.filter(g => { const h = [g.name, g.number, g.estimator, ...g.docs.map(d => d.file)].join(" ").toLowerCase(); return words.every(w => h.includes(w)); });
+  };
+  const pct = (c, n) => (n ? Math.round((100 * c) / n) : 0);
+  const chip = d => `<span class="dchip ${d.label === "Base" ? "b" : d.label[0] === "R" ? "r" : "co"}" title="${esc(d.file)}">${esc(d.label)}</span>`;
+  const bar = (c, n) => `<span class="prog" title="${c} of ${n} rows checked"><i style="width:${pct(c, n)}%"></i></span><span class="pc">${pct(c, n)}%</span>`;
+  function listHTML() {
+    if (S.err) return `<p class="empty">${esc(S.err)}</p>`;
+    if (!S.home.length) return `<div class="empty center"><p class="lab">Estimates</p><p>No estimates yet.</p><p class="muted">Press <span class="kbd">+</span> or drop workbooks on the page to add them.</p></div>`;
+    const L = visible();
+    const rows = L.map(g => `<button type="button" class="erow${g.key === S.sel ? " on" : ""}" data-key="${esc(g.key)}">
+        <span class="nm ell" title="${esc(g.name)}">${esc(g.name)}</span>${g.job ? `<span>${esc(g.number)}</span>` : `<span class="nj">${NOJOB}</span>`}<span class="ell">${esc(g.estimator)}</span>
+        <span class="docs">${g.docs.map(chip).join("")}</span><span class="pr">${bar(g.checked, g.rows)}</span></button>`).join("");
+    return `<div class="erow ehead"><span>Job</span><span>No.</span><span>Estimator</span><span>Documents</span><span>Progress</span></div>
+      ${rows || `<p class="empty">No estimate matches.</p>`}`;
+  }
+
+  /* ---------------- right panel ---------------- */
+  function countCell() {
+    const L = visible(), n = L.reduce((a, g) => a + g.docs.length, 0);
+    return `<div class="cell band pad"><div class="lab">Estimates</div><div class="stat">${L.length}</div><div class="bandsub">${L.length === 1 ? "job" : "jobs"} · ${n} ${n === 1 ? "document" : "documents"}</div></div>`;
+  }
+  function docCard(g, d) {
+    const jobId = d.job ? d.job.id : "";
+    const sug = !d.estimator && d.author ? `<button type="button" class="link" data-act="use-author" data-id="${d.id}">Use ${esc(d.author)}?</button>` : "";
+    const conf = S.confirm === d.id
+      ? `<div class="confirm" role="alert"><span>Move this estimate to the trash?</span><button type="button" class="btn danger" data-act="del-yes" data-id="${d.id}">Delete</button><button type="button" class="btn" data-act="del-no">Cancel</button></div>`
+      : `<button type="button" class="btn ghost" data-act="del" data-id="${d.id}">Delete</button>`;
+    return `<div class="cell ecard" data-id="${d.id}">
+      <div class="ch">${chip(d)}<b class="ell" title="${esc(d.file)}">${esc(d.file)}</b></div>
+      <div class="pad">
+        <dl class="kv">
+          <dt>Job</dt><dd><input class="fld" data-f="job" list="jobs-dl" value="${esc(d.job ? jobText(d.job) : NOJOB)}" aria-label="Job" placeholder="${NOJOB}"></dd>
+          <dt>Type</dt><dd><select class="fld" data-f="type" aria-label="Type"${jobId ? "" : " disabled"}>${typeOptions(jobId, typeValue(d), d.id)}</select></dd>
+          <dt>Estimator</dt><dd><input class="fld" data-f="estimator" value="${esc(d.estimator)}" placeholder="${d.author ? esc(d.author) + "?" : "Not set"}" aria-label="Estimator">${sug}</dd>
+          <dt>Added</dt><dd class="mono sm">${esc((d.uploaded || "").slice(0, 16).replace("T", " "))}</dd>
+          <dt>Blocks</dt><dd class="mono sm">${d.blocks} · ${d.rows} rows · ${d.template === "old" ? "old template" : "2026 template"}</dd>
+          <dt>Progress</dt><dd class="pr">${bar(d.checked, d.rows)}</dd>
+        </dl>
+        <p class="msg" data-msg="${d.id}"></p>
+        <div class="acts">${conf}</div>
+      </div></div>`;
+  }
+  function selectedCells() {
+    const g = S.home.find(x => x.key === S.sel);
+    if (!g) return `<div class="cell pad"><div class="lab" style="margin-bottom:10px">Keys</div><div class="keys">
+        <span class="kbd">/</span><span>filter</span><span class="kbd">+</span><span>add estimates</span><span class="kbd">Esc</span><span>close / clear</span></div>
+        <p class="muted sm" style="margin:12px 0 0">Select a job to set its documents' job, type and estimator.</p></div>`;
+    return `<div class="cell hd pad"><div class="lab">${g.job ? esc(g.number || "Job") : NOJOB}</div><div class="gname">${esc(g.name)}</div></div>` + g.docs.map(d => docCard(g, d)).join("");
+  }
+  function addCells() {
+    const pending = S.rows.filter(r => !r.done).length;
+    return `<div class="cell"><div class="ch"><b>Add estimates</b><span class="muted sm">${S.rows.length ? `${pending} to add` : ""}</span><span style="flex:1"></span>${Shell.ib("x", "close-drop", "Close")}</div>
+      ${S.rows.length ? S.rows.map(addRow).join("") : `<p class="empty sm">Drop workbooks on the zone, or click it to browse. Each file gets a row here.</p>`}</div>`;
+  }
+  function addRow(r) {
+    const head = `<div class="ar-h"><b class="ell" title="${esc(r.name)}">${esc(r.name)}</b>${r.done ? chip(r.done) : ""}</div>`;
+    if (r.busy) return `<div class="arow">${head}<p class="muted sm">${r.busy}</p></div>`;
+    if (r.error) return `<div class="arow err">${head}<p class="sm">${esc(r.error)}</p><div class="acts"><button type="button" class="btn ghost" data-act="row-x" data-row="${r.k}">Dismiss</button></div></div>`;
+    if (r.done) return `<div class="arow ok">${head}<p class="muted sm">Added${r.done.job ? ` to ${esc(r.done.job.name)}` : ` · ${NOJOB}`}.</p></div>`;
+    const p = r.preview || {};
+    const info = [p.project, p.template === "old" ? "old template" : "2026 template", `${p.blocks} blocks`].filter(Boolean).map(esc).join(" · ");
+    return `<div class="arow" data-row="${r.k}">${head}<p class="muted sm ell">${info}</p>
+      <label class="fl"><span class="lab">Job</span><input class="fld" data-rf="job" list="jobs-dl" value="${esc(r.job ? jobText(r.job) : NOJOB)}" placeholder="${NOJOB}"></label>
+      <label class="fl"><span class="lab">Type</span><select class="fld" data-rf="type"${r.job ? "" : " disabled"}>${typeOptions(r.job && r.job.id, r.type)}</select></label>
+      <div class="acts"><button type="button" class="btn ghost" data-act="row-x" data-row="${r.k}">Remove</button><button type="button" class="btn primary" data-act="row-add" data-row="${r.k}">Add</button></div></div>`;
+  }
+
+  function render() {
+    const list = $("#list"), st = list.scrollTop;
+    list.innerHTML = listHTML();
+    list.scrollTop = st;
+    $("#drop").innerHTML = S.drop ? `<button type="button" class="dropzone" data-act="browse"><span class="dz-plus">${Shell.svgI("plus")}</span><b>Drop estimate workbooks here</b><span class="muted">or click to browse · .xlsx, .xlsm</span></button>` : "";
+    $(".est").classList.toggle("dropping", S.drop);
+    const b = $("[data-act=add]"); if (b) b.setAttribute("aria-pressed", String(S.drop));
+    renderSide();
+  }
+  function renderSide() {
+    const a = document.activeElement, keep = a && a.closest && a.closest("#side") ? a : null;
+    if (keep && keep.matches("input,select")) { S.stale = true; return; }   // don't redraw under a field being edited
+    S.stale = false;
+    $("#side").innerHTML = countCell() + (S.drop ? addCells() : selectedCells());
+  }
+
+  /* ---------------- adding ---------------- */
+  const isBook = f => /\.(xlsx|xlsm)$/i.test(f.name);
+  function addFiles(files) {
+    S.drop = true;
+    for (const f of files) {
+      const r = { k: ++rowSeq, name: f.name, file: f, busy: "Reading…" };
+      if (!isBook(f)) { r.busy = ""; r.error = "Only .xlsx and .xlsm estimate workbooks can be added."; }
+      S.rows.push(r);
+      if (!r.error) preview(r);
+    }
+    render();
+  }
+  async function send(url, r, fields = {}) {
+    const fd = new FormData();
+    fd.append("file", r.file, r.name);
+    for (const [k, v] of Object.entries(fields)) fd.append(k, v);
+    const res = await fetch(url, { method: "POST", body: fd });
+    const out = await res.json().catch(() => ({ message: `Error ${res.status}` }));
+    if (!res.ok) throw new Error(out.message || `Error ${res.status}`);
+    return out;
+  }
+  async function preview(r) {
+    try {
+      const p = await send(API + "/preview", r);
+      r.preview = p; r.job = p.job; r.type = p.job ? defaultType(p.job.id) : "base"; r.busy = "";
+    } catch (e) { r.busy = ""; r.error = e.message; }
+    renderSide();
+  }
+  async function addRowNow(r) {
+    const el = $(`.arow[data-row="${r.k}"]`);
+    if (el) readRow(r, el);
+    if (r.job === undefined) { r.msg = "Pick a job from the list, or No job yet."; return flashRow(el, r.msg); }
+    const t = splitType(r.type);
+    r.busy = "Adding…"; renderSide();
+    try {
+      r.done = await send(API, r, { job: r.job ? r.job.id : "", type: r.job ? t.type : "base", of: t.of });
+      r.busy = "";
+      await load();
+      // later rows for the same job now default to a revision of this one
+      S.rows.forEach(o => { if (!o.done && !o.error && !o.touched && o.job) o.type = defaultType(o.job.id); });
+      S.sel = S.home.some(g => g.docs.some(d => d.id === r.done.id)) ? S.home.find(g => g.docs.some(d => d.id === r.done.id)).key : S.sel;
+      render();
+    } catch (e) { r.busy = ""; r.error = e.message; renderSide(); }
+  }
+  function readRow(r, el) {
+    r.job = jobByText($("[data-rf=job]", el).value);
+    const s = $("[data-rf=type]", el); if (s) r.type = s.value;
+  }
+  function flashRow(el, msg) {
+    if (!el) return;
+    let m = $(".msg", el); if (!m) { m = document.createElement("p"); m.className = "msg"; el.insertBefore(m, $(".acts", el)); }
+    m.textContent = msg;
+  }
+
+  /* ---------------- editing a stored estimate ---------------- */
+  async function put(id, body) {
+    const res = await fetch(`${API}/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(out.message || `Error ${res.status}`);
+    return out;
+  }
+  async function saveField(el) {
+    const card = el.closest(".ecard"), id = card && card.dataset.id; if (!id) return;
+    const f = el.dataset.f, msg = $(`[data-msg="${id}"]`);
+    let body;
+    if (f === "job") {
+      const j = jobByText(el.value);
+      if (j === undefined) { if (msg) msg.textContent = "Pick a job from the list, or No job yet."; return; }
+      body = { job: j ? j.id : null };
+    } else if (f === "type") {
+      const t = splitType(el.value); body = { type: t.type, of: t.of || null };
+    } else body = { estimator: el.value };
+    try {
+      const s = await put(id, body);
+      el.blur();
+      await load();
+      const g = S.home.find(x => x.docs.some(d => d.id === s.id)); if (g) S.sel = g.key;
+      render();
+    } catch (e) { if (msg) msg.textContent = e.message; }
+  }
+  async function del(id) {
+    const res = await fetch(`${API}/${id}`, { method: "DELETE" });
+    S.confirm = null;
+    if (!res.ok) { const m = $(`[data-msg="${id}"]`); if (m) m.textContent = "Could not delete it."; return; }
+    await load();
+    if (!S.home.some(g => g.key === S.sel)) S.sel = null;
+    render();
+  }
+
+  /* ---------------- events ---------------- */
+  // closing the drop zone forgets the rows already added or refused; the ones still to add come back with it
+  const setDrop = on => { S.drop = on; if (!on) S.rows = S.rows.filter(r => !r.done && !r.error); render(); };
+  document.addEventListener("click", e => {
+    const t = e.target.closest("[data-act],.erow[data-key]"); if (!t) return;
+    const act = t.dataset.act, r = t.dataset.row && S.rows.find(x => x.k === +t.dataset.row);
+    if (t.matches(".erow[data-key]")) { S.sel = S.sel === t.dataset.key ? null : t.dataset.key; S.confirm = null; S.drop = false; return render(); }
+    if (act === "add") return setDrop(!S.drop);
+    if (act === "close-drop") return setDrop(false);
+    if (act === "browse") return $("#pick").click();
+    if (act === "row-x" && r) { S.rows = S.rows.filter(x => x !== r); return renderSide(); }
+    if (act === "row-add" && r) return addRowNow(r);
+    if (act === "del") { S.confirm = t.dataset.id; renderSide(); const y = $("[data-act=del-yes]"); if (y) y.focus(); return; }
+    if (act === "del-no") { S.confirm = null; return renderSide(); }
+    if (act === "del-yes") return del(t.dataset.id);
+    if (act === "use-author") { const i = $(`.ecard[data-id="${t.dataset.id}"] [data-f=estimator]`); if (i) { i.value = t.textContent.replace(/^Use |\?$/g, ""); saveField(i); } }
+  });
+  $("#side").addEventListener("focusout", e => { if (S.stale && !(e.relatedTarget && e.relatedTarget.closest("#side"))) setTimeout(renderSide); });
+  $("#pick").addEventListener("change", e => { addFiles([...e.target.files]); e.target.value = ""; });
+  // fields: a stored estimate's fields save on change; a drop row's job re-defaults its type
+  document.addEventListener("change", e => {
+    const el = e.target;
+    if (el.matches(".ecard [data-f]")) return saveField(el);
+    const row = el.closest(".arow[data-row]"); if (!row) return;
+    const r = S.rows.find(x => x.k === +row.dataset.row); if (!r) return;
+    if (el.dataset.rf === "job") {
+      const j = jobByText(el.value);
+      if (j === undefined) return flashRow(row, "Pick a job from the list, or No job yet.");
+      r.job = j; r.type = j ? defaultType(j.id) : "base"; r.touched = false;
+      el.blur(); renderSide();
+    } else if (el.dataset.rf === "type") { r.type = el.value; r.touched = true; }
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Enter" && e.target.matches(".ecard input[data-f]")) { e.preventDefault(); saveField(e.target); return; }
+    if (e.key !== "Escape") return;
+    if (e.target.matches && e.target.matches("#side input,#side select")) { e.target.blur(); return render(); }
+    if (S.confirm) { S.confirm = null; return renderSide(); }
+    if (S.drop) return setDrop(false);
+    if (e.target.id === "q" && S.q) { e.target.value = S.q = ""; return render(); }
+    if (S.sel) { S.sel = null; render(); }
+  });
+  $("#q").addEventListener("input", e => { S.q = e.target.value; render(); });
+  // drag files anywhere on the page: the drop zone opens, and a drop anywhere adds them
+  const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+  addEventListener("dragover", e => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = "copy"; if (!S.drop) setDrop(true); $(".dropzone")?.classList.add("over"); });
+  addEventListener("dragleave", e => { if (!e.relatedTarget) $(".dropzone")?.classList.remove("over"); });
+  addEventListener("drop", e => { if (!hasFiles(e)) return; e.preventDefault(); $(".dropzone")?.classList.remove("over"); addFiles([...e.dataTransfer.files]); });
+
   // the theme button shows the theme it switches to
   const themeBtn = () => { const b = $("[data-act=theme]"), dk = Shell.isDark(); if (b) b.outerHTML = Shell.ib(dk ? "sun" : "moon", "theme", dk ? "Light mode" : "Dark mode"); };
-  Shell.init({ onTheme: themeBtn });
+  Shell.init({ onTheme: themeBtn, onShow: load });
+  render();
+  loadLib().then(load);
 })();

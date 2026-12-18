@@ -1,3 +1,87 @@
-/* Estimates tab (Estimating section): an empty page for now (#97); the home list and viewer come with #100 and after. */
-.body.est{grid-template-columns:1fr}
-.est .empty{display:grid;place-items:center;align-content:center;gap:6px;text-align:center}
+/* Estimates tab (Estimating section): the home list, the drop zone and the right panel's cards (#100). The look, frame and
+   header widgets are /shell/shell.css (DESIGN.md › UI › Look); the viewer comes later (#101). */
+.body.est{grid-template-columns:minmax(0,1fr) 340px}
+@media (max-width:1100px){.body.est{grid-template-columns:minmax(0,1fr) 280px}}
+.estmain{min-width:0}
+.est aside.col{overflow-y:auto;padding:0 2px 2px;margin:0 -2px}
+.est aside.col>.cell{flex:none}
+.est .sm{font-size:12.5px}
+.est .center{display:grid;place-items:center;align-content:center;gap:6px;text-align:center;height:100%}
+.est .center p{margin:0}
+
+/* ---------- home list: one row per job with estimates ---------- */
+#list{outline:0}
+.erow{display:grid;grid-template-columns:minmax(0,2.4fr) 110px minmax(0,1fr) minmax(0,1fr) 150px;gap:12px;align-items:center;text-align:left;
+  padding:11px 16px;border-bottom:1px solid var(--line);width:100%;color:inherit}
+.erow:hover{background:var(--hover)}
+.erow.on{background:var(--sel);box-shadow:inset 3px 0 0 var(--accent)}
+.erow .nm{font-weight:600}
+.erow .nj{font-style:italic}
+.erow>span:not(.nm):not(.docs):not(.pr){font:12px var(--mono);color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ehead{position:sticky;top:0;z-index:1;background:var(--panel);box-shadow:inset 0 -1px 0 var(--line),inset 0 0 0 999px var(--sel)}
+.ehead:hover{background:var(--panel)}
+.ehead span{font:500 10.5px/1 var(--mono)!important;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
+.docs{display:flex;flex-wrap:wrap;gap:4px}
+
+/* document chips: Base neutral, revisions in the mate colour (as their chips on Base will be), change orders in the band */
+.dchip{display:inline-block;font:600 11px/1 var(--mono);padding:4px 6px;border-radius:4px;letter-spacing:.02em;flex:none}
+.dchip.b{box-shadow:inset 0 0 0 1px var(--line2);color:var(--ink2)}
+.dchip.r{background:var(--mate);color:var(--cream)}
+.dchip.co{background:var(--band);color:var(--cream)}
+
+/* progress: checked rows of priced blocks */
+.pr{display:flex;align-items:center;gap:8px;min-width:0}
+.prog{flex:1;height:6px;border-radius:6px;background:var(--line);overflow:hidden;min-width:40px}
+.prog i{display:block;height:100%;background:var(--p1)}
+.pc{font:11.5px var(--mono);color:var(--ink3);width:34px;text-align:right}
+
+/* ---------- drop zone (over the list while adding) ---------- */
+.dropzone{display:grid;justify-items:center;gap:4px;width:100%;padding:26px 16px;border-radius:var(--r);background:var(--panel);
+  border:2px dashed var(--line2);color:var(--ink);text-align:center;transition:border-color var(--t-fast) ease-out,background-color var(--t-fast) ease-out}
+.dropzone:hover,.dropzone.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--panel))}
+.dz-plus{display:grid;place-items:center;width:36px;height:36px;border-radius:999px;background:var(--accent);color:var(--cream);margin-bottom:4px}
+.dz-plus svg{width:18px;height:18px}
+.top [data-act=add][aria-pressed=true]{background:var(--accent);color:var(--cream)}
+
+/* ---------- right panel ---------- */
+.bandsub{font-size:13px;opacity:.9}
+.gname{font-weight:650;font-size:16px;line-height:1.3;margin-top:6px}
+.ecard .ch{gap:10px}
+.ecard .kv{grid-template-columns:78px minmax(0,1fr);align-items:center}
+.ecard .kv dd.sm{font-size:12px}
+.fld{width:100%;min-width:0;border:1px solid var(--line2);border-radius:4px;background:var(--page);padding:5px 8px;font-size:13px;outline:0}
+:root.dark .fld{background:color-mix(in srgb,var(--page) 55%,var(--panel))}
+.fld:focus{border-color:var(--blue)}
+.fld:disabled{opacity:.55}
+select.fld{appearance:none;-webkit-appearance:none;padding-right:26px;background-image:var(--caret);background-repeat:no-repeat;background-position:right 9px center;background-size:10px 6px}
+select.fld option{background:var(--panel);color:var(--ink)}
+.link{color:var(--accent);font-size:12px;margin-top:4px;display:inline-block}
+.link:hover{text-decoration:underline}
+.acts{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:14px}
+.btn{padding:6px 14px;border-radius:999px;font-size:13px;box-shadow:inset 0 0 0 1px var(--line2);color:var(--ink2)}
+.btn:hover{color:var(--ink);background:var(--hover)}
+.btn.primary{background:var(--accent);color:var(--cream);box-shadow:none;font-weight:600}
+.btn.primary:hover{background:color-mix(in srgb,var(--accent) 86%,#000)}
+.btn.danger{background:var(--accent);color:var(--cream);box-shadow:none;font-weight:600}
+.btn.ghost{box-shadow:none}
+.confirm{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;font-size:13px;width:100%}
+.confirm span{flex:1 1 100%;text-align:right;color:var(--ink2)}
+.msg{margin:10px 0 0;font-size:12.5px;color:var(--accent)}
+.msg:empty{display:none}
+
+/* drop rows: one per file being added */
+.arow{padding:14px 16px;border-bottom:1px solid var(--line);display:grid;gap:8px}
+.arow:last-child{border-bottom:0}
+.arow p{margin:0}
+.arow .acts{margin-top:2px}
+.ar-h{display:flex;align-items:center;gap:8px;min-width:0}
+.ar-h b{flex:1;font-weight:600}
+.arow.err{box-shadow:inset 3px 0 0 var(--accent)}
+.arow.err p{color:var(--accent)}
+.arow.ok{box-shadow:inset 3px 0 0 var(--p1)}
+.fl{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:8px}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;font-size:13px;color:var(--ink2)}
+.keys .kbd{justify-self:start}
+
+.erow,.btn,.dchip,.link{transition:background-color var(--t-fast) ease-out,color var(--t-fast) ease-out,box-shadow var(--t-fast) ease-out}
+#list{view-transition-name:vt-main}
