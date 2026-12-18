@@ -369,10 +369,29 @@ panels.
 - Right column of collapsible cards: **FIND** (while searching), **ESTIMATE** (job, number, estimator, file, type,
   progress, All comments), **ROW** (the selected point or device: part card, estimate vs override with Revert,
   comments, R / CO chips).
-- Centre stage: to be chosen from a throwaway prototype of three options: **A** stacked document (every block scrolls,
-  sticky block headers), **C** block cards → table (a grid of block cards with progress; one opens its table, Esc goes
-  back), **D** points-first (one table of every point grouped by block, type and device filter chips). The prototype
-  also tries the section switch.
+- Centre stage (#106, decided 2026-12-18): chosen from a throwaway prototype on branch `prototype/estimates` (three
+  layouts). **A, stacked document** won: every block scrolls in one column under a sticky block header, and the header
+  bar's title follows the block in view. Dropped: **C** block cards → table (a grid of block cards with progress, one
+  opens its table, Esc goes back) and **D** points-first (one table of every point grouped by block, type and device
+  filter chips).
+- Block header (header colour, cream text): the "all" box, the equipment name, its units (`AHU-1 3 units`) and pills,
+  progress at the right. No `·` separators and no I/O totals. A change order on the block is one pill,
+  `Change order +3 pts`; equipment only in a revision or change order is one line at the end, name, units and a pill
+  (`Added in R1 +4 pts`, `New in change order +2 pts`).
+- The block's I/O totals sit in its table's column titles (`AI 9  DI 12 … TPI 0`, zero totals faint). Faint vertical
+  lines between columns.
+- Checkboxes are plain squares: an outline, filled with the text colour and a thin tick when checked (no coloured,
+  emoji-like boxes). The selected row is a solid fill in the Selection colour, with no bar at its edge.
+- Document chips: one pill of `Base` `R1` `CO1`, the open one filled in the accent, no dots between them.
+- Progress bars in the Selection colour (`--blue` in dark mode); cream on header- and band-coloured cells.
+- Key hints show as faint squares (`.kbd`), as in the Guide: Hide checked `H`, Override `E`, Comment `C`, Revert `R`.
+- Right column as solid cells, like the Jobs details: **ESTIMATE** in the header colour, **ROW** in the band colour
+  (type, device, notes, R / CO chips, estimate vs override with Revert, Override and Comment), then the part laid out
+  as on the Parts tab (header-colour cell with the part number and its blue `STANDARD` tag, the standard-part cell in
+  the mate colour), or **Pick part** when the device isn't a catalog part, then **Comments** on the panel colour.
+  Each folds like the Jobs details. The column keeps room for the cells' shadows (a scroll box must not clip them).
+- Section switch: a small segmented pill (`SUBMITTALS` `ESTIMATING`, mono caps) right of the logo and left of the tabs.
+  The Estimating pages keep the Jobs page's dot-grid background.
 - Each row has a checkbox, each block an "all" box. Checked rows stay in place, dimmed; **Hide checked** hides them.
 
 **Keys (E28, E29)**
