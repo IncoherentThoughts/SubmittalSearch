@@ -62,7 +62,7 @@ window.Viewer = (() => {
     d.state.recheck = d.state.recheck || {};
     d.rows = new Map();
     for (const b of d.parsed.blocks) {
-      b.rows = [...b.points.map(r => ({ ...r, pt: true })), ...Overrides.added(d, b, "point"), ...b.devices.map(r => ({ ...r, pt: false })), ...Overrides.added(d, b, "device")];
+      b.rows = Overrides.rows(d, b);   // #102: added rows in place (Insert row above / below)
       b.rows.forEach(r => { r.b = b; r.removed = Overrides.removed(d, r.id); d.rows.set(r.id, r); });
     }
     // #103: the other loaded documents of the chain take this one's checklist (the newest the server sent)

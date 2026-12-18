@@ -115,6 +115,42 @@ class Model(unittest.TestCase):
             O.add_row(self.p, self.ov, BLOCK, 'gizmo')
         self.assertEqual(self.ov, O.empty())
 
+    def test_insert_rows_above_and_below(self):
+        """Insert row above / below (the viewer's row menu, 2026-12-18): a blank row right where it was asked for."""
+        pts = lambda: [r['id'] for r in rows(O.apply(self.p, self.ov), BLOCK)[1]['points']]
+        devs = lambda: [r['id'] for r in rows(O.apply(self.p, self.ov), BLOCK)[1]['devices']]
+        P0 = pts()
+        below = O.add_row(self.p, self.ov, BLOCK, after=P1)            # kind from the row: a point
+        self.assertEqual(pts().index(below), P0.index(P1) + 1)
+        a = self.ov['added'][0]
+        self.assertEqual((a['kind'], a['name'], a['device'], a['io.AI']), ('point', '', None, None))   # blank
+        top = O.add_row(self.p, self.ov, BLOCK, before=P0[0])          # above the first row: the top
+        self.assertEqual(pts()[0], top)
+        above = O.add_row(self.p, self.ov, BLOCK, before=below)        # above an added row
+        self.assertEqual(pts()[pts().index(below) - 1], above)
+        end = O.add_row(self.p, self.ov, BLOCK, 'point')               # no position: the end
+        self.assertEqual(pts()[-1], end)
+        self.assertEqual([r for r in pts() if '::added::' not in r], P0)   # the estimate's rows keep their order
+        d = O.add_row(self.p, self.ov, BLOCK, before=DEV)              # a device row goes in the device list
+        self.assertEqual((self.ov['added'][-1]['kind'], devs().index(d)), ('device', devs().index(DEV) - 1))
+        # the blank name can be set, and stays allowed on an added row; not on an estimate row
+        O.set_fields(self.p, self.ov, below, {'name': 'Pump 1 Alarm'})
+        O.set_fields(self.p, self.ov, below, {'name': ''})
+        with self.assertRaises(O.Bad):
+            O.set_fields(self.p, self.ov, P1, {'name': ''})
+        # deleting an added row: the rows placed after it keep their place
+        mid = O.add_row(self.p, self.ov, BLOCK, after=below)
+        nxt = O.add_row(self.p, self.ov, BLOCK, after=mid)
+        before_del = pts()
+        O.remove_row(self.p, self.ov, mid)
+        self.assertEqual(pts(), [r for r in before_del if r != mid])
+        self.assertEqual(pts().index(nxt), pts().index(below) + 1)
+        # refused: a block or another block's row as the anchor, a kind that isn't the row's, both after and before
+        for kw in (dict(after=BLOCK), dict(after=FAN), dict(after='nope'), dict(kind='device', after=P1),
+                   dict(after=P1, before=SPEED)):
+            with self.assertRaises(O.Bad, msg=kw):
+                O.add_row(self.p, self.ov, BLOCK, **kw)
+
     def test_old_template_fields(self):
         p = workbook.parse(io.BytesIO(make_old_estimate()))
         self.assertNotIn('io.RNET', O.fields('point', p['io_types']))
@@ -207,6 +243,18 @@ class Api(ApiBase):
         self.assertEqual(self.req('GET', '/api/estimating/estimates/' + eid)[1]['progress']['rows'], rows0)
         self.assertEqual(self.source_hash(eid), src)                   # the workbook is never edited
 
+    def test_insert_a_row_below_through_the_api(self):
+        eid = self.add_new()
+        code, out = self.send('POST', eid, 'overrides', {'block': BLOCK, 'after': P1})
+        self.assertEqual(code, 201, out)
+        rid = out['row']
+        one = self.req('GET', '/api/estimating/estimates/' + eid)[1]
+        a = one['state']['overrides']['added'][0]
+        self.assertEqual((a['id'], a['after'], a['kind'], a['name']), (rid, P1, 'point', ''))
+        code, out = self.send('POST', eid, 'overrides', {'block': BLOCK, 'before': DEV})
+        self.assertEqual(code, 201, out)
+        self.assertEqual(self.stored(eid)['overrides']['added'][1]['kind'], 'device')
+
     def test_bad_requests(self):
         eid = self.add_new()
         for method, sub, body, want in (
@@ -216,6 +264,8 @@ class Api(ApiBase):
                 ('PUT', 'overrides', {'target': P1, 'removed': 'yes'}, 400),
                 ('PUT', 'overrides', [P1], 400),
                 ('POST', 'overrides', {'block': P1, 'kind': 'point'}, 400),
+                ('POST', 'overrides', {'block': BLOCK, 'after': FAN}, 400),
+                ('POST', 'overrides', {'block': BLOCK, 'kind': 'point', 'at': 2}, 400),
                 ('POST', 'comments', {'target': P1, 'text': ''}, 400),
                 ('POST', 'comments', {'target': P1, 'text': 'x', 'by': 'me'}, 400),
                 ('PUT', 'comments/0123abcd', {'text': 'x'}, 404),

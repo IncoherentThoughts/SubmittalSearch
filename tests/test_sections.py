@@ -143,7 +143,7 @@ class Header(unittest.TestCase):
         self.assertIn('<script src="/shell/shell.js">', html.split('</head>')[0])
         self.assertNotIn('<script>', html)
         self.assertEqual(re.findall(r'<script src="([^"]+)"', html), ['/shell/shell.js', '/shell/guide.js',
-                         '/estimating/estimates/guide.js', '/estimating/estimates/parts.js',
+                         '/shell/menu.js', '/estimating/estimates/guide.js', '/estimating/estimates/parts.js',
                          '/estimating/estimates/overrides.js', '/estimating/estimates/revisions.js',
                          '/estimating/estimates/viewer.js', '/shell/dots.js',
                          '/estimating/estimates/jobpick.js', '/estimating/estimates/app.js'])

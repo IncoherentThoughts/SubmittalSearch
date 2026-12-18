@@ -2,11 +2,14 @@
  * list of jobs with estimates, adding workbooks, and the estimate viewer (viewer.js).
  * Routes (the hash, as on the Jobs tab):  #  the home list    #<estimate id>[/<row id>]  that estimate in the viewer
  *   Centre: the jobs with estimates (name, number, estimator, documents, progress), newest first, filtered as you type in
- *           the header search box ("/" focuses it: the shell's handler). A row opens its job's Base in the viewer (Enter
- *           in the box opens the only match); the round button at its end selects it instead.
+ *           the header search box ("/" focuses it: the shell's handler). A click selects a row; a click on the selected
+ *           row, or its Open button (shown at the row's end while it is selected), opens its job's Base in the viewer
+ *           (Enter in the box opens the only match). A right click on a row (or the menu key) selects it and opens its
+ *           menu (/shell/menu.js): Mark completed (every row checked, 100%), Reset (no row checked, 0%) and Delete…
+ *           (red), each through a confirm dialog centred over the page: PUT …/<id>/progress {done}, DELETE …/<id>.
  *   Right:  the count, then the selected job (its name opens the job on the Submittals Jobs tab) and its documents (an
- *           info card each: job, type, estimator, Open, Delete with a confirm), or, while adding, one row per dropped file
- *           (job, type, Add). Job fields are JobPick boxes (jobpick.js).
+ *           info card each: job, type, estimator), or, while adding, one row per dropped file (job, type, Add). Job
+ *           fields are JobPick boxes (jobpick.js).
  *   +       (header tools, in the viewer too) opens the drop zone over the list: drop files or click to browse. Dragging
  *           files onto the page opens it too. Esc closes it, then clears the selection.
  *   Guide   the header's Guide link, the ? button by the box and the ? key (the shell's Guide frame; content: guide.js).
@@ -17,7 +20,7 @@
   const PH = "Filter estimates";
   const API = "/api/estimating/estimates";
   const NOJOB = "No job yet";
-  const S = { view: "home", home: [], lib: [], q: "", sel: null, drop: false, rows: [], confirm: null, err: "" };
+  const S = { view: "home", home: [], lib: [], q: "", sel: null, drop: false, rows: [], err: "" };
   let rowSeq = 0;
 
   /* ---------------- frame: the header, then the home list or the viewer ---------------- */
@@ -59,7 +62,7 @@
   }
   Viewer.init({
     paint,
-    home(key) { if (key) S.sel = key; S.confirm = null; go("#"); },
+    home(key) { if (key) S.sel = key; go("#"); },
   });
 
   /* ---------------- data ---------------- */
@@ -106,13 +109,13 @@
     if (S.err) return `<p class="empty">${esc(S.err)}</p>`;
     if (!S.home.length) return `<div class="empty center"><p class="lab">Estimates</p><p>No estimates yet.</p><p class="muted">Press <span class="kbd">+</span> or drop workbooks on the page to add them.</p></div>`;
     const L = visible();
-    // a row opens its job's Base (else its first document) in the viewer, as a job row opens the job on the Jobs tab;
-    // the round button at its end selects it for the right panel's info cards
-    const rows = L.map(g => `<div class="erow${g.key === S.sel ? " on" : ""}"><a class="elink" href="#${openId(g)}" title="Open ${esc(g.name)}">
+    // a click selects a row (its documents in the right panel); a click on the selected row, or its Open button, opens
+    // its job's Base (else its first document) in the viewer
+    const rows = L.map(g => { const on = g.key === S.sel; return `<div class="erow${on ? " on" : ""}" data-key="${esc(g.key)}"><a class="elink" href="#${openId(g)}" title="${on ? "Open" : "Select"} ${esc(g.name)}" aria-current="${on}">
         <span class="nm ell">${esc(g.name)}</span>${g.job ? `<span>${esc(g.number)}</span>` : `<span class="nj">${NOJOB}</span>`}<span class="ell">${esc(g.estimator)}</span>
         <span class="docs">${g.docs.map(chip).join("")}</span><span class="pr">${bar(g.checked, g.rows)}</span></a>
-        ${Shell.ib("info", "sel", "Documents: job, type, estimator", `data-key="${esc(g.key)}" aria-pressed="${g.key === S.sel}"`)}</div>`).join("");
-    return `<div class="erow ehead"><span class="elink"><span>Job</span><span>No.</span><span>Estimator</span><span>Documents</span><span>Progress</span></span></div>
+        <span class="eo">${on ? `<a class="eopen${S.justSel === g.key ? " in" : ""}" href="#${openId(g)}" title="Open ${esc(g.name)} (Enter)">Open${Shell.svgI("next")}</a>` : ""}</span></div>`; }).join("");
+    return `<div class="erow ehead"><span class="elink"><span>Job</span><span>No.</span><span>Estimator</span><span>Documents</span><span>Progress</span></span><span></span></div>
       ${rows || `<p class="empty">No estimate matches.</p>`}`;
   }
 
@@ -126,9 +129,6 @@
   function docCard(g, d) {
     const jobId = d.job ? d.job.id : "";
     const sug = !d.estimator && d.author ? `<button type="button" class="link" data-act="use-author" data-id="${d.id}">Use ${esc(d.author)}?</button>` : "";
-    const conf = S.confirm === d.id
-      ? `<div class="confirm" role="alert"><span>Move this estimate to the trash?</span><button type="button" class="btn danger" data-act="del-yes" data-id="${d.id}">Delete</button><button type="button" class="btn" data-act="del-no">Cancel</button></div>`
-      : `<button type="button" class="btn ghost" data-act="del" data-id="${d.id}">Delete</button><a class="btn primary" href="#${d.id}">Open</a>`;
     return `<div class="cell ecard" data-id="${d.id}">
       <div class="ch">${chip(d)}<b class="ell" title="${esc(d.file)}">${esc(d.file)}</b></div>
       <div class="pad">
@@ -141,7 +141,6 @@
           <dt>Progress</dt><dd class="pr">${bar(d.checked, d.rows)}</dd>
         </dl>
         <p class="msg" data-msg="${d.id}"></p>
-        <div class="acts">${conf}</div>
       </div></div>`;
   }
   function selectedCells() {
@@ -274,13 +273,48 @@
       render();
     } catch (e) { if (msg) msg.textContent = e.message; }
   }
-  async function del(id) {
-    const res = await fetch(`${API}/${id}`, { method: "DELETE" });
-    S.confirm = null;
-    if (!res.ok) { const m = $(`[data-msg="${id}"]`); if (m) m.textContent = "Could not delete it."; return; }
+  /* ---------------- a row's menu: Mark completed, Reset, Delete… (each confirmed in a centred dialog) ---------------- */
+  const docWord = n => `${n} ${n === 1 ? "document" : "documents"}`;
+  function rowMenu(e, g) {
+    const full = g.rows > 0 && g.checked >= g.rows;
+    Menu.open(e, [
+      { act: "done", label: "Mark completed", disabled: full, title: "Check every row: 100%" },
+      { act: "reset", label: "Reset", disabled: !g.checked, title: "Uncheck every row: 0%" },
+      "-",
+      { act: "delete", label: "Delete…", danger: true },
+    ], act => (act === "delete" ? askDelete(g) : askDone(g, act === "done")));
+  }
+  async function askDone(g, done) {
+    const all = g.docs.length > 1 ? ` (all ${g.docs.length} documents)` : "";
+    const ok = await Menu.confirm(done
+      ? { title: "Mark completed?", text: `Every row of ${g.name}${all} is checked: 100%. This can't be undone.`, ok: "Mark completed" }
+      : { title: "Reset progress?", text: `Every check on ${g.name}${all} is cleared: 0%. This can't be undone.`, ok: "Reset", danger: true });
+    if (!ok) return;
+    try {
+      const res = await fetch(`${API}/${g.docs[0].id}/progress`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ done }) });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(out.message || `Error ${res.status}`);
+      S.err = "";
+    } catch (e) { await Menu.confirm({ title: "Not saved", text: e.message || String(e), ok: "OK" }); }
     await load();
-    if (!S.home.some(g => g.key === S.sel)) S.sel = null;
-    render();
+  }
+  // deleting moves the documents' folders to the trash (estimating/trash/); a job with several documents lists them,
+  // each ticked, so one can be kept
+  async function askDelete(g) {
+    const many = g.docs.length > 1;
+    const body = many ? `<ul class="mdlg-l">${g.docs.map(d => `<li><label><input type="checkbox" data-del="${d.id}" checked>${chip(d)}<span class="ell">${esc(d.file)}</span></label></li>`).join("")}</ul>` : "";
+    const ids = await Menu.confirm({
+      title: `Delete ${many ? "estimates" : "estimate"}?`, danger: true, ok: "Delete", body,
+      text: `${g.name}: ${many ? "the ticked documents" : g.docs[0].file}, with ${many ? "their" : "its"} checks, overrides and comments. This can't be undone from the app.`,
+      read: d => (many ? [...d.querySelectorAll("[data-del]:checked")].map(i => i.dataset.del) : [g.docs[0].id]),
+    });
+    if (!ids || !ids.length) return;
+    // revisions and change orders first, Base last: no checklist is handed on to a document about to go
+    const order = g.docs.filter(d => ids.includes(d.id)).sort((a, b) => (a.label === "Base") - (b.label === "Base"));
+    let failed = 0;
+    for (const d of order) { const res = await fetch(`${API}/${d.id}`, { method: "DELETE" }); if (!res.ok) failed++; }
+    await load();
+    if (failed) Menu.confirm({ title: "Not deleted", text: `${docWord(failed)} could not be deleted.`, ok: "OK" });
   }
 
   /* ---------------- events ---------------- */
@@ -291,17 +325,37 @@
     if (g) return Guide.toggle();
     if (e.target.closest("[data-act=add]")) { if (S.view === "est") { S.drop = true; go("#"); return; } return setDrop(!S.drop); }
     if (S.view === "est") return void Viewer.click(e);
+    // a row: the first click selects it, a click on the selected row (or its Open button) follows the link
+    const link = e.target.closest(".erow[data-key] .elink");
+    if (link && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      const key = link.parentElement.dataset.key;
+      if (key !== S.sel) { e.preventDefault(); return selectRow(key); }
+      return;
+    }
     const t = e.target.closest("[data-act]"); if (!t) return;
     const act = t.dataset.act, r = t.dataset.row && S.rows.find(x => x.k === +t.dataset.row);
-    if (act === "sel") { S.sel = S.sel === t.dataset.key ? null : t.dataset.key; S.confirm = null; S.drop = false; return render(); }
     if (act === "close-drop") return setDrop(false);
     if (act === "browse") return $("#pick").click();
     if (act === "row-x" && r) { S.rows = S.rows.filter(x => x !== r); return renderSide(); }
     if (act === "row-add" && r) return addRowNow(r);
-    if (act === "del") { S.confirm = t.dataset.id; renderSide(); const y = $("[data-act=del-yes]"); if (y) y.focus(); return; }
-    if (act === "del-no") { S.confirm = null; return renderSide(); }
-    if (act === "del-yes") return del(t.dataset.id);
     if (act === "use-author") { const i = $(`.ecard[data-id="${t.dataset.id}"] [data-f=estimator]`); if (i) { i.value = t.textContent.replace(/^Use |\?$/g, ""); saveField(i); } }
+  });
+  // selecting a row: its documents in the right panel, its Open button in at its end
+  function selectRow(key) {
+    S.sel = key; S.drop = false; S.justSel = key;
+    render();
+    S.justSel = null;                                  // only a new selection slides the button in, not a redraw
+    const a = $$(".erow[data-key]").find(r => r.dataset.key === key); if (a) a.querySelector(".elink").focus({ preventScroll: true });
+  }
+  document.addEventListener("contextmenu", e => {
+    if (S.view !== "home") return;
+    const row = e.target.closest(".erow[data-key]"); if (!row) return;
+    const g = S.home.find(x => x.key === row.dataset.key); if (!g) return;
+    e.preventDefault();
+    if (S.sel !== g.key) selectRow(g.key);
+    // the keyboard's menu key has no position: under the row's name (the list was just redrawn)
+    const r = !e.clientX && !e.clientY && $$(".erow[data-key]").find(x => x.dataset.key === g.key);
+    rowMenu(r ? (b => ({ x: b.left + 40, y: b.bottom }))(r.getBoundingClientRect()) : e, g);
   });
   document.addEventListener("focusout", e => { if (S.stale && e.target.closest && e.target.closest("#side") && !(e.relatedTarget && e.relatedTarget.closest("#side"))) setTimeout(renderSide); });
   $("#pick").addEventListener("change", e => { addFiles([...e.target.files]); e.target.value = ""; });
@@ -334,7 +388,6 @@
     }
     if (S.view === "est" || e.key !== "Escape") return;
     if (e.target.matches && e.target.matches("#side input,#side select")) { e.target.blur(); return render(); }
-    if (S.confirm) { S.confirm = null; return renderSide(); }
     if (S.drop) return setDrop(false);
     if (e.target.id === "q" && S.q) { e.target.value = S.q = ""; return render(); }
     if (S.sel) { S.sel = null; render(); }

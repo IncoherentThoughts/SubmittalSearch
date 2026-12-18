@@ -1,0 +1,38 @@
+/* The right-click menu and the centred confirm dialog (menu.js), for any page: DESIGN.md › UI › Look (panel colour,
+   6px corners, the menus' shadow, as the Jobs viewer's selection menu). --danger: red text and buttons for an action
+   that can't be undone. */
+:root{--danger:#b3392c}
+:root.dark{--danger:#e2735f}
+.cmenu{position:fixed;z-index:60;min-width:200px;padding:4px;border-radius:var(--r);background:var(--panel);color:var(--ink);
+  box-shadow:0 0 0 1px var(--line2),0 14px 32px -14px var(--shc);font-size:13px;display:grid;
+  animation:cmenu-in var(--t-fast) var(--ease) both}
+.cmenu button{display:block;width:100%;padding:7px 12px;border-radius:4px;text-align:left;line-height:1.3;white-space:nowrap}
+.cmenu button:hover:not(:disabled),.cmenu button:focus-visible{background:var(--hover);outline:0}
+.cmenu button:focus-visible{box-shadow:inset 0 0 0 1px var(--select)}
+.cmenu button:disabled{color:var(--ink3);cursor:default}
+.cmenu button.danger{color:var(--danger)}
+.cmenu hr{border:0;border-top:1px solid var(--line);margin:4px 6px}
+@keyframes cmenu-in{from{opacity:0;transform:translateY(-3px)}}
+
+.mdlg{border:0;padding:0;border-radius:var(--r);background:var(--panel);color:var(--ink);width:min(420px,calc(100vw - 32px));
+  box-shadow:0 0 0 1px var(--line2),0 24px 48px -20px var(--shc);animation:mdlg-in var(--t) var(--ease) both}
+.mdlg::backdrop{background:rgba(31,29,30,.32);animation:mdlg-fade var(--t) ease-out both}
+.mdlg form{display:grid;gap:10px;padding:20px 22px 18px}
+.mdlg h2{margin:0;font-size:16px;font-weight:650;line-height:1.3}
+.mdlg .mdlg-x{margin:0;color:var(--ink2);font-size:13.5px}
+.mdlg .mdlg-l{display:grid;gap:4px;margin:2px 0 0;padding:0;list-style:none;font-size:13px}
+.mdlg .mdlg-l label{display:flex;align-items:center;gap:8px;cursor:pointer}
+.mdlg-b{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+.mbtn{padding:6px 16px;border-radius:999px;font-size:13px;box-shadow:inset 0 0 0 1px var(--line2);color:var(--ink2);
+  transition:background-color var(--t-fast) ease-out,color var(--t-fast) ease-out}
+.mbtn:hover{color:var(--ink);background:var(--hover)}
+.mbtn.primary{background:var(--accent);color:var(--cream);box-shadow:none;font-weight:600}
+.mbtn.primary:hover{background:color-mix(in srgb,var(--accent) 86%,#000)}
+.mbtn.danger{background:var(--danger);color:#fff;box-shadow:none;font-weight:600}
+:root.dark .mbtn.danger{color:#1a1511}
+.mbtn.danger:hover{background:color-mix(in srgb,var(--danger) 86%,#000)}
+/* ::backdrop doesn't see the theme class: the dark scrim is set from the dialog's own class */
+.mdlg.dk::backdrop{background:rgba(0,0,0,.55)}
+@keyframes mdlg-in{from{opacity:0;transform:translateY(6px) scale(.98)}}
+@keyframes mdlg-fade{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.cmenu,.mdlg,.mdlg::backdrop{animation:none}}

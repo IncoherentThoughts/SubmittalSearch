@@ -327,7 +327,8 @@ where the estimate turns out wrong. Numbers in brackets (E1…) refer to this in
   `state.json` (checks, overrides, comments). Estimates stay loaded between sessions; nothing is re-uploaded.
 - An estimate can be filed under **No job yet**: it shows on the home list by the workbook's project name, else its
   file name, and can be attached to a library job later from its info card.
-- **Delete** (info card, with a confirm) moves the folder to `estimating/trash/`, recoverable by hand.
+- **Delete** (the home list's row menu, 2026-12-18, see Layout) moves the folder to `estimating/trash/`, recoverable by
+  hand.
 - Job picker (2026-12-18): every Job field (a drop row, an info card) is a text box with a dropdown right under it, the
   box's width and left edge (panel colour, `line2` border, 6px corners, a shadow; job numbers in mono above the name).
   The library list is fetched once and filtered in the page as you type: every word in the job number or name, any
@@ -362,6 +363,13 @@ where the estimate turns out wrong. Numbers in brackets (E1…) refer to this in
   the row card at once; Enter or leaving a field saves it, Esc puts it back. Double-clicking a table cell edits it in
   place, through the same override: Enter or leaving saves, Esc cancels, Tab / Shift+Tab save and move to the next /
   previous editable cell. A changed field is marked in the Changed colour once saved.
+- Inserting rows (2026-12-18): a right click on a table row (or the menu key) selects it and opens a small menu, as in
+  Excel: **Insert row above**, **Insert row below**, then Comment…, Revert… (Delete row… on an added row) and Remove /
+  Restore. An inserted row is blank (no name, no values), marked Added, and sits exactly where it was inserted (stored
+  as the row it follows, `after`; the end of its list when that row is gone). It is a point row, or a block-device row
+  when inserted next to one. Its name cell opens in place to type in; Esc on it while still blank takes it out again.
+  The row card's **+ point** / **+ device** links are gone; the block header's **+** still adds a blank point at the
+  block's end.
 - Comments attach to a block or a row, any number each: text, an optional source (document and page or sheet, plain
   text, e.g. where the evidence was found) and a date. A marker on the row; the comments in the right panel; an
   **All comments** list per estimate.
@@ -383,6 +391,15 @@ suggestion to confirm, else blank; always editable there. The Submittals Jobs de
 panels.
 - Estimates home: the list of jobs with estimates (name, number, estimator, documents, overall progress), newest first,
   filtered as you type.
+- Home list rows (2026-12-18): a click selects a job (its documents' info cards on the right: job, type, estimator; no
+  Open or Delete buttons there any more); a click on the selected row opens its Base, and so does the **Open** button
+  that fades and slides in at the far right of the selected row. A right click (or the menu key) opens the row's menu:
+  **Mark completed** (every row of every document of the job ticked, 100%; a Not priced block only if already started),
+  **Reset** (every tick cleared, 0%; shown for any job with progress) and **Delete…** in red. Each opens a confirm
+  dialog centred over the whole page on a scrim (Cancel / the action; Reset and Delete in red): they overwrite or remove
+  and can't be undone from the app. Delete lists a job's documents, all ticked, so one can be kept.
+  The menu and dialog are one shared module (`ui/shell/menu.js`, `menu.css`): panel colour, 6px corners, shadow; arrows,
+  Home / End, Enter, Esc; closes on a click outside, a scroll or a resize.
 - Left panel: TOC of documents (Base, R1, CO1, each with progress) and their blocks; **hidden by default** (`T`).
 - Centre header bar: block prev / next, title (`AHU-1 · 3 units`), document chips (`Base · R1 · CO1`); no I/O totals
   (2026-12-18: they sit in each block's column titles);
