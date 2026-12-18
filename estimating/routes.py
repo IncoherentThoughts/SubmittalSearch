@@ -13,6 +13,9 @@ APIs (JSON; writes are same-origin only, as everywhere: server.py checks Host an
   POST   /api/estimating/estimates        multipart `file` + optional `job`, `type`, `of`, `estimator`: add one (201)
   GET    /api/estimating/estimates/<id>   {summary, state, parsed, progress}
   PUT    /api/estimating/estimates/<id>   JSON {job?, type?, of?, estimator?}
+  GET    /api/estimating/jobs/<job>       the Submittals Jobs panel's Estimator row (E17): <job> is a library id or a
+                                          job number -> {job, estimator, estimate, label, href} (href: the Base in the
+                                          viewer); 404 when the job has no estimate, 400 a bad <job>, 409 a shared number
   PUT    /api/estimating/estimates/<id>/checks  JSON {checks: {row id: true | false}}: check / uncheck rows (the
                                           viewer's checklist) -> {id, checks, progress}
   DELETE /api/estimating/estimates/<id>   move it to <data_dir>/estimating/trash/
@@ -116,6 +119,8 @@ def get(h, cfg, path, query, head):
         eid = _one_id(path)
         if eid is not None:
             return h.send_json(s.one(eid)) or True
+        if path.startswith(API + 'jobs/'):
+            return h.send_json(s.for_job(path[len(API + 'jobs/'):])) or True
     except estimates.Refused as e:
         return _refused(h, e) or True
     return h.send_error(404) or True
