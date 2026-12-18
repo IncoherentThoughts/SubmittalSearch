@@ -192,9 +192,9 @@ window.EstParts = (() => {
   }
   // Swapping one row's device is an override (DESIGN.md › Catalog links: "swapping overrides that row only"), made through
   // #102's override model: Overrides.set(estimate id, row id, {field: value}), field `device` on a point and `name` on a
-  // device-list row; the value is the part number, or the text in the picker's box for "Use as typed". Until #102 is on
-  // main window.Overrides is undefined: canSwapRow() is false, so the picker never offers "This row only" and swapRow()
-  // is never called. TODO(#102): check Overrides.set's signature once #102 lands.
+  // device-list row; the value is the part number, or the text in the picker's box for "Use as typed". Without
+  // window.Overrides (a page that doesn't load overrides.js), canSwapRow() is false: the picker never offers "This row
+  // only" and swapRow() is never called.
   const canSwapRow = () => !!(window.Overrides && typeof window.Overrides.set === "function");
   async function swapRow(choice) {
     const P = PK; if (!P || !canSwapRow()) return;
