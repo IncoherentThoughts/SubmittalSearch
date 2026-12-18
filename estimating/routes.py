@@ -22,6 +22,9 @@ APIs (JSON; writes are same-origin only, as everywhere: server.py checks Host an
   PUT    /api/estimating/estimates/<id>/checks  JSON {checks: {row id: true | false}}: check / uncheck rows (the
                                           viewer's checklist; a revision's go to its chain's) -> {id, checks, recheck,
                                           progress}
+  POST   /api/estimating/estimates/<id>/open  open the estimate's workbook in the OS default app (Excel): a read-only
+                                          copy of the uploaded file (Store.open_copy); nothing from the client names a
+                                          path -> {ok, file}; 404 no-file when the workbook is missing
   DELETE /api/estimating/estimates/<id>   move it to <data_dir>/estimating/trash/
   GET    /api/estimating/parts/search?q=  the part picker (#104): catalog search, standard parts first
   POST   /api/estimating/parts/links      JSON {names, notes}: which device names and note part numbers link to a part
@@ -52,6 +55,7 @@ EST = API + 'estimates'
 STORES = {}           # data_dir -> estimates.Store
 LINKS = {}            # data_dir -> catalog.Links
 PARTS, ALIASES = API + 'parts/', API + 'aliases'
+OPEN = getattr(os, 'startfile', None)    # how a file is opened in its default app; tests replace it
 
 
 def mount(cfg, config_path):
@@ -188,6 +192,19 @@ def post(h, cfg, path, query):
     if path == PARTS + 'links':
         try:
             return h.send_json(links(cfg).links(*catalog.links_body(_json(h)))) or True
+        except estimates.Refused as e:
+            return _refused(h, e) or True
+    eid = _sub_id(path, 'open')
+    if eid is not None:
+        try:
+            f = estimates_store(cfg).open_copy(eid)
+            if OPEN is None:
+                raise estimates.Refused(501, 'no-open', 'Opening files is only supported on Windows.')
+            try:
+                OPEN(f)
+            except OSError:
+                raise estimates.Refused(500, 'open-failed', 'Windows could not open the workbook.') from None
+            return h.send_json({'ok': True, 'file': os.path.basename(f)}) or True
         except estimates.Refused as e:
             return _refused(h, e) or True
     if path not in (EST, EST + '/preview'):

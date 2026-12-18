@@ -122,3 +122,5 @@
 #estcard .fld::placeholder{color:color-mix(in srgb,var(--cream) 60%,transparent)}
 #estcard .fld:focus{border-color:var(--cream)}
 #estcard .link{color:var(--cream);text-decoration:underline;text-underline-offset:2px}
+#estcard .link.fopen{margin-top:0;font:inherit;text-align:left;overflow-wrap:anywhere}
+#estcard .fmsg{display:block;font:12px/1.4 var(--sans);color:var(--cream);opacity:.85;margin-top:2px}
