@@ -1,0 +1,51 @@
+/* Revisions and change orders in the estimate viewer (#103, DESIGN.md › Estimating › Several documents per job, Layout).
+   Colour roles only: the Mate role (--mate, light and dark), as jump to mate, for every chip that opens another
+   document; text on it is cream. Pills and the comment list (.acl, .ac) are the viewer's and the overrides'. */
+
+/* a chip: filled in the mate colour, opens a row or block of another document; .out = a removal (outlined) */
+.rchip{display:inline-flex;align-items:center;margin-left:8px;padding:0 7px;border-radius:999px;font:600 10.5px/1.6 var(--mono);
+  background:var(--mate);color:var(--cream);white-space:nowrap;cursor:pointer;vertical-align:middle}
+.rchip:hover{background:color-mix(in srgb,var(--mate) 82%,var(--ink))}
+.rchip.out{background:transparent;color:var(--mate);box-shadow:inset 0 0 0 1px var(--mate)}
+.rchip.out:hover{background:color-mix(in srgb,var(--mate) 14%,transparent)}
+/* a mark that opens nothing: New, re-check, a tail line's pill */
+.rpill{display:inline-flex;align-items:center;margin-left:8px;padding:0 7px;border-radius:999px;font:500 10.5px/1.6 var(--mono);
+  color:var(--mate);box-shadow:inset 0 0 0 1px var(--mate);white-space:nowrap;vertical-align:middle}
+/* on the header and band colours (block header, ESTIMATE, ROW) */
+.bh .rchip{margin-left:0}
+.bh .rchip.out,.bh .rpill{color:var(--cream);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cream) 70%,transparent);margin-left:0}
+.bh .rchip.out:hover{background:color-mix(in srgb,var(--cream) 14%,transparent)}
+.bh .rchip{box-shadow:0 0 0 1px color-mix(in srgb,var(--cream) 35%,transparent)}
+
+/* a value this revision changed from Base: the mate colour (Base's value on hover) */
+.est-view .rvd{color:var(--mate);font-weight:600;text-decoration:underline dotted;text-underline-offset:3px}
+.est-view .bh .rvd,.est-view .hd .rvd,.est-view .band .rvd{color:var(--cream);background:var(--mate);padding:0 5px;border-radius:3px;font-weight:500;text-decoration:none}
+
+/* rows only in the other document, at the end of their block: faint, with the chip to them */
+.et tr.rvg td{padding-top:6px;padding-bottom:6px;border-bottom:1px solid var(--line);color:var(--ink3);font-size:12.5px}
+.et tr.rvg .lab{margin-right:10px;color:var(--mate)}
+.et tr.rvg .rvn{text-decoration:none}
+
+/* equipment only in a revision or change order (on Base), or only in Base (on a revision): one line each at the end */
+.etails{margin:14px 0 24px;display:grid;gap:4px}
+.etails>.lab{margin:0 0 4px 14px}
+.etl{display:flex;align-items:center;gap:10px;padding:9px 14px;text-align:left;border-radius:4px;
+  background:color-mix(in srgb,var(--mate) 9%,var(--panel));box-shadow:inset 3px 0 0 var(--mate)}
+.etl:hover{background:color-mix(in srgb,var(--mate) 16%,var(--panel))}
+.etl b{font-weight:650}
+.etl .u{font-size:13px;color:var(--ink3)}
+.etl .rpill{margin-left:auto}
+
+/* the ROW card's R / Base lines; the ESTIMATE card's checklist and carry-over */
+.rvl dt .rchip{margin-left:0}
+.band .rvl .rchip{box-shadow:0 0 0 1px color-mix(in srgb,var(--cream) 35%,transparent)}
+.rvc{display:grid;gap:6px;margin-top:4px}
+.rvc .sep{height:1px;background:color-mix(in srgb,currentColor 20%,transparent);margin:7px 0 4px}
+.rvc>p{margin:0;line-height:1.45}
+.rvc .lab{margin-right:6px}
+.hd .rvc .lab{color:color-mix(in srgb,var(--cream) 72%,transparent)}
+/* dark: mate text on the dark panel is lifted toward the ink so it reads (fills keep the role's own colour) */
+:root.dark .est-view .rvd,:root.dark .rpill,:root.dark .rchip.out,:root.dark .et tr.rvg .lab{color:color-mix(in srgb,var(--mate) 50%,var(--ink))}
+:root.dark .rpill,:root.dark .rchip.out{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--mate) 70%,var(--ink))}
+:root.dark .bh .rpill,:root.dark .bh .rchip.out{color:var(--cream)}
+.rchip,.etl{transition:background-color var(--t-fast) ease-out}

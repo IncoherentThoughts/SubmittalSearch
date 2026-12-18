@@ -154,11 +154,17 @@
     return `<div class="cell"><div class="ch"><b>Add estimates</b><span class="muted sm">${S.rows.length ? `${pending} to add` : ""}</span><span style="flex:1"></span>${Shell.ib("x", "close-drop", "Close")}</div>
       ${S.rows.length ? S.rows.map(addRow).join("") : `<p class="empty sm">Drop workbooks on the zone, or click it to browse. Each file gets a row here.</p>`}</div>`;
   }
+  // a revision's carry-over (#103): the job's checklist now covers it; what didn't match is listed on its Estimate card
+  function carried(d) {
+    const c = d.carry; if (!c) return "";
+    const n = (c.unmatched || []).length, re = (c.rechecked || []).length;
+    return ` Checklist carried over: ${c.checks} tick${c.checks === 1 ? "" : "s"}${re ? `, ${re} to re-check` : ""}${n ? `, ${n} didn't match (see its Estimate card)` : ""}.`;
+  }
   function addRow(r) {
     const head = `<div class="ar-h"><b class="ell" title="${esc(r.name)}">${esc(r.name)}</b>${r.done ? chip(r.done) : ""}</div>`;
     if (r.busy) return `<div class="arow">${head}<p class="muted sm">${r.busy}</p></div>`;
     if (r.error) return `<div class="arow err">${head}<p class="sm">${esc(r.error)}</p><div class="acts"><button type="button" class="btn ghost" data-act="row-x" data-row="${r.k}">Dismiss</button></div></div>`;
-    if (r.done) return `<div class="arow ok">${head}<p class="muted sm">Added${r.done.job ? ` to ${esc(r.done.job.name)}` : ` · ${NOJOB}`}.</p></div>`;
+    if (r.done) return `<div class="arow ok">${head}<p class="muted sm">Added${r.done.job ? ` to ${esc(r.done.job.name)}` : ` · ${NOJOB}`}.${carried(r.done)}</p></div>`;
     const p = r.preview || {};
     const info = [p.project, p.template === "old" ? "old template" : "2026 template", `${p.blocks} blocks`].filter(Boolean).map(esc).join(" · ");
     return `<div class="arow" data-row="${r.k}">${head}<p class="muted sm ell">${info}</p>

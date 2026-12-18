@@ -32,9 +32,13 @@
  *        prep() adds the added rows and flags removed ones (left out of progress). E, C, R and Esc go to Overrides first.
  *   #104 catalog links (parts.js, EstParts): device() renders every device name and notes() every note, linked to the
  *        catalog there; rowCells() adds the part card, Pick part or the picker, before the Comments cell.
- *   #105 revisions and change orders: marks() for R / CO chips on rows, blockPills() on block headers, tail() for
- *        equipment only in a revision or change order. Row ids are equipment + row name, so Base and its revisions can
- *        share one checklist by id.
+ *   #103 revisions and change orders (revisions.js, Revisions): marks() R / Base chips and "re-check" on rows, ov() a
+ *        value a revision changed from Base, blockPills() R / CO chips on block headers, blockTail() rows only in the
+ *        other document at the end of a block, tail() equipment only in a revision or change order, rowActs() the
+ *        ROW card's R / Base lines, the ESTIMATE card's checklist and carry-over. Row ids are equipment + row name, so
+ *        Base and its revisions share one checklist by id: the server answers each with the chain's checks, overrides,
+ *        comments and re-check marks (`shared` names the holder), and prep() keeps the loaded documents of a chain on
+ *        the same objects, so a tick in one shows in the others.
  */
 window.Viewer = (() => {
   "use strict";
@@ -53,12 +57,18 @@ window.Viewer = (() => {
   }
   const doc = id => (D[id] && !(D[id] instanceof Promise) ? D[id] : null);
   // every checkable row of a document, in order: a block's points, then its device list
-  function prep(d) {
+  function prep(d, quiet) {
     d.state.checks = d.state.checks || {};
+    d.state.recheck = d.state.recheck || {};
     d.rows = new Map();
     for (const b of d.parsed.blocks) {
       b.rows = [...b.points.map(r => ({ ...r, pt: true })), ...Overrides.added(d, b, "point"), ...b.devices.map(r => ({ ...r, pt: false })), ...Overrides.added(d, b, "device")];
       b.rows.forEach(r => { r.b = b; r.removed = Overrides.removed(d, r.id); d.rows.set(r.id, r); });
+    }
+    // #103: the other loaded documents of the chain take this one's checklist (the newest the server sent)
+    if (!quiet && d.shared) for (const o of Object.values(D)) if (o !== d && o && !(o instanceof Promise) && o.shared === d.shared) {
+      for (const k of ["checks", "overrides", "comments", "recheck"]) o.state[k] = d.state[k];
+      prep(o, true);
     }
     return d;
   }
@@ -76,17 +86,19 @@ window.Viewer = (() => {
   }
   // a document of the job, loaded or as the list summarised it
   const docProg = s => { const d = doc(s.id); if (!d) return { checked: s.checked, rows: s.rows }; const p = progress(d); return { checked: p.checked, rows: p.rows }; };
-  const jobProg = () => (JOB ? JOB.docs : []).map(docProg).reduce((a, p) => ({ checked: a.checked + p.checked, rows: a.rows + p.rows }), { checked: 0, rows: 0 });
+  // the job's: the newest of Base and its revisions (one checklist) and the change orders (#103)
+  const jobProg = () => Revisions.current(JOB ? JOB.docs : []).map(docProg).reduce((a, p) => ({ checked: a.checked + p.checked, rows: a.rows + p.rows }), { checked: 0, rows: 0 });
 
   /* ---------------- hooks (see the file's head) ---------------- */
   const val = (d, r, k) => Overrides.val(d, r, k);  // #102: the override, when there is one
-  const ov = (d, r, k, html) => Overrides.wrap(d, r, k, html);   // #102: an overridden value in the Changed colour
+  const ov = (d, r, k, html) => Overrides.wrap(d, r, k, Revisions.wrap(d, r, k, html));   // #102 an overridden value in the Changed colour; #103 one a revision changed from Base
   const device = name => EstParts.device(name, mark);               // #104: a catalog part links here
   const notes = s => EstParts.notes(s, mark);                        // #104: part numbers inside notes link
-  const marks = (d, r) => Overrides.marks(d, r);   // #102 Added / Removed, comment marker; #105 R / CO chips
-  const blockPills = () => "";                      // #105 change-order pill on a Base block
-  const tail = () => "";                            // #105 equipment only in a revision or change order
-  const rowActs = (d, r) => Overrides.rowActs(d, r);   // #102 Override (E) / Comment (C) / Revert (R)
+  const marks = (d, r) => Overrides.marks(d, r) + Revisions.marks(d, r);   // #102 Added / Removed, comment marker; #103 R / Base chips, re-check
+  const blockPills = (d, b) => Revisions.blockPills(d, b);       // #103 R / CO chips on a block header
+  const blockTail = (d, b, cols) => Revisions.blockTail(d, b, cols);   // #103 rows only in the other document
+  const tail = d => Revisions.tail(d);                            // #103 equipment only in a revision or change order
+  const rowActs = (d, r) => Revisions.rowInfo(d, r) + Overrides.rowActs(d, r);   // #103 R / Base lines; #102 Override (E) / Comment (C) / Revert (R)
   const rowCells = (d, r) => EstParts.cell(r.pt ? val(d, r, "device") : val(d, r, "name"), r, d.summary.id) + Overrides.comments(d, r);   // #104 part card / Pick part, then #102 Comments
   EstParts.init({ paint: () => { if ($("main.est-view")) paintBody(); } });
 
@@ -154,7 +166,7 @@ window.Viewer = (() => {
       <table class="et"><thead><tr><th class="cbc"></th><th>Point</th>${T.map(t => { const v = val(d, b, "io")[t]; return `<th class="n">${t}<b class="ct${+v ? "" : " z"}">${esc(v ?? 0)}</b></th>`; }).join("")}<th class="n">Qty</th><th>Device</th><th>Notes</th></tr></thead>
       <tbody>${pts.map(r => rowHTML(d, r)).join("")}
       ${devs.length ? `<tr class="sub"><td></td><td colspan="${cols - 1}"><span class="lab">Block devices</span></td></tr>${devs.map(r => rowHTML(d, r)).join("")}` : ""}
-      ${!pts.length && !devs.length ? `<tr class="sub"><td></td><td colspan="${cols - 1}" class="muted">${b.rows.length ? "All checked" : "No rows"}</td></tr>` : ""}</tbody></table></section>`;
+      ${!pts.length && !devs.length ? `<tr class="sub"><td></td><td colspan="${cols - 1}" class="muted">${b.rows.length ? "All checked" : "No rows"}</td></tr>` : ""}${blockTail(d, b, cols)}</tbody></table></section>`;
   }
   function stageHTML(d) {
     if (!d.parsed.blocks.length) return `<p class="empty">This workbook has no equipment blocks.</p>`;
@@ -204,7 +216,7 @@ window.Viewer = (() => {
       <span class="sep"></span>
       <dt>${many ? esc(label(s)) : "Progress"}</dt><dd>${bar(P.checked, P.rows)}</dd>
       ${many ? `<dt>Job</dt><dd>${bar(jp.checked, jp.rows)}</dd>` : ""}
-      </dl>${Overrides.allComments(d)}${S.err ? `<p class="emsg" role="alert">${esc(S.err)}</p>` : ""}</div>`;
+      </dl>${Revisions.est(d)}${Overrides.allComments(d)}${S.err ? `<p class="emsg" role="alert">${esc(S.err)}</p>` : ""}</div>`;
   }
   function rowHTMLCard(d) {
     const r = S.sel && d.rows.get(S.sel);
@@ -293,7 +305,8 @@ window.Viewer = (() => {
   function setChecks(ids, on) {
     const d = doc(S.id); if (!d || !ids.length) return;
     const before = {}, body = {};
-    ids.forEach(id => { before[id] = checked(d, id); body[id] = on; if (on) d.state.checks[id] = true; else delete d.state.checks[id]; });
+    const rc = { ...d.state.recheck };
+    ids.forEach(id => { before[id] = checked(d, id); body[id] = on; if (on) { d.state.checks[id] = true; delete d.state.recheck[id]; } else delete d.state.checks[id]; });
     S.err = "";
     paintBody();
     const eid = S.id;
@@ -301,7 +314,7 @@ window.Viewer = (() => {
       const res = await fetch(`${API}/${eid}/checks`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ checks: body }) });
       if (!res.ok) { const out = await res.json().catch(() => ({})); throw new Error(out.message || `Error ${res.status}`); }
     }).catch(e => {
-      ids.forEach(id => { if (before[id]) d.state.checks[id] = true; else delete d.state.checks[id]; });
+      ids.forEach(id => { if (before[id]) d.state.checks[id] = true; else delete d.state.checks[id]; if (rc[id]) d.state.recheck[id] = rc[id]; });
       S.err = `Not saved: ${e.message || e}`;
       if (S.id === eid) paintBody();
     });
@@ -402,7 +415,11 @@ window.Viewer = (() => {
     const d = t.dataset;
     if (d.ck != null) { S.sel = d.ck; setHash(); toggleRow(d.ck); return true; }
     if (d.all != null) { e.preventDefault(); toggleBlock(d.all); return true; }
-    if (d.doc) { if (d.doc !== S.id) location.hash = "#" + d.doc; return true; }
+    if (d.doc) {   // a document chip; a revision chip (#103) also names the row to open there
+      if (d.doc !== S.id) location.hash = "#" + d.doc + (d.row ? "/" + encodeURIComponent(d.row) : "");
+      else if (d.row) select(d.row, true);
+      return true;
+    }
     if (d.go) {
       if (d.go !== S.id) { S.goBlock = d.b; location.hash = "#" + d.go; return true; }
       toBlock(d.b); return true;
@@ -469,6 +486,7 @@ window.Viewer = (() => {
   }
   const tools = () => ib("toc", "toc", "Contents (T)", `aria-pressed="${S.toc}"`);
 
+  Revisions.init({ doc, job: () => JOB });
   Overrides.init({
     doc, id: () => S.id, sel: () => S.sel, prep, paint: paintBody, select, toBlock,
     folded: k => !!FOLD[k], unfold: k => { if (FOLD[k]) { FOLD[k] = false; Shell.store("se-fold", FOLD); } },
