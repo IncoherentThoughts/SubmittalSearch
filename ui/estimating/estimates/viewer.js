@@ -22,6 +22,8 @@
  *   Viewer.q()  Viewer.placeholder      the header box's text and placeholder
  *   Viewer.input(v)  Viewer.qKey(e)     the header box: find as you type; Enter / Shift+Enter step, Esc clears
  *   Viewer.key(e)  Viewer.click(e)      keydown outside fields / clicks: true = handled
+ *   Viewer.change(e)  Viewer.fieldKey(e)  a field of the ESTIMATE card (the estimator, E17): change saves it through
+ *                                       PUT /api/estimating/estimates/<id>; keydown in it: Enter saves, Esc reverts
  *   Viewer.paintBody()                  redraw the <main> only (the Guide, a fold)
  * Hooks left for what comes next (each is the one place it plugs in):
  *   #102 overrides and comments (overrides.js, the Overrides object): val() reads every shown value, ov() marks an
@@ -193,7 +195,7 @@ window.Viewer = (() => {
     const name = s.job ? s.job.name : s.project || s.file;
     return `<div class="cell hd pad${folded("est")}" id="estcard">${Shell.foldHd("est", "Estimate", !FOLD.est)}<h2 class="dname">${esc(name)}</h2><dl class="kv">
       ${s.job ? `<dt>Job no.</dt><dd>${s.job.number ? cp(s.job.number) : `<span class="muted">none</span>`}</dd>` : `<dt>Job</dt><dd>No job yet</dd>`}
-      <dt>Estimator</dt><dd>${s.estimator ? esc(s.estimator) : `<span class="muted">not set</span>`}</dd>
+      <dt>Estimator</dt><dd><input class="fld" data-ef="estimator" value="${esc(s.estimator)}" placeholder="${s.author ? esc(s.author) + "?" : "Not set"}" aria-label="Estimator">${!s.estimator && s.author ? `<button type="button" class="link" data-act="use-author">Use ${esc(s.author)}?</button>` : ""}</dd>
       <dt>File</dt><dd class="mono sm">${esc(s.file)}</dd>
       <dt>Type</dt><dd>${esc(label(s))} · ${esc(typeText(s))}</dd>
       <dt>Template</dt><dd>${s.template === "old" ? "old (.xlsm)" : "2026"}</dd>
@@ -301,6 +303,19 @@ window.Viewer = (() => {
       if (S.id === eid) paintBody();
     });
   }
+  // the estimator (E17): set here or on the home list's info card, through the same PUT; the Jobs panel's Estimator row
+  // reads it from /api/estimating/jobs/<job>
+  async function setEstimator(v) {
+    const d = doc(S.id); if (!d || v.trim() === d.summary.estimator) return;
+    try {
+      const res = await fetch(`${API}/${d.summary.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ estimator: v }) });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(out.message || `Error ${res.status}`);
+      d.summary.estimator = out.estimator; S.err = "";
+      const j = JOB && JOB.docs.find(x => x.id === out.id); if (j) j.estimator = out.estimator;
+    } catch (e) { S.err = `Not saved: ${e.message || e}`; }
+    if (doc(S.id) === d) paintBody();
+  }
   function toggleRow(id) { const d = doc(S.id); if (d && d.rows.has(id) && !d.rows.get(id).removed) setChecks([id], !checked(d, id)); }
   function toggleBlock(bid) {
     const d = doc(S.id), b = d && d.parsed.blocks.find(x => x.id === bid), L = b ? live(b) : []; if (!L.length) return;
@@ -402,6 +417,7 @@ window.Viewer = (() => {
       case "fold": fold(t); return true;
       case "hprev": stepHit(-1); return true;
       case "hnext": stepHit(1); return true;
+      case "use-author": { const x = doc(S.id); if (x) setEstimator(x.summary.author); return true; }
     }
     if (t.matches("tr[data-r]")) { if (!e.target.closest("[data-copy],a,button")) select(d.r); return true; }
     return false;
@@ -435,6 +451,14 @@ window.Viewer = (() => {
     S.q = v; S.hit = -1;
     clearTimeout(qT); qT = setTimeout(paintBody, 60);
   }
+  // a field of the ESTIMATE card saves on change (Enter or leaving it); Esc puts the saved value back
+  function change(e) { if (e.target.dataset.ef === "estimator") { setEstimator(e.target.value); return true; } return false; }
+  function fieldKey(e) {
+    if (!(e.target.dataset && e.target.dataset.ef)) return false;
+    if (e.key === "Enter") { e.preventDefault(); e.target.blur(); return true; }
+    if (e.key === "Escape") { const d = doc(S.id); if (d) e.target.value = d.summary.estimator; e.target.blur(); return true; }
+    return false;
+  }
   function qKey(e) {
     if (e.key === "Enter") { e.preventDefault(); clearTimeout(qT); if (S.hit < 0) paintBody(); stepHit(e.shiftKey ? -1 : 1); return true; }
     if (e.key === "Escape") { e.preventDefault(); if (e.target.value) { e.target.value = ""; input(""); } else e.target.blur(); return true; }
@@ -447,7 +471,7 @@ window.Viewer = (() => {
     folded: k => !!FOLD[k], unfold: k => { if (FOLD[k]) { FOLD[k] = false; Shell.store("se-fold", FOLD); } },
   });
   return {
-    init(ctx) { A = ctx; }, open, close, body, tools, painted, paintBody, click, key, input, qKey,
+    init(ctx) { A = ctx; }, open, close, body, tools, painted, paintBody, click, key, input, qKey, change, fieldKey,
     q: () => S.q, placeholder: "Find points, devices, notes",
   };
 })();

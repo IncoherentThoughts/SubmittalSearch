@@ -77,8 +77,8 @@
 .shparts{margin:10px 0 0}
 .shparts dt{opacity:.85}
 .shlinks{display:flex;flex-wrap:wrap;gap:4px 14px;margin:10px 0 0;font-size:13px}
-.shcell .lnk{color:var(--cream);text-decoration:underline;text-underline-offset:2px}
-.shcell .lnk:hover{text-decoration-thickness:2px}
+.shcell .lnk,#details .lnk{color:var(--cream);text-decoration:underline;text-underline-offset:2px}
+.shcell .lnk:hover,#details .lnk:hover{text-decoration-thickness:2px}
 .shnote{margin:2px 0 0;font-size:13px;opacity:.9}
 .fxsub{font-size:13px;opacity:.9}
 .col>.fxwire{flex:1 1 240px;min-height:120px;padding-bottom:12px}

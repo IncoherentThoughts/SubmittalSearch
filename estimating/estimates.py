@@ -26,6 +26,7 @@ Rules kept here (tested in tests/test_estimates_api.py)
   labels         Base, R1, R2… (revisions in upload order), CO1, CO2… (change orders in upload order)
   progress       checked rows per block and per document; a Not priced block counts only once something in it is
                  checked (the viewer, ui/estimating/estimates/viewer.js, shows the same numbers)
+  for_job        a job's estimator and Base link for the Jobs panel, by library id or job number (E17)
 """
 import datetime, io, json, os, re, secrets, shutil, threading, time
 from email.parser import BytesParser
@@ -39,6 +40,7 @@ EXTS = ('.xlsx', '.xlsm')
 MAX_BYTES = 25 * 1024 * 1024          # one workbook; real estimates are a few MB at most
 TYPES = ('base', 'revision', 'change')
 NUMBER_RE = re.compile(r'(?<!\d)(\d{4}-\d{5})(?!\d)')
+JOB_KEY_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9-]{0,39}$')    # a library id or a job number (Store.for_job)
 
 
 class Refused(Exception):
@@ -414,6 +416,23 @@ class Store:
                             newest=max(s['uploaded'] or '' for s in items), docs=items, rows=rows, checked=checked))
         out.sort(key=lambda g: g['newest'], reverse=True)
         return out
+
+    def for_job(self, key):
+        """The Submittals Jobs panel's Estimator row (E17): a library job's estimator and the link to its estimate (the
+        Base, in the viewer's deep-link format), from the home list's entry for that job. key is the job's library id
+        (always unique, and present when the job has no number) or its job number (two library jobs can share one: then
+        it is refused as ambiguous). The key is only compared, never made into a path."""
+        if not isinstance(key, str) or not JOB_KEY_RE.match(key):
+            raise Refused(400, 'bad-job', 'A job is its library id or job number.')
+        hits = [g for g in self.home() if g['job'] and key in (g['job']['id'], g['job']['number'])]
+        if not hits:
+            raise Refused(404, 'not-found', 'No estimate for that job.')
+        if len(hits) > 1:
+            raise Refused(409, 'ambiguous', 'More than one job has that number; ask by its library id.')
+        g = hits[0]
+        base = next((d for d in g['docs'] if d['label'] == 'Base'), g['docs'][0])
+        return dict(job=g['job'], estimator=g['estimator'], estimate=base['id'], label=base['label'],
+                    href='/estimating/estimates/#' + base['id'], docs=len(g['docs']))
 
     def one(self, eid):
         st = self.state(eid)
