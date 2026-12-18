@@ -2,7 +2,7 @@
 import json, os, sys, tempfile, time, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import jobsapi  # noqa: E402
+from submittals import jobsapi  # noqa: E402
 
 JID = 'abc1234567'
 MANIFEST = {

@@ -5,7 +5,7 @@ import io, json, os, posixpath, re, sys, tempfile, unittest, zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, 'tests'))
-import copyapi  # noqa: E402
+from submittals import copyapi  # noqa: E402
 from engine import build_shapes, sheets, vsclip  # noqa: E402
 from fixtures import VSDX_SHAPES, make_vsdx  # noqa: E402
 

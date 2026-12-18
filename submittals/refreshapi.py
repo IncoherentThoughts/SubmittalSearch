@@ -1,6 +1,6 @@
 """Refresh button backend: runs pipeline/refresh.py as a child process and keeps its progress for the page.
 
-Routes (dispatched from server.py)
+Routes (dispatched from submittals/routes.py)
   GET  /api/refresh             {state: idle|running|done|error, dry_run, started, finished, step, plan, summary,
                                  log: [last lines], error}
   POST /api/refresh?dry_run=1   compare only (fast, writes nothing); without dry_run: refresh what changed.
@@ -10,7 +10,7 @@ The child gets SDB_CONFIG = the server's config file, so a scratch config refres
 """
 import json, os, subprocess, threading, time
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # the repo root: refresh.py runs from there
 SCRIPT = os.path.join(HERE, 'pipeline', 'refresh.py')
 LOG_LINES = 200
 

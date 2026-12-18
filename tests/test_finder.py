@@ -8,6 +8,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import server  # noqa: E402
+import submittals.routes  # noqa: E402
 
 UI = os.path.join(ROOT, 'ui')
 FINDER = os.path.join(UI, 'finder')
@@ -52,7 +53,7 @@ class Served(unittest.TestCase):
     def test_old_fx_page_redirects_to_the_tab(self):
         self.assertFalse(os.path.exists(os.path.join(UI, 'fx', 'index.html')))
         for p in ('/fx/', '/fx/index.html'):
-            self.assertIn(p, server.FX_PAGE)
+            self.assertIn(p, submittals.routes.FX_PAGE)
         sent = []
         h = server.Handler.__new__(server.Handler)
         h.path = '/fx/index.html'

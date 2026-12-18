@@ -77,6 +77,12 @@ input,select{font:inherit;color:inherit}
 /* hover shows the selected tab's chip */
 .tab:hover{color:var(--cream);background:var(--accent)}
 .tab[aria-current=page]{color:var(--cream);background:var(--accent);font-weight:600}
+/* section switch (DESIGN.md › Estimating › Sections): Submittals | Estimating, left of the tabs. Plain links, one page each;
+   the current section is the filled ink segment, as in the toolbar pills */
+.sect{display:inline-flex;align-items:center;flex:none;border:1px solid var(--line2);border-radius:999px;padding:2px;margin-right:12px}
+.sw{padding:4px 11px;border-radius:999px;color:var(--ink2);white-space:nowrap;text-decoration:none;font-size:13.5px}
+.sw:hover{color:var(--ink);background:var(--hover)}
+.sw[aria-current]{background:var(--ink);color:var(--panel);font-weight:600}
 .sbox{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
 .sbox input{width:100%;border:0;background:transparent;outline:0;padding:10px 4px;font-size:14px}
 .ico{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:4px;color:var(--ink2);flex:none}
@@ -127,7 +133,7 @@ input,select{font:inherit;color:inherit}
    Hover and press states ease their colours. Panel changes run as view transitions (Shell.morph): named cells slide and
    resize, everything else crossfades. Pages of the same site crossfade too, the header held still. Reduced motion keeps the
    fades and drops the movement. */
-.tab,.ico,.pill button,.sortsel,.jcard .meta,.jrow,.toc summary,.toc .sh,.fhd .fch,.cp,
+.tab,.sw,.ico,.pill button,.sortsel,.jcard .meta,.jrow,.toc summary,.toc .sh,.fhd .fch,.cp,
 .node,.finder .card .cbody,.finder .copy,.finder .prow,.finder .qk,.fx .ex,.fx a.cs,.ut-add,.utag .ut-x,
 .sr-it,.sr-sh,.sr-soo,.sr-sooh,.rf-b,.mate-bar button{
   transition:background-color var(--t-fast) ease-out,color var(--t-fast) ease-out,border-color var(--t-fast) ease-out,box-shadow var(--t-fast) ease-out,opacity var(--t-fast) ease-out}

@@ -23,7 +23,7 @@ class SelectUI(unittest.TestCase):
         self.assertIn('href="/jobs/select.css"', html)
 
     def test_posts_to_the_copy_route(self):
-        with open(os.path.join(ROOT, 'server.py'), encoding='utf-8') as f:
+        with open(os.path.join(ROOT, 'submittals', 'routes.py'), encoding='utf-8') as f:
             self.assertIn("'/api/copy-shapes'", f.read())
         self.assertIn('fetch("/api/copy-shapes", { method: "POST"', read('jobs', 'select.js'))
 

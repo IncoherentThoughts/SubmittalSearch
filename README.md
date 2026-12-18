@@ -57,7 +57,16 @@ This repo holds code only. Everything below lives in `data_dir` and is never com
 | `report.md`, `_render/` | Library build report; render logs |
 | `search/`, `mates/`, `synonyms/` | Search index, cable mates and synonym list, built by `engine/` |
 | `shapes/` | Per job: master names, every top-level shape's box, and the shapes Copy to Visio leaves out (`engine/build_shapes.py`) |
+| `estimating/` | The Estimating section's own data, made the first time the section is used |
 | `parts/attached.json` | Per part number: the stencil shapes it is most often attached to in past jobs (`engine/build_attached.py`). Parts tab: the "Often attached to" panel. Without it the panel is hidden. |
+
+## Sections
+Two sections, switched in the header strip (**Submittals | Estimating**, left of the tabs). `server.py` is a thin
+router: it serves what both share (shell, brand, fonts, parts catalog) and mounts each section's routes.
+- **Submittals** (`submittals/routes.py`, `ui/index.html`, `ui/finder/`, `ui/jobs/`): Jobs, Shapes, Parts, Field
+  examples. `/` opens it.
+- **Estimating** (`estimating/routes.py`, `ui/estimating/<tab>/`): pages at `/estimating/<tab>/`, API under
+  `/api/estimating/…`. One tab so far, Estimates (`/estimating/estimates/`), still empty.
 
 ## Refresh
 The Jobs tab's refresh button (top right) opens the Refresh panel: **Check for changes** compares the source
@@ -67,7 +76,7 @@ a terminal: `python -I pipeline/refresh.py --dry-run`, then without `--dry-run`.
 drawing's last-saved date shows beside it in the job's contents. Details: [pipeline/README.md](pipeline/README.md).
 
 ## Jobs tab
-`ui/jobs/` (served at `/jobs/`), data through `jobsapi.py`, read-only. Deep links: `#<job>` (TOC),
+`ui/jobs/` (served at `/jobs/`), data through `submittals/jobsapi.py`, read-only. Deep links: `#<job>` (TOC),
 `#<job>/<section>/<sheet>` (a sheet), plus `/fx/<shape type>/<n>` for a field example's boxes.
 Keys: `←` `→` sheet (across sections), `F` fullscreen, `0` fit, `+` `-` zoom, `T` sheets panel, `/` filter, `Esc` up.
 Jump to mate (`ui/jobs/mates.js`, data `/api/mates/<job>`): click a cable end, then the mate bar or `M`; `Alt+←` or
@@ -75,7 +84,7 @@ the bar's Back returns. Unresolved mates show "mate unknown" with the stored gri
 `ui/jobs/sheetview.js` is the pan / zoom sheet stage with an overlay for boxes, shared with search and mates.
 
 ## Copy to Visio
-`POST /api/copy-shapes {sheet, shapes: [ids]}` (`copyapi.py`) puts top-level shapes of one sheet on the Windows
+`POST /api/copy-shapes {sheet, shapes: [ids]}` (`submittals/copyapi.py`) puts top-level shapes of one sheet on the Windows
 clipboard in Visio's own format (`Visio 15.0 Shapes`, a small `.vsdx` package built by `engine/vsclip.py` from the
 drawing's local copy in `<sd_history>/_mirror`, no Visio). Ctrl+V in Visio pastes them as real shapes, at their
 source position. Cables, cable far ends, cable zones, lists (embedded Excel) and guides are never copied; the

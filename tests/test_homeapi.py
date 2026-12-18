@@ -2,7 +2,7 @@
 import json, os, sys, tempfile, time, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import homeapi  # noqa: E402
+from submittals import homeapi  # noqa: E402
 
 INDEX = [
     {'id': 'aaaa000001', 'name': 'Job A', 'number': '0001-00001', 'first_issued': '2024-03-02', 'sheets': 4, 'sections': 2},

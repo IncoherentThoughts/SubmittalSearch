@@ -6,7 +6,7 @@
  * Click a cable end (Cable / Cable Dup) → it is highlighted in the Mate colour and the mate bar shows
  * "→ mate: sheet X". Click that, or press M: the mate's sheet loads (or, same sheet, the view moves), zooms to the
  * mate and flashes it. Back (Alt+← or the bar's button) returns to the cable, at the same pan / zoom.
- * Data: /api/mates/<job id> (matesapi.py). A cable without a `mate` there is "mate unknown" + its stored grid hint;
+ * Data: /api/mates/<job id> (submittals/matesapi.py). A cable without a `mate` there is "mate unknown" + its stored grid hint;
  * nothing is guessed. Drawing goes to the overlay layers "mate" and "mateflash" only.
  */
 (function () {

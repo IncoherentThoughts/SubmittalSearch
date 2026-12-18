@@ -18,7 +18,7 @@ the source folders are never touched, and Visio is not used. Only the `Visio 15.
 import os, re, sys, threading, time
 
 from engine import vsclip
-import jobsapi
+from . import jobsapi
 
 KEY_RE = re.compile(r'^[0-9a-f]{10}$')
 SID_RE = re.compile(r'^\d{1,9}$')
