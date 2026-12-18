@@ -27,8 +27,8 @@
  *   #102 overrides and comments: val() reads every shown value (apply state.overrides there; the Changed colour);
  *        rowActs() for Override / Comment / Revert on the ROW cell; rowCells() for the Comments cell; marks() for a
  *        row's comment marker. state.json already has overrides and comments.
- *   #104 catalog links: device() renders every device name (link it to the part there); rowCells() for the part card
- *        or Pick part.
+ *   #104 catalog links (parts.js, EstParts): device() renders every device name and notes() every note, linked to the
+ *        catalog there; rowCells() adds the part card, Pick part or the picker.
  *   #105 revisions and change orders: marks() for R / CO chips on rows, blockPills() on block headers, tail() for
  *        equipment only in a revision or change order. Row ids are equipment + row name, so Base and its revisions can
  *        share one checklist by id.
@@ -76,12 +76,14 @@ window.Viewer = (() => {
 
   /* ---------------- hooks (see the file's head) ---------------- */
   const val = (d, r, k) => r[k];                   // #102: the override, when there is one
-  const device = name => `<span class="dv">${mark(name)}</span>`;   // #104: a catalog part links here
+  const device = name => EstParts.device(name, mark);               // #104: a catalog part links here
+  const notes = s => EstParts.notes(s, mark);                        // #104: part numbers inside notes link
   const marks = () => "";                           // #102 comment marker, #105 R / CO chips
   const blockPills = () => "";                      // #105 change-order pill on a Base block
   const tail = () => "";                            // #105 equipment only in a revision or change order
   const rowActs = () => "";                         // #102 Override (E) / Comment (C) / Revert (R)
-  const rowCells = () => "";                        // #104 part card / Pick part; #102 Comments
+  const rowCells = (d, r) => EstParts.cell(r.pt ? val(d, r, "device") : val(d, r, "name"), r, d.summary.id);   // #104 part card / Pick part; #102 Comments after it
+  EstParts.init({ paint: () => { if ($("main.est-view")) paintBody(); } });
 
   /* ---------------- small parts ---------------- */
   const pct = (c, n) => (n ? Math.round((100 * c) / n) : 0);
@@ -133,7 +135,7 @@ window.Viewer = (() => {
     return `<tr class="${cls}" data-r="${esc(r.id)}"><td class="cbc"><input type="checkbox" data-ck="${esc(r.id)}"${ck ? " checked" : ""} aria-label="Check ${esc(r.name)}"></td>
       <td class="nm">${pt ? `<span>${mark(val(d, r, "name"))}</span>` : ""}${marks(d, r)}</td>
       ${types(d).map(t => { const v = pt ? val(d, r, "io")[t] : 0; return `<td class="n">${+v || (typeof v === "string" && v.trim()) ? esc(v) : ""}</td>`; }).join("")}
-      <td class="n">${dev ? esc(dq ?? "") : ""}</td><td class="dvc">${dev ? device(dev) : ""}</td><td class="nt">${pt ? mark(val(d, r, "notes")) : ""}</td></tr>`;
+      <td class="n">${dev ? esc(dq ?? "") : ""}</td><td class="dvc">${dev ? device(dev) : ""}</td><td class="nt">${pt ? notes(val(d, r, "notes")) : ""}</td></tr>`;
   }
   function blockHTML(d, b, i, P) {
     const [c, n] = P.blocks[b.id], shut = S.shut.has(b.id);
@@ -208,7 +210,7 @@ window.Viewer = (() => {
       <dt>Block</dt><dd>${esc(r.b.name)}${r.b.not_priced ? " · Not priced" : ""}</dd>
       ${pt ? `<dt>I/O</dt><dd class="mono">${t.length ? t.map(k => `${k} ${esc(io[k])}`).join(", ") : "none"}</dd>
         <dt>Device</dt><dd>${dev ? `${esc(dq ?? "")} × ${device(dev)}` : `<span class="muted">none</span>`}</dd>
-        ${val(d, r, "notes") ? `<dt>Notes</dt><dd>${esc(val(d, r, "notes"))}</dd>` : ""}`
+        ${val(d, r, "notes") ? `<dt>Notes</dt><dd>${notes(val(d, r, "notes"))}</dd>` : ""}`
       : `<dt>Qty</dt><dd class="mono">${esc(dq ?? "")}${grey(r) ? " · not priced" : ""}</dd>${KIND[r.kind] ? `<dt>Kind</dt><dd>${KIND[r.kind]}</dd>` : ""}`}
       <dt>Sheet row</dt><dd class="mono sm">${esc(d.parsed.sheet || "")} · ${esc(r.row)}</dd>
       <dt>Checked</dt><dd>${checked(d, r.id) ? "Yes" : "No"}</dd>
@@ -239,6 +241,7 @@ window.Viewer = (() => {
     const st = $("#stg");
     if (st) st.addEventListener("scroll", track, { passive: true });
     if (S.go && doc(S.id)) { const g = S.go; S.go = null; if (g.row) showRow(g.row); else if (g.block) toBlock(g.block); }
+    EstParts.painted();
   }
   // the header bar's title (and the TOC's current block) follow the block in view
   function track() {
