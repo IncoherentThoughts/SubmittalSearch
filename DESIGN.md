@@ -177,6 +177,7 @@ layouts, A Fetch / B Column / C Banner, plus a palette tweak panel). Layout A wo
 | Bands | `#ad5130` | `#b85a36` | highlight cells |
 | Mate | `#3e778e` | `#3d6888` | mate bar, mate highlight on the sheet |
 | Selection | `#2f5f86` | `#4f80a8` | selected shapes, the selection bar (#66; the Steel blue pair, the darker one in dark mode so it shows on the sheet's paper) |
+| Changed | `#b273ac` | `#cf94c9` | overridden estimate values and their row's edge mark (E14, #102); text on it `#1c1714` |
 | Parts 1–5 | `#c47455` `#8b933e` `#0fa196` `#618dce` `#b273ac` | `#e19678` `#aab266` `#54bfb4` `#83adea` `#cf94c9` | search part chips and hit boxes |
 
   Text on the accent, card label, header, band and mate colours is cream `#f7efe3`; on part colours `#1c1714`.

@@ -116,3 +116,9 @@
 #estcard{view-transition-name:vt-estcard}
 #rowcard{view-transition-name:vt-rowcard}
 #efind{view-transition-name:vt-find}
+
+/* the ESTIMATE card's estimator field (E17): on the header colour, in cream like the card's text */
+#estcard .fld{background:color-mix(in srgb,var(--cream) 12%,transparent);border-color:color-mix(in srgb,var(--cream) 32%,transparent);color:var(--cream)}
+#estcard .fld::placeholder{color:color-mix(in srgb,var(--cream) 60%,transparent)}
+#estcard .fld:focus{border-color:var(--cream)}
+#estcard .link{color:var(--cream);text-decoration:underline;text-underline-offset:2px}

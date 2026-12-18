@@ -2,7 +2,7 @@
  * every key they bind. The cell, opening and closing, ? and Esc are the shell's Guide frame (ui/shell/guide.js); this is
  * the content only. Keys live in app.js, viewer.js and parts.js (and / in the shell); tests/test_guide.py fails if a bound key is
  * missing here, or if a key shown here is bound nowhere. */
-window.Guide = Shell.guide(({ k, key, sec }) => `
+window.Guide = Shell.guide(({ k, key, sw, sec }) => `
       <p class="gd-p">The list shows every job with estimates, newest first; the header box filters it as you type (job name, number, estimator). Click a job to open its Base estimate; the round button at the end of a row shows its documents' job, type and estimator instead. The <b>+</b> button adds workbooks.</p>
       <p class="gd-p">In an estimate the same box finds point names, devices and notes in every document of the job; the hits list at the top of the right column jumps to one.</p>
       ${sec("Estimate", `<p class="gd-p">Every block of the document scrolls in one column under its header; the bar's title follows the block in view. Tick a row when it is on the submittal; a block's box ticks all its rows. Progress counts the ticked rows of priced blocks: a <b>Not priced</b> block (all its devices at qty 0) counts only once something in it is ticked.</p>`)}
@@ -10,6 +10,8 @@ window.Guide = Shell.guide(({ k, key, sec }) => `
         ${key(`${k("↑")} ${k("↓")}`, "in the picker's box: move through the parts")}
         ${key(`${k("Enter")}`, "in the picker's box: pick the part")}
         ${key(`${k("Esc")}`, "in the picker's box: close the picker")}`)}
+      ${sec("Overrides and comments", `<p class="gd-p">Where the estimate is wrong, override it: any field of a row or its block, as many as needed. The workbook is never edited. <b>+</b> on a block header (or <b>+ point</b> / <b>+ device</b> on the row card) adds a row; <b>Remove</b> keeps a row in place, struck through. Comments take a source (document, page or sheet) and a date; the Estimate card lists them all.</p>
+        ${sw("var(--changed)", "Changed: an overridden value, with a mark at its row's edge; hover shows the estimate's value")}`)}
       ${sec("Keys", `
         ${key(`${k("/")}`, "go to the header box (filter the list, or find in the estimate)")}
         ${key(`${k("Enter")}`, "in the box: next hit (on the list: open the only match)")}
@@ -17,7 +19,12 @@ window.Guide = Shell.guide(({ k, key, sec }) => `
         ${key(`${k("↑")} ${k("↓")}`, "previous / next row")}
         ${key(`${k("Space")}`, "tick / untick the selected row")}
         ${key(`${k("H")}`, "hide / show ticked rows")}
+        ${key(`${k("E")}`, "override the selected row (the field last clicked; double-click a cell does the same)")}
+        ${key(`${k("C")}`, "comment on the selected row, or its block")}
+        ${key(`${k("R")}`, "revert every change to the selected row (asks first; deletes an added row)")}
+        ${key(`${k("Enter")}`, "in the override form: save")}
+        ${key(`${k("Ctrl+Enter")}`, "in a comment: save")}
         ${key(`${k("T")}`, "show / hide the contents panel (documents and their blocks)")}
-        ${key(`${k("Esc")}`, "in the box: clear it; else up: the row, then the estimate, then the selected job")}`)}
+        ${key(`${k("Esc")}`, "in the box: clear it; in a form or a confirm: cancel; else up: the row, then the estimate, then the selected job")}`)}
       ${sec("This guide", `${key(`${k("?")}`, "open / close")}${key(`${k("Esc")}`, "close")}`)}
 `);

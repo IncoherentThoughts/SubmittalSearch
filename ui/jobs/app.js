@@ -9,7 +9,8 @@
  * While a field example is open the header shows the Field examples tab, and going up (Esc, back) returns to it.
  * Shape panel (right column, sheet view): click a shape on the drawing for its stencil master name (click to copy) and a
  * link to its Shapes page (and its Field examples card when it has one); with nothing picked it shows the open example's type.
- * Data: /api/jobs (index), /api/jobs/<id> (manifest), /api/jobs/<id>/shapes (shape names), /api/jobs/fx, /jobs-data/<id>/… */
+ * Data: /api/jobs (index), /api/jobs/<id> (manifest), /api/jobs/<id>/shapes (shape names), /api/jobs/fx, /jobs-data/<id>/…,
+ *       /api/estimating/jobs/<id> (the details panel's Estimator row; Estimating's API, never its code) */
 (function () {
   "use strict";
   const { $, esc, store, svgI, ib, cp } = Shell;   // shared shell (#25): header, theme, logo, icons, click-to-copy
@@ -172,12 +173,22 @@
   }
   // a foldable section's header row: label, then a chevron (the whole row folds), then any extra buttons
   const foldHd = (k, lab, extra = "") => Shell.foldHd(k, lab, !FOLD[k], extra);
+  // the Estimator row under PM (#105, DESIGN.md › Estimating › Estimator): read-only, from the Estimating API only (the
+  // sections never import each other's code), linking to the job's estimate; no row when the job has none or the call fails.
+  // Asked by library id: unique, and present when a job has no number.
+  const EST = {};                        // job id -> {estimator, href} | null (no estimate), or a promise of it
+  function estRow(id) {
+    if (!(id in EST)) EST[id] = getJSON(`/api/estimating/jobs/${encodeURIComponent(id)}`).catch(() => null)
+      .then(e => { EST[id] = e; const r = S.id === id && $("#details .estrow"); if (r) r.innerHTML = estRow(id); });
+    const e = EST[id];
+    return e && !(e instanceof Promise) ? `<dt>Estimator</dt><dd><a class="lnk" href="${esc(e.href)}" title="Open the job's estimate">${e.estimator ? esc(e.estimator) : "Not set"}</a></dd>` : "";
+  }
   function detailsHTML(m, x) {
     const row = (k, v) => (v ? `<dt>${k}</dt><dd>${v}</dd>` : "");
     // job no. and PM, then the open sheet; the rest of the job's facts sit in a "More" fold, shut by default
     const more = !!FOLD.jobmore;
     return `<div class="cell hd pad${FOLD.job ? " folded" : ""}" id="details">${foldHd("job", "Job")}<h2 class="dname">${esc(m.name)}</h2><dl class="kv">
-      ${row("Job no.", cp(m.number))}${row("PM", esc(m.project_manager || ""))}
+      ${row("Job no.", cp(m.number))}${row("PM", esc(m.project_manager || ""))}<div class="estrow" style="display:contents">${estRow(S.id)}</div>
       ${x ? `<span class="sep"></span>${row("Drawing", x.sec.source ? cp(x.sec.source, x.sec.file) : esc(x.sec.file))}${row("Sheet", esc(x.name || x.label))}${row("Number", esc(x.number || ""))}${row("Saved", esc(x.sec.saved || ""))}` : ""}
       </dl>${x && !x.sec.source ? '<p class="muted" style="font-size:12px;margin:12px 0 0">Set <span class="mono">source_root</span> in the config to copy the drawing folder.</p>' : ""}
       <div class="jmore${more ? "" : " folded"}"><div class="fhd" data-act="fold" data-k="jobmore" role="button" tabindex="0" aria-expanded="${more}" title="${more ? "Hide" : "Show"} more job details"><span class="lab">More</span><span class="fch">${svgI("next")}</span></div>
@@ -490,7 +501,7 @@
 
   /* ---------------- boot ---------------- */
   (async () => {
-    Shell.init({ onTheme: render, onShow: async () => { await route(); Search.carry(); } });
+    Shell.init({ onTheme: render, onShow: async () => { for (const k in EST) delete EST[k]; await route(); Search.carry(); } });
     // the list came with the page (/api/jobs.js), so all jobs paints in its first frame (the crossfade from another tab)
     try { JOBS = window.JOBS_PRELOAD || await getJSON("/api/jobs"); } catch (e) { ERR = "Could not load the job list: " + (e.message || e); }
     JBY = Object.fromEntries(JOBS.map(j => [j.id, j]));

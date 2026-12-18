@@ -13,6 +13,9 @@ APIs (JSON; writes are same-origin only, as everywhere: server.py checks Host an
   POST   /api/estimating/estimates        multipart `file` + optional `job`, `type`, `of`, `estimator`: add one (201)
   GET    /api/estimating/estimates/<id>   {summary, state, parsed, progress}
   PUT    /api/estimating/estimates/<id>   JSON {job?, type?, of?, estimator?}
+  GET    /api/estimating/jobs/<job>       the Submittals Jobs panel's Estimator row (E17): <job> is a library id or a
+                                          job number -> {job, estimator, estimate, label, href} (href: the Base in the
+                                          viewer); 404 when the job has no estimate, 400 a bad <job>, 409 a shared number
   PUT    /api/estimating/estimates/<id>/checks  JSON {checks: {row id: true | false}}: check / uncheck rows (the
                                           viewer's checklist) -> {id, checks, progress}
   DELETE /api/estimating/estimates/<id>   move it to <data_dir>/estimating/trash/
@@ -21,6 +24,13 @@ APIs (JSON; writes are same-origin only, as everywhere: server.py checks Host an
   GET    /api/estimating/aliases          the name -> part map (<data_dir>/estimating/aliases.json)
   PUT    /api/estimating/aliases          JSON: pick a part for a name, use it as typed, or clear it
   (catalog links: estimating/catalog.py)
+  PUT    /api/estimating/estimates/<id>/overrides  JSON {target, set | revert | removed}: override, revert, remove
+  POST   /api/estimating/estimates/<id>/overrides  JSON {block, kind, set?}: add a row (201)
+  POST   /api/estimating/estimates/<id>/comments   JSON {target, text, source?, date?}: add a comment (201)
+  PUT    /api/estimating/estimates/<id>/comments/<cid>  JSON {text?, source?, date?}
+  DELETE /api/estimating/estimates/<id>/comments/<cid>
+                                          each -> {id, overrides, comments, checks, progress} (+ row / comment);
+                                          the bodies and rules: estimating/overrides.py (#102)
   /api/estimating/...                     anything else: 404
 Storage and rules: estimating/estimates.py. Errors are {ok: false, error: code, message} with a 4xx status.
 
@@ -30,7 +40,7 @@ this section's; file() returns a local path or None.
 import json, os
 
 from web import UI, inside
-from . import catalog, estimates
+from . import catalog, estimates, overrides
 
 HOME = '/estimating/estimates/'
 API = '/api/estimating/'
@@ -91,6 +101,30 @@ def _sub_id(path, sub):
     return None
 
 
+def _notes(h, cfg, method, path):
+    """Overrides and comments (#102): True when path is one of their routes (answered here)."""
+    eid, cid = _sub_id(path, 'overrides'), None
+    if eid is None:
+        eid = _sub_id(path, 'comments')
+        if eid is None and path.startswith(EST + '/') and '/comments/' in path:
+            head, cid = path.rsplit('/comments/', 1)
+            eid = _one_id(head) if cid and '/' not in cid else None
+        if eid is None or (cid is None) != (method == 'POST'):
+            return False
+        run = lambda p, st, b: overrides.handle_comments(p, st, method, cid, b)
+    elif method in ('PUT', 'POST'):
+        run = lambda p, st, b: overrides.handle_overrides(p, st, method, b)
+    else:
+        return False
+    try:
+        body = _json(h) if method != 'DELETE' else None
+        out = estimates_store(cfg).change(eid, lambda p, st: run(p, st, body))
+        h.send_json(out, 201 if method == 'POST' else 200)
+    except estimates.Refused as e:
+        _refused(h, e)
+    return True
+
+
 def _json(h):
     if not (h.headers.get('Content-Type') or '').startswith('application/json'):
         raise estimates.Refused(415, 'not-json', 'Send JSON.')
@@ -134,6 +168,8 @@ def get(h, cfg, path, query, head):
         eid = _one_id(path)
         if eid is not None:
             return h.send_json(s.one(eid)) or True
+        if path.startswith(API + 'jobs/'):
+            return h.send_json(s.for_job(path[len(API + 'jobs/'):])) or True
     except estimates.Refused as e:
         return _refused(h, e) or True
     return h.send_error(404) or True
@@ -143,6 +179,8 @@ def post(h, cfg, path, query):
     if not path.startswith(API):
         return False
     store(cfg)
+    if _notes(h, cfg, 'POST', path):
+        return True
     if path == PARTS + 'links':
         try:
             return h.send_json(links(cfg).links(*catalog.links_body(_json(h)))) or True
@@ -170,6 +208,8 @@ def put(h, cfg, path):
     if not path.startswith(API):
         return False
     store(cfg)
+    if _notes(h, cfg, 'PUT', path):
+        return True
     if path == ALIASES:
         try:
             return h.send_json(links(cfg).set_alias(_json(h))) or True
@@ -191,6 +231,8 @@ def delete(h, cfg, path):
     if not path.startswith(API):
         return False
     store(cfg)
+    if _notes(h, cfg, 'DELETE', path):
+        return True
     eid = _one_id(path)
     if eid is None:
         return h.send_error(404) or True

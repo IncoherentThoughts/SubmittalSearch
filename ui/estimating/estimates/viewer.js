@@ -22,13 +22,16 @@
  *   Viewer.q()  Viewer.placeholder      the header box's text and placeholder
  *   Viewer.input(v)  Viewer.qKey(e)     the header box: find as you type; Enter / Shift+Enter step, Esc clears
  *   Viewer.key(e)  Viewer.click(e)      keydown outside fields / clicks: true = handled
+ *   Viewer.change(e)  Viewer.fieldKey(e)  a field of the ESTIMATE card (the estimator, E17): change saves it through
+ *                                       PUT /api/estimating/estimates/<id>; keydown in it: Enter saves, Esc reverts
  *   Viewer.paintBody()                  redraw the <main> only (the Guide, a fold)
  * Hooks left for what comes next (each is the one place it plugs in):
- *   #102 overrides and comments: val() reads every shown value (apply state.overrides there; the Changed colour);
- *        rowActs() for Override / Comment / Revert on the ROW cell; rowCells() for the Comments cell; marks() for a
- *        row's comment marker. state.json already has overrides and comments.
+ *   #102 overrides and comments (overrides.js, the Overrides object): val() reads every shown value, ov() marks an
+ *        overridden one in the Changed colour; rowActs() estimate vs override, Override / Comment / Revert on the ROW
+ *        cell; rowCells() the Comments cell; marks() Added / Removed and a row's comment marker; blockMarks() a block's.
+ *        prep() adds the added rows and flags removed ones (left out of progress). E, C, R and Esc go to Overrides first.
  *   #104 catalog links (parts.js, EstParts): device() renders every device name and notes() every note, linked to the
- *        catalog there; rowCells() adds the part card, Pick part or the picker.
+ *        catalog there; rowCells() adds the part card, Pick part or the picker, before the Comments cell.
  *   #105 revisions and change orders: marks() for R / CO chips on rows, blockPills() on block headers, tail() for
  *        equipment only in a revision or change order. Row ids are equipment + row name, so Base and its revisions can
  *        share one checklist by id.
@@ -54,19 +57,20 @@ window.Viewer = (() => {
     d.state.checks = d.state.checks || {};
     d.rows = new Map();
     for (const b of d.parsed.blocks) {
-      b.rows = [...b.points.map(r => ({ ...r, pt: true })), ...b.devices.map(r => ({ ...r, pt: false }))];
-      b.rows.forEach(r => { r.b = b; d.rows.set(r.id, r); });
+      b.rows = [...b.points.map(r => ({ ...r, pt: true })), ...Overrides.added(d, b, "point"), ...b.devices.map(r => ({ ...r, pt: false })), ...Overrides.added(d, b, "device")];
+      b.rows.forEach(r => { r.b = b; r.removed = Overrides.removed(d, r.id); d.rows.set(r.id, r); });
     }
     return d;
   }
   const checked = (d, id) => !!d.state.checks[id];
+  const live = b => b.rows.filter(r => !r.removed);   // a row marked Removed (#102) stays shown, out of progress
   // the server's rule (estimating/estimates.py › progress): per block [checked, rows, counted], then the totals
   function progress(d) {
     const blocks = {}; let c = 0, n = 0;
     for (const b of d.parsed.blocks) {
-      const k = b.rows.filter(r => checked(d, r.id)).length, counted = !b.not_priced || k > 0;
-      blocks[b.id] = [k, b.rows.length, counted];
-      if (counted) { c += k; n += b.rows.length; }
+      const L = live(b), k = L.filter(r => checked(d, r.id)).length, counted = !b.not_priced || k > 0;
+      blocks[b.id] = [k, L.length, counted];
+      if (counted) { c += k; n += L.length; }
     }
     return { blocks, checked: c, rows: n };
   }
@@ -75,14 +79,15 @@ window.Viewer = (() => {
   const jobProg = () => (JOB ? JOB.docs : []).map(docProg).reduce((a, p) => ({ checked: a.checked + p.checked, rows: a.rows + p.rows }), { checked: 0, rows: 0 });
 
   /* ---------------- hooks (see the file's head) ---------------- */
-  const val = (d, r, k) => r[k];                   // #102: the override, when there is one
+  const val = (d, r, k) => Overrides.val(d, r, k);  // #102: the override, when there is one
+  const ov = (d, r, k, html) => Overrides.wrap(d, r, k, html);   // #102: an overridden value in the Changed colour
   const device = name => EstParts.device(name, mark);               // #104: a catalog part links here
   const notes = s => EstParts.notes(s, mark);                        // #104: part numbers inside notes link
-  const marks = () => "";                           // #102 comment marker, #105 R / CO chips
+  const marks = (d, r) => Overrides.marks(d, r);   // #102 Added / Removed, comment marker; #105 R / CO chips
   const blockPills = () => "";                      // #105 change-order pill on a Base block
   const tail = () => "";                            // #105 equipment only in a revision or change order
-  const rowActs = () => "";                         // #102 Override (E) / Comment (C) / Revert (R)
-  const rowCells = (d, r) => EstParts.cell(r.pt ? val(d, r, "device") : val(d, r, "name"), r, d.summary.id);   // #104 part card / Pick part; #102 Comments after it
+  const rowActs = (d, r) => Overrides.rowActs(d, r);   // #102 Override (E) / Comment (C) / Revert (R)
+  const rowCells = (d, r) => EstParts.cell(r.pt ? val(d, r, "device") : val(d, r, "name"), r, d.summary.id) + Overrides.comments(d, r);   // #104 part card / Pick part, then #102 Comments
   EstParts.init({ paint: () => { if ($("main.est-view")) paintBody(); } });
 
   /* ---------------- small parts ---------------- */
@@ -119,7 +124,7 @@ window.Viewer = (() => {
     for (const s of JOB ? JOB.docs : [{ id: S.id }]) {
       const d = doc(s.id); if (!d) continue;
       for (const b of d.parsed.blocks) for (const r of b.rows) {
-        const h = [r.pt ? r.name : "", r.pt ? r.device : r.name, r.pt ? r.notes : ""].join(" ").toLowerCase();
+        const h = [r.pt ? val(d, r, "name") : "", r.pt ? val(d, r, "device") : val(d, r, "name"), r.pt ? val(d, r, "notes") : ""].join(" ").toLowerCase();
         if (W.every(w => h.includes(w))) out.push({ id: s.id, label: label(s), b, r });
       }
     }
@@ -130,23 +135,23 @@ window.Viewer = (() => {
   const visible = (d, r) => !(S.hide && checked(d, r.id)) || r.id === S.sel;
   function rowHTML(d, r) {
     const ck = checked(d, r.id), pt = r.pt;
-    const cls = ["row", ck && "chk", r.id === S.sel && "sel", grey(r) && "grey"].filter(Boolean).join(" ");
+    const cls = ["row", ck && "chk", r.id === S.sel && "sel", grey(r) && "grey", Overrides.rowCls(d, r)].filter(Boolean).join(" ");
     const dev = pt ? val(d, r, "device") : val(d, r, "name"), dq = pt ? val(d, r, "device_qty") : val(d, r, "qty");
     return `<tr class="${cls}" data-r="${esc(r.id)}"><td class="cbc"><input type="checkbox" data-ck="${esc(r.id)}"${ck ? " checked" : ""} aria-label="Check ${esc(r.name)}"></td>
-      <td class="nm">${pt ? `<span>${mark(val(d, r, "name"))}</span>` : ""}${marks(d, r)}</td>
-      ${types(d).map(t => { const v = pt ? val(d, r, "io")[t] : 0; return `<td class="n">${+v || (typeof v === "string" && v.trim()) ? esc(v) : ""}</td>`; }).join("")}
-      <td class="n">${dev ? esc(dq ?? "") : ""}</td><td class="dvc">${dev ? device(dev) : ""}</td><td class="nt">${pt ? notes(val(d, r, "notes")) : ""}</td></tr>`;
+      <td class="nm">${pt ? `<span>${ov(d, r, "name", mark(val(d, r, "name")))}</span>` : ""}${marks(d, r)}</td>
+      ${types(d).map(t => { const v = pt ? val(d, r, "io")[t] : 0; return `<td class="n">${ov(d, r, "io." + t, +v || (typeof v === "string" && v.trim()) ? esc(v) : "")}</td>`; }).join("")}
+      <td class="n">${dev ? ov(d, r, pt ? "device_qty" : "qty", esc(dq ?? "")) : ""}</td><td class="dvc">${dev ? ov(d, r, pt ? "device" : "name", device(dev)) : ""}</td><td class="nt">${pt ? ov(d, r, "notes", notes(val(d, r, "notes"))) : ""}</td></tr>`;
   }
   function blockHTML(d, b, i, P) {
     const [c, n] = P.blocks[b.id], shut = S.shut.has(b.id);
     const all = `<input type="checkbox" class="all" data-all="${esc(b.id)}"${n && c === n ? " checked" : ""}${n ? "" : " disabled"} aria-label="Check all of ${esc(b.name)}" title="Check all of ${esc(b.name)}">`;
-    const head = `<div class="bh">${all}<button type="button" class="bt" data-act="bfold" data-b="${esc(b.id)}" aria-expanded="${!shut}" title="${shut ? "Expand" : "Collapse"} ${esc(b.name)}"><b>${esc(b.name)}</b><span class="u">${units(b.qty)}</span></button>
-      ${b.not_priced ? `<span class="epill np" title="Every device in this block is at qty 0: listed, not priced">Not priced</span>` : ""}${blockPills(d, b)}<span class="sp"></span>${bar(c, n)}</div>`;
+    const head = `<div class="bh">${all}<button type="button" class="bt" data-act="bfold" data-b="${esc(b.id)}" aria-expanded="${!shut}" title="${shut ? "Expand" : "Collapse"} ${esc(b.name)}"><b>${ov(d, b, "name", esc(val(d, b, "name")))}</b><span class="u">${ov(d, b, "qty", units(val(d, b, "qty")))}</span></button>
+      ${b.not_priced ? `<span class="epill np" title="Every device in this block is at qty 0: listed, not priced">Not priced</span>` : ""}${blockPills(d, b)}${Overrides.blockMarks(d, b)}<span class="sp"></span>${bar(c, n)}</div>`;
     if (shut) return `<section class="eblk${b.not_priced ? " np" : ""}" id="eb${i}" data-b="${esc(b.id)}">${head}</section>`;
     const T = types(d), pts = b.rows.filter(r => r.pt && visible(d, r)), devs = b.rows.filter(r => !r.pt && visible(d, r));
     const cols = T.length + 5;
     return `<section class="eblk${b.not_priced ? " np" : ""}" id="eb${i}" data-b="${esc(b.id)}">${head}
-      <table class="et"><thead><tr><th class="cbc"></th><th>Point</th>${T.map(t => `<th class="n">${t}<b class="ct${+b.io[t] ? "" : " z"}">${esc(b.io[t] ?? 0)}</b></th>`).join("")}<th class="n">Qty</th><th>Device</th><th>Notes</th></tr></thead>
+      <table class="et"><thead><tr><th class="cbc"></th><th>Point</th>${T.map(t => { const v = val(d, b, "io")[t]; return `<th class="n">${t}<b class="ct${+v ? "" : " z"}">${esc(v ?? 0)}</b></th>`; }).join("")}<th class="n">Qty</th><th>Device</th><th>Notes</th></tr></thead>
       <tbody>${pts.map(r => rowHTML(d, r)).join("")}
       ${devs.length ? `<tr class="sub"><td></td><td colspan="${cols - 1}"><span class="lab">Block devices</span></td></tr>${devs.map(r => rowHTML(d, r)).join("")}` : ""}
       ${!pts.length && !devs.length ? `<tr class="sub"><td></td><td colspan="${cols - 1}" class="muted">${b.rows.length ? "All checked" : "No rows"}</td></tr>` : ""}</tbody></table></section>`;
@@ -157,7 +162,7 @@ window.Viewer = (() => {
     return d.parsed.blocks.map((b, i) => blockHTML(d, b, i, P)).join("") + tail(d);
   }
   function curBlock(d) { return d.parsed.blocks.find(b => b.id === S.cur) || d.parsed.blocks[0]; }
-  const titleHTML = (d, b) => (b ? `<b class="ell" id="ttl">${esc(b.name)} <span class="muted">${units(b.qty)}</span></b><span class="ios" id="ttlio">${ios(d, b.io)}</span>` : `<b>No blocks</b>`);
+  const titleHTML = (d, b) => (b ? `<b class="ell" id="ttl">${esc(val(d, b, "name"))} <span class="muted">${units(val(d, b, "qty"))}</span></b><span class="ios" id="ttlio">${ios(d, val(d, b, "io"))}</span>` : `<b>No blocks</b>`);
   function barHTML(d) {
     const docs = JOB ? JOB.docs : [];
     return `<div class="ch">${ib("back", "home", "Estimates (Esc)")}${ib("prev", "bprev", "Previous block")}${ib("next", "bnext", "Next block")}
@@ -174,7 +179,7 @@ window.Viewer = (() => {
       <div class="toc">${docs.map(s => {
         const d = doc(s.id), p = docProg(s), P = d && progress(d);
         return `<details${s.id === S.id ? " open" : ""}><summary><span class="ell">${esc(label(s))}</span><span class="c" title="${p.checked} of ${p.rows} rows checked">${p.checked}/${p.rows}</span></summary>
-          ${d ? d.parsed.blocks.map(b => `<button class="sh${s.id === S.id && b.id === S.cur ? " on" : ""}${b.not_priced ? " np" : ""}" type="button" data-go="${s.id}" data-b="${esc(b.id)}"><span class="ell">${esc(b.name)}</span><span class="n">${P.blocks[b.id][0]}/${P.blocks[b.id][1]}</span></button>`).join("") : `<p class="muted sm tocload">Loading…</p>`}</details>`;
+          ${d ? d.parsed.blocks.map(b => `<button class="sh${s.id === S.id && b.id === S.cur ? " on" : ""}${b.not_priced ? " np" : ""}" type="button" data-go="${s.id}" data-b="${esc(b.id)}"><span class="ell">${esc(val(d, b, "name"))}</span><span class="n">${P.blocks[b.id][0]}/${P.blocks[b.id][1]}</span></button>`).join("") : `<p class="muted sm tocload">Loading…</p>`}</details>`;
       }).join("")}</div></nav>`;
   }
 
@@ -192,27 +197,27 @@ window.Viewer = (() => {
     const name = s.job ? s.job.name : s.project || s.file;
     return `<div class="cell hd pad${folded("est")}" id="estcard">${Shell.foldHd("est", "Estimate", !FOLD.est)}<h2 class="dname">${esc(name)}</h2><dl class="kv">
       ${s.job ? `<dt>Job no.</dt><dd>${s.job.number ? cp(s.job.number) : `<span class="muted">none</span>`}</dd>` : `<dt>Job</dt><dd>No job yet</dd>`}
-      <dt>Estimator</dt><dd>${s.estimator ? esc(s.estimator) : `<span class="muted">not set</span>`}</dd>
+      <dt>Estimator</dt><dd><input class="fld" data-ef="estimator" value="${esc(s.estimator)}" placeholder="${s.author ? esc(s.author) + "?" : "Not set"}" aria-label="Estimator">${!s.estimator && s.author ? `<button type="button" class="link" data-act="use-author">Use ${esc(s.author)}?</button>` : ""}</dd>
       <dt>File</dt><dd class="mono sm">${esc(s.file)}</dd>
       <dt>Type</dt><dd>${esc(label(s))} · ${esc(typeText(s))}</dd>
       <dt>Template</dt><dd>${s.template === "old" ? "old (.xlsm)" : "2026"}</dd>
       <span class="sep"></span>
       <dt>${many ? esc(label(s)) : "Progress"}</dt><dd>${bar(P.checked, P.rows)}</dd>
       ${many ? `<dt>Job</dt><dd>${bar(jp.checked, jp.rows)}</dd>` : ""}
-      </dl>${S.err ? `<p class="emsg" role="alert">${esc(S.err)}</p>` : ""}</div>`;
+      </dl>${Overrides.allComments(d)}${S.err ? `<p class="emsg" role="alert">${esc(S.err)}</p>` : ""}</div>`;
   }
   function rowHTMLCard(d) {
     const r = S.sel && d.rows.get(S.sel);
     if (!r) return `<div class="cell band pad${folded("row")}" id="rowcard">${Shell.foldHd("row", "Row", !FOLD.row)}<dl class="kv"></dl><p class="hint">Select a point or device. ${kb("↑")} ${kb("↓")} move, ${kb("Space")} ticks it.</p></div>`;
     const pt = r.pt, io = pt ? val(d, r, "io") : {}, t = types(d).filter(k => +io[k] || (typeof io[k] === "string" && io[k].trim()));
     const dev = pt ? val(d, r, "device") : val(d, r, "name"), dq = pt ? val(d, r, "device_qty") : val(d, r, "qty");
-    return `<div class="cell band pad${folded("row")}" id="rowcard">${Shell.foldHd("row", pt ? "Point" : "Device", !FOLD.row)}<h2 class="dname">${esc(pt ? val(d, r, "name") : dev)}</h2><dl class="kv">
-      <dt>Block</dt><dd>${esc(r.b.name)}${r.b.not_priced ? " · Not priced" : ""}</dd>
-      ${pt ? `<dt>I/O</dt><dd class="mono">${t.length ? t.map(k => `${k} ${esc(io[k])}`).join(", ") : "none"}</dd>
-        <dt>Device</dt><dd>${dev ? `${esc(dq ?? "")} × ${device(dev)}` : `<span class="muted">none</span>`}</dd>
-        ${val(d, r, "notes") ? `<dt>Notes</dt><dd>${notes(val(d, r, "notes"))}</dd>` : ""}`
-      : `<dt>Qty</dt><dd class="mono">${esc(dq ?? "")}${grey(r) ? " · not priced" : ""}</dd>${KIND[r.kind] ? `<dt>Kind</dt><dd>${KIND[r.kind]}</dd>` : ""}`}
-      <dt>Sheet row</dt><dd class="mono sm">${esc(d.parsed.sheet || "")} · ${esc(r.row)}</dd>
+    return `<div class="cell band pad${folded("row")}" id="rowcard">${Shell.foldHd("row", pt ? "Point" : "Device", !FOLD.row)}<h2 class="dname">${pt ? ov(d, r, "name", esc(val(d, r, "name"))) : ov(d, r, "name", esc(dev))}</h2><dl class="kv">
+      <dt>Block</dt><dd>${ov(d, r.b, "name", esc(val(d, r.b, "name")))}${r.b.not_priced ? " · Not priced" : ""}</dd>
+      ${pt ? `<dt>I/O</dt><dd class="mono">${t.length ? t.map(k => ov(d, r, "io." + k, `${k} ${esc(io[k])}`)).join(", ") : "none"}</dd>
+        <dt>Device</dt><dd>${dev ? `${ov(d, r, "device_qty", esc(dq ?? ""))} × ${ov(d, r, "device", device(dev))}` : `<span class="muted">none</span>`}</dd>
+        ${val(d, r, "notes") ? `<dt>Notes</dt><dd>${ov(d, r, "notes", notes(val(d, r, "notes")))}</dd>` : ""}`
+      : `<dt>Qty</dt><dd class="mono">${ov(d, r, "qty", esc(dq ?? ""))}${grey(r) ? " · not priced" : ""}</dd>${KIND[r.kind] ? `<dt>Kind</dt><dd>${KIND[r.kind]}</dd>` : ""}`}
+      <dt>Sheet row</dt><dd class="mono sm">${r.added ? "added, not in the workbook" : `${esc(d.parsed.sheet || "")} · ${esc(r.row)}`}</dd>
       <dt>Checked</dt><dd>${checked(d, r.id) ? "Yes" : "No"}</dd>
       </dl>${rowActs(d, r)}</div>${rowCells(d, r)}`;
   }
@@ -242,6 +247,7 @@ window.Viewer = (() => {
     if (st) st.addEventListener("scroll", track, { passive: true });
     if (S.go && doc(S.id)) { const g = S.go; S.go = null; if (g.row) showRow(g.row); else if (g.block) toBlock(g.block); }
     EstParts.painted();
+    Overrides.painted();
   }
   // the header bar's title (and the TOC's current block) follow the block in view
   function track() {
@@ -300,11 +306,24 @@ window.Viewer = (() => {
       if (S.id === eid) paintBody();
     });
   }
-  function toggleRow(id) { const d = doc(S.id); if (d && d.rows.has(id)) setChecks([id], !checked(d, id)); }
+  // the estimator (E17): set here or on the home list's info card, through the same PUT; the Jobs panel's Estimator row
+  // reads it from /api/estimating/jobs/<job>
+  async function setEstimator(v) {
+    const d = doc(S.id); if (!d || v.trim() === d.summary.estimator) return;
+    try {
+      const res = await fetch(`${API}/${d.summary.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ estimator: v }) });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(out.message || `Error ${res.status}`);
+      d.summary.estimator = out.estimator; S.err = "";
+      const j = JOB && JOB.docs.find(x => x.id === out.id); if (j) j.estimator = out.estimator;
+    } catch (e) { S.err = `Not saved: ${e.message || e}`; }
+    if (doc(S.id) === d) paintBody();
+  }
+  function toggleRow(id) { const d = doc(S.id); if (d && d.rows.has(id) && !d.rows.get(id).removed) setChecks([id], !checked(d, id)); }
   function toggleBlock(bid) {
-    const d = doc(S.id), b = d && d.parsed.blocks.find(x => x.id === bid); if (!b || !b.rows.length) return;
-    const all = b.rows.every(r => checked(d, r.id));
-    setChecks(b.rows.filter(r => checked(d, r.id) === all).map(r => r.id), !all);
+    const d = doc(S.id), b = d && d.parsed.blocks.find(x => x.id === bid), L = b ? live(b) : []; if (!L.length) return;
+    const all = L.every(r => checked(d, r.id));
+    setChecks(L.filter(r => checked(d, r.id) === all).map(r => r.id), !all);
   }
   function step(dir) {
     const ids = $$("tr[data-r]").map(t => t.dataset.r); if (!ids.length) return;
@@ -374,10 +393,11 @@ window.Viewer = (() => {
     const want = JOB.docs.filter(s => !D[s.id]);
     Promise.all(want.map(s => load(s.id).catch(() => null))).then(() => { if ($("main.est-view")) paintBody(); });
   }
-  function close() { for (const k of Object.keys(D)) delete D[k]; JOB = null; S.id = null; S.sel = null; S.q = ""; S.hit = -1; }
+  function close() { for (const k of Object.keys(D)) delete D[k]; JOB = null; S.id = null; S.sel = null; S.q = ""; S.hit = -1; Overrides.reset(); }
 
   /* ---------------- events (app.js routes them here while the viewer is open) ---------------- */
   function click(e) {
+    if (Overrides.click(e)) return true;
     const t = e.target.closest("[data-ck],[data-all],[data-act],[data-doc],[data-go],[data-hit],tr[data-r]"); if (!t) return false;
     const d = t.dataset;
     if (d.ck != null) { S.sel = d.ck; setHash(); toggleRow(d.ck); return true; }
@@ -400,6 +420,7 @@ window.Viewer = (() => {
       case "fold": fold(t); return true;
       case "hprev": stepHit(-1); return true;
       case "hnext": stepHit(1); return true;
+      case "use-author": { const x = doc(S.id); if (x) setEstimator(x.summary.author); return true; }
     }
     if (t.matches("tr[data-r]")) { if (!e.target.closest("[data-copy],a,button")) select(d.r); return true; }
     return false;
@@ -415,6 +436,10 @@ window.Viewer = (() => {
       else if (S.sel) toggleRow(S.sel);
       return true;
     }
+    if (Overrides.key(e)) return true;
+    if (e.key === "e" || e.key === "E") { e.preventDefault(); return Overrides.edit() || true; }
+    if (e.key === "c" || e.key === "C") { e.preventDefault(); return Overrides.comment() || true; }
+    if (e.key === "r" || e.key === "R") { e.preventDefault(); return Overrides.askRevert() || true; }
     if (e.key === "t" || e.key === "T") { toggleToc(); return true; }
     if (e.key === "h" || e.key === "H") { toggleHide(); return true; }
     if (e.key === "Escape") {
@@ -429,6 +454,14 @@ window.Viewer = (() => {
     S.q = v; S.hit = -1;
     clearTimeout(qT); qT = setTimeout(paintBody, 60);
   }
+  // a field of the ESTIMATE card saves on change (Enter or leaving it); Esc puts the saved value back
+  function change(e) { if (e.target.dataset.ef === "estimator") { setEstimator(e.target.value); return true; } return false; }
+  function fieldKey(e) {
+    if (!(e.target.dataset && e.target.dataset.ef)) return false;
+    if (e.key === "Enter") { e.preventDefault(); e.target.blur(); return true; }
+    if (e.key === "Escape") { const d = doc(S.id); if (d) e.target.value = d.summary.estimator; e.target.blur(); return true; }
+    return false;
+  }
   function qKey(e) {
     if (e.key === "Enter") { e.preventDefault(); clearTimeout(qT); if (S.hit < 0) paintBody(); stepHit(e.shiftKey ? -1 : 1); return true; }
     if (e.key === "Escape") { e.preventDefault(); if (e.target.value) { e.target.value = ""; input(""); } else e.target.blur(); return true; }
@@ -436,8 +469,12 @@ window.Viewer = (() => {
   }
   const tools = () => ib("toc", "toc", "Contents (T)", `aria-pressed="${S.toc}"`);
 
+  Overrides.init({
+    doc, id: () => S.id, sel: () => S.sel, prep, paint: paintBody, select, toBlock,
+    folded: k => !!FOLD[k], unfold: k => { if (FOLD[k]) { FOLD[k] = false; Shell.store("se-fold", FOLD); } },
+  });
   return {
-    init(ctx) { A = ctx; }, open, close, body, tools, painted, paintBody, click, key, input, qKey,
+    init(ctx) { A = ctx; }, open, close, body, tools, painted, paintBody, click, key, input, qKey, change, fieldKey,
     q: () => S.q, placeholder: "Find points, devices, notes",
   };
 })();

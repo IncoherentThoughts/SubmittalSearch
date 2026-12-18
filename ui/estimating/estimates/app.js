@@ -300,6 +300,7 @@
   // fields: a stored estimate's fields save on change; a drop row's job re-defaults its type
   document.addEventListener("change", e => {
     const el = e.target;
+    if (S.view === "est") return void Viewer.change(e);
     if (el.matches(".ecard [data-f]")) return saveField(el);
     const row = el.closest(".arow[data-row]"); if (!row) return;
     const r = S.rows.find(x => x.k === +row.dataset.row); if (!r) return;
@@ -313,6 +314,7 @@
   document.addEventListener("keydown", e => {
     if (e.target.matches && e.target.matches("[data-act=fold]") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.target.click(); return; }
     if (e.key === "Enter" && e.target.matches(".ecard input[data-f]")) { e.preventDefault(); saveField(e.target); return; }
+    if (S.view === "est" && Viewer.fieldKey(e)) return;
     if (e.target.id === "q") {
       if (S.view === "est") { Viewer.qKey(e); return; }
       if (e.key === "Enter") { const L = visible(); if (L.length === 1) { e.preventDefault(); go("#" + openId(L[0])); } return; }
