@@ -22,6 +22,12 @@ APIs (JSON; writes are same-origin only, as everywhere: server.py checks Host an
   PUT    /api/estimating/estimates/<id>/checks  JSON {checks: {row id: true | false}}: check / uncheck rows (the
                                           viewer's checklist; a revision's go to its chain's) -> {id, checks, recheck,
                                           progress}
+  PUT    /api/estimating/estimates/<id>/progress  JSON {done: true | false}: the home list's Mark completed / Reset
+                                          for the whole job of <id> (every document; <id> alone when it has no job):
+                                          every row checked (100%) or none (0%) -> {ok, docs: [{id, checked, rows}]}
+  POST   /api/estimating/estimates/<id>/open  open the estimate's workbook in the OS default app (Excel): a read-only
+                                          copy of the uploaded file (Store.open_copy); nothing from the client names a
+                                          path -> {ok, file}; 404 no-file when the workbook is missing
   DELETE /api/estimating/estimates/<id>   move it to <data_dir>/estimating/trash/
   GET    /api/estimating/parts/search?q=  the part picker (#104): catalog search, standard parts first
   POST   /api/estimating/parts/links      JSON {names, notes}: which device names and note part numbers link to a part
@@ -29,7 +35,8 @@ APIs (JSON; writes are same-origin only, as everywhere: server.py checks Host an
   PUT    /api/estimating/aliases          JSON: pick a part for a name, use it as typed, or clear it
   (catalog links: estimating/catalog.py)
   PUT    /api/estimating/estimates/<id>/overrides  JSON {target, set | revert | removed}: override, revert, remove
-  POST   /api/estimating/estimates/<id>/overrides  JSON {block, kind, set?}: add a row (201)
+  POST   /api/estimating/estimates/<id>/overrides  JSON {block, kind?, set?, after? | before?}: add a row (201),
+                                          at the end of its list or right after / before a row (Insert row above / below)
   POST   /api/estimating/estimates/<id>/comments   JSON {target, text, source?, date?}: add a comment (201)
   PUT    /api/estimating/estimates/<id>/comments/<cid>  JSON {text?, source?, date?}
   DELETE /api/estimating/estimates/<id>/comments/<cid>
@@ -52,6 +59,7 @@ EST = API + 'estimates'
 STORES = {}           # data_dir -> estimates.Store
 LINKS = {}            # data_dir -> catalog.Links
 PARTS, ALIASES = API + 'parts/', API + 'aliases'
+OPEN = getattr(os, 'startfile', None)    # how a file is opened in its default app; tests replace it
 
 
 def mount(cfg, config_path):
@@ -190,6 +198,19 @@ def post(h, cfg, path, query):
             return h.send_json(links(cfg).links(*catalog.links_body(_json(h)))) or True
         except estimates.Refused as e:
             return _refused(h, e) or True
+    eid = _sub_id(path, 'open')
+    if eid is not None:
+        try:
+            f = estimates_store(cfg).open_copy(eid)
+            if OPEN is None:
+                raise estimates.Refused(501, 'no-open', 'Opening files is only supported on Windows.')
+            try:
+                OPEN(f)
+            except OSError:
+                raise estimates.Refused(500, 'open-failed', 'Windows could not open the workbook.') from None
+            return h.send_json({'ok': True, 'file': os.path.basename(f)}) or True
+        except estimates.Refused as e:
+            return _refused(h, e) or True
     if path not in (EST, EST + '/preview'):
         return h.send_error(404) or True
     s = estimates_store(cfg)
@@ -219,13 +240,15 @@ def put(h, cfg, path):
             return h.send_json(links(cfg).set_alias(_json(h))) or True
         except estimates.Refused as e:
             return _refused(h, e) or True
-    eid, checks = _one_id(path), _sub_id(path, 'checks')
-    if eid is None and checks is None:
+    eid, checks, done = _one_id(path), _sub_id(path, 'checks'), _sub_id(path, 'progress')
+    if eid is None and checks is None and done is None:
         return h.send_error(404) or True
     try:
         body = _json(h)
         if checks is not None:
             return h.send_json(estimates_store(cfg).check(checks, body)) or True
+        if done is not None:
+            return h.send_json(estimates_store(cfg).complete(done, body)) or True
         return h.send_json(estimates_store(cfg).update(eid, body)) or True
     except estimates.Refused as e:
         return _refused(h, e) or True

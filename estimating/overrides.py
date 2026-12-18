@@ -5,22 +5,25 @@ edited. Standard library only. The store (estimating/estimates.py) reads and wri
 
 state.json
   overrides  {fields:  {target id: {field: value}},  a block's or a row's overridden fields (estimate rows only)
-              added:   [{id, block, kind: 'point' | 'device', at, <field>: value…}],  rows the estimate doesn't have
+              added:   [{id, block, kind: 'point' | 'device', at, after?, <field>: value…}],  rows the estimate doesn't
+                       have; after: the id of the row of the same list (points or the device list) it follows, '' for
+                       the top of that list; without it (or when that row is gone) it comes at the end
               removed: {row id: at}}                rows kept in place, struck through, marked Removed
   comments   [{id, target, text, source, date, at}]  any number per block or row; date YYYY-MM-DD (today unless given)
 A target is a block id or a row id (estimate rows and added rows). Ids of added rows are `<block id>::added::<8 hex>`.
 
 Fields (FIELDS): a block has name and qty; a point has name, io.<type> (one per I/O type of the template), notes,
-device and device_qty; a device-list row has name and qty. Text fields are strings (name never empty); number fields
-are numbers >= 0 or null (blank).
+device and device_qty; a device-list row has name and qty. Text fields are strings (name never empty, except on an
+added row: it starts blank, to be filled in); number fields are numbers >= 0 or null (blank).
 
 Ops (each changes the dicts it is given, or raises Bad; the store saves the result):
   set_fields   override fields; a value equal to the estimate's drops that override (so the row reads clean again)
   revert       drop overrides (some fields, or all of them and the Removed mark); reverting an added row deletes it
-  add_row      append a row to a block, marked Added
+  add_row      add a blank row to a block, marked Added: at the end of its list, or right after / before a row
+               (the viewer's Insert row above / below, 2026-12-18)
   remove_row   mark a row Removed (an added row is deleted instead); restore_row takes the mark off
   add_comment, edit_comment, delete_comment
-  apply        the parsed workbook as overridden: values replaced, added rows appended (added: True), removed rows
+  apply        the parsed workbook as overridden: values replaced, added rows in place (added: True), removed rows
                flagged (removed: True), block I/O totals recounted. Progress counts what apply gives, less removed rows.
 """
 import copy, datetime, math, re, secrets
@@ -124,8 +127,8 @@ def same(a, b):
     return str(a).strip() == str(b).strip()
 
 
-def _clean(kind_of, field, v):
-    """A value from the page for one field -> the value stored, or Bad."""
+def _clean(kind_of, field, v, blank_name=False):
+    """A value from the page for one field -> the value stored, or Bad. blank_name: an added row's name may be blank."""
     if kind_of == 'num':
         if v is None or (isinstance(v, str) and not v.strip()):
             return None
@@ -140,7 +143,7 @@ def _clean(kind_of, field, v):
     v = re.sub(r'[\x00-\x08\x0b-\x1f]', '', v).strip()
     if len(v) > TEXT_MAX:
         raise Bad('bad-value', '%s is too long.' % field)
-    if field == 'name' and not v:
+    if field == 'name' and not v and not blank_name:
         raise Bad('bad-value', 'A name cannot be blank.')
     return v if v or field != 'device' else None
 
@@ -168,8 +171,9 @@ def set_fields(parsed, ov, target, values):
     bad = [f for f in values if f not in allowed]
     if bad:
         raise Bad('bad-field', 'A %s has no field %s.' % (kind, str(bad[0])[:40]))
-    clean = {f: _clean(allowed[f], f, v) for f, v in values.items()}
-    if _is_added(ov, target):                      # an added row holds its own values: no estimate to differ from
+    added = _is_added(ov, target)
+    clean = {f: _clean(allowed[f], f, v, added) for f, v in values.items()}
+    if added:                      # an added row holds its own values: no estimate to differ from
         obj.update(clean)
         return
     mine = ov['fields'].setdefault(target, {})
@@ -206,19 +210,69 @@ def revert(parsed, ov, target, which=None, comments=None, checks=None):
 
 
 def _delete_added(ov, target, comments, checks):
+    gone = next(a for a in ov['added'] if a['id'] == target)
     ov['added'] = [a for a in ov['added'] if a['id'] != target]
+    for a in ov['added']:                          # rows placed after it now follow what it followed
+        if a.get('after') == target:
+            if 'after' in gone:
+                a['after'] = gone['after']
+            else:
+                a.pop('after', None)
     if comments is not None:
         comments[:] = [c for c in comments if c.get('target') != target]
     if checks is not None:
         checks.pop(target, None)
 
 
-def add_row(parsed, ov, block, kind, values=None):
-    """Append a row to a block, marked Added -> its id. values: its fields (a name is needed)."""
+def place(rows, extra):
+    """rows (the estimate's, in order) with the added rows extra [(row, after)] put in place: after a row id, '' at the
+    top, None (or a row not there) at the end. Rows are placed in the order they were added."""
+    out, pending = list(rows), list(extra)
+    while pending:
+        left = []
+        for r, after in pending:
+            if after is None:
+                out.append(r)
+            elif after == '':
+                out.insert(0, r)
+            else:
+                i = next((k for k, x in enumerate(out) if x['id'] == after), None)
+                if i is None:
+                    left.append((r, after))
+                else:
+                    out.insert(i + 1, r)
+        if len(left) == len(pending):               # anchors that are gone: at the end
+            out.extend(r for r, _ in left)
+            break
+        pending = left
+    return out
+
+
+def _list(parsed, ov, b, kind):
+    """The ids of one list of a block (its points, or its device list) as shown: added rows in place."""
+    own = [dict(id=r['id']) for r in b.get('points' if kind == 'point' else 'devices', [])]
+    extra = [(dict(id=a['id']), a.get('after')) for a in ov['added'] if a.get('block') == b['id'] and a.get('kind') == kind]
+    return [r['id'] for r in place(own, extra)]
+
+
+def add_row(parsed, ov, block, kind=None, values=None, after=None, before=None):
+    """Add a row to a block, marked Added -> its id. values: its fields (the name may stay blank, to fill in). after /
+    before: a row of the block it goes right after / before (its kind, when kind is not given, is that row's); neither:
+    the end of its list."""
     ov = norm(ov)
     k, b, _ = _target(parsed, ov, block)
     if k != 'block':
         raise Bad('unknown-target', 'Rows are added to a block.')
+    anchor = after if after is not None else before
+    if after is not None and before is not None:
+        raise Bad('bad-request', 'Send after or before, not both.')
+    if anchor is not None:
+        t = targets(parsed, ov).get(anchor) if isinstance(anchor, str) else None
+        if t is None or t[0] == 'block' or t[2]['id'] != b['id']:
+            raise Bad('unknown-target', 'Insert next to a row of the same block.')
+        kind = kind or t[0]
+        if t[0] != kind:
+            raise Bad('bad-request', 'A %s row goes next to another %s row.' % (kind, kind))
     if kind not in KINDS:
         raise Bad('bad-request', 'Kind is point or device.')
     allowed = fields(kind, (parsed or {}).get('io_types') or [])
@@ -231,11 +285,16 @@ def add_row(parsed, ov, block, kind, values=None):
         if rid not in known:
             break
     row = dict(id=rid, block=b['id'], kind=kind, at=_now())
+    if after is not None:
+        row['after'] = after
+    elif before is not None:
+        L = _list(parsed, ov, b, kind)
+        i = L.index(before)
+        row['after'] = L[i - 1] if i else ''
     for f, how in allowed.items():
         row[f] = None if how == 'num' else ('' if f != 'device' else None)
-    row['name'] = 'New point' if kind == 'point' else 'New device'
     for f, v in values.items():
-        row[f] = _clean(allowed[f], f, v)
+        row[f] = _clean(allowed[f], f, v, True)
     ov['added'].append(row)
     return rid
 
@@ -336,6 +395,7 @@ def apply(parsed, ov):
             put(r, ov['fields'].get(r['id'], {}))
             if r['id'] in ov['removed']:
                 r['removed'] = True
+        pts, devs = [], []
         for a in ov['added']:
             if a.get('block') != b['id'] or a.get('kind') not in KINDS:
                 continue
@@ -343,10 +403,12 @@ def apply(parsed, ov):
             if a['kind'] == 'point':
                 r.update(name=a.get('name'), io={t: a.get('io.' + t) for t in types}, notes=a.get('notes') or '',
                          device=a.get('device'), device_qty=a.get('device_qty'))
-                b.setdefault('points', []).append(r)
+                pts.append((r, a.get('after')))
             else:
                 r.update(name=a.get('name'), qty=a.get('qty'), kind=None)
-                b.setdefault('devices', []).append(r)
+                devs.append((r, a.get('after')))
+        b['points'] = place(b.get('points', []), pts)
+        b['devices'] = place(b.get('devices', []), devs)
         b['io'] = {t: sum(_num(p['io'].get(t)) or 0 for p in b.get('points', []) if not p.get('removed'))
                    for t in types}
     return out
@@ -360,16 +422,18 @@ def handle_overrides(parsed, st, method, body):
       PUT  {target, revert: [field…] | "all"} drop overrides ("all": every field and the Removed mark; an added row
                                               is deleted)
       PUT  {target, removed: true | false}    mark a row Removed / take the mark off (removing an added row deletes it)
-      POST {block, kind, set?: {field: value}}  add a row -> {row: its id}"""
+      POST {block, kind?, set?: {field: value}, after? | before?: row id}  add a row (at the end of its list, or
+                                              right after / before that row) -> {row: its id}"""
     if not isinstance(body, dict):
         raise Bad('bad-request', 'Send a JSON object.')
     ov = st['overrides'] = norm(st.get('overrides'))
     comments = st.setdefault('comments', [])
     checks = st.setdefault('checks', {})
     if method == 'POST':
-        if not set(body) <= {'block', 'kind', 'set'} or 'block' not in body:
-            raise Bad('bad-request', 'Send {"block", "kind", "set"}.')
-        return dict(row=add_row(parsed, ov, body['block'], body.get('kind'), body.get('set')))
+        if not set(body) <= {'block', 'kind', 'set', 'after', 'before'} or 'block' not in body:
+            raise Bad('bad-request', 'Send {"block", "kind", "set", "after" or "before"}.')
+        return dict(row=add_row(parsed, ov, body['block'], body.get('kind'), body.get('set'), body.get('after'),
+                                body.get('before')))
     ops = set(body) - {'target'}
     if 'target' not in body or len(ops) != 1 or not ops <= {'set', 'revert', 'removed'}:
         raise Bad('bad-request', 'Send {"target"} and one of "set", "revert" or "removed".')

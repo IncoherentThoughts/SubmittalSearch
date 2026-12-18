@@ -6,6 +6,8 @@ Storage, all under <data_dir>/estimating/ (never anywhere else):
   estimates/<id>/parsed.json        estimating.workbook.parse() of it
   estimates/<id>/state.json         {id, file, ext, size, uploaded, job, type, of, estimator, checks, overrides, comments}
   trash/<id>-<stamp>/               a deleted estimate's folder, moved whole (recoverable by hand)
+Opening a workbook in Excel (Store.open_copy) never opens source.xlsx|xlsm itself: it copies it, read-only and under
+the name it was uploaded with, to <temp>/SubmittalSearch-estimates/<id>/, so Excel can't save over the stored copy.
 Ids are made here (16 hex digits), never taken from a client; every path goes through web.inside().
 
 state.json
@@ -38,7 +40,7 @@ Rules kept here (tested in tests/test_estimates_api.py)
                  progress counts the newest of Base and its revisions once, plus its change orders (revisions.current)
   for_job        a job's estimator and Base link for the Jobs panel, by library id or job number (E17)
 """
-import datetime, io, json, os, re, secrets, shutil, threading, time
+import datetime, io, json, os, re, secrets, shutil, stat, tempfile, threading, time
 from email.parser import BytesParser
 from email.policy import HTTP
 
@@ -537,6 +539,35 @@ class Store:
         return dict(summary=self.summary(eid, st), state=state, parsed=p, shared=sh['id'], diff=self.compare(st),
                     progress=progress(overrides.apply(p, sh['overrides']), sh['checks']))
 
+    def open_copy(self, eid):
+        """The path of a read-only copy of one estimate's uploaded workbook, named as it was uploaded, for the OS to open
+        (routes.py: POST .../<id>/open). The stored source is never handed out, so Excel can't write to it. When the
+        copy is already there and open (Excel locks it), that one is used as it is."""
+        st = self.state(eid)
+        if st is None:
+            raise Refused(404, 'not-found', 'No such estimate.')
+        ext = st.get('ext') if st.get('ext') in EXTS else None
+        src = os.path.join(self.folder(eid), 'source' + ext) if ext else None
+        if not src or not os.path.isfile(src):
+            raise Refused(404, 'no-file', 'The workbook file is missing from this estimate.')
+        name = safe_name(st.get('file')) or 'estimate'
+        if os.path.splitext(name)[1].lower() != ext:
+            name += ext
+        d = os.path.join(tempfile.gettempdir(), 'SubmittalSearch-estimates', eid)
+        dest = inside(d, name)
+        if not dest:
+            raise Refused(500, 'path', 'Copy path refused.')
+        os.makedirs(d, exist_ok=True)
+        try:
+            if os.path.exists(dest):
+                os.chmod(dest, stat.S_IREAD | stat.S_IWRITE)
+            shutil.copyfile(src, dest)
+            os.chmod(dest, stat.S_IREAD)
+        except OSError:
+            if not os.path.isfile(dest):
+                raise Refused(500, 'copy-failed', 'Could not copy the workbook to open it.') from None
+        return dest
+
     def check(self, eid, body):
         """Check or uncheck rows of one estimate: body {checks: {row id: true | false}}. Only rows its workbook has;
         a checked row is kept as true, an unchecked one is dropped. -> {id, checks, progress}."""
@@ -562,6 +593,45 @@ class Store:
                     checks.pop(k, None)
             self._save(sh)
         return dict(id=eid, checks=checks, recheck=sh['recheck'], progress=progress(p, checks))
+
+    def complete(self, eid, body):
+        """Mark a job completed, or reset it (the home list's row menu, 2026-12-18): body {done: true | false}, for
+        every document of eid's job (eid alone when it has no job). done: every row of every counted block is checked
+        (a Not priced block only when something in it already is), so each document reads 100%; false: every check is
+        dropped (0%). Re-check marks stay. -> {ok, docs: [{id, checked, rows}]}."""
+        if not isinstance(body, dict) or set(body) != {'done'} or not isinstance(body['done'], bool):
+            raise Refused(400, 'bad-request', 'Send {"done": true or false}.')
+        done = body['done']
+        with self.lock:
+            st = self.state(eid)
+            if st is None:
+                raise Refused(404, 'not-found', 'No such estimate.')
+            by_id = {s['id']: s for s in self.states()}
+            job = st.get('job')
+            docs = [s for s in by_id.values() if (s.get('job') or {}).get('id') == job['id']] if job else [by_id[eid]]
+            owners = {}
+            for d in docs:
+                sh = revisions.norm(self.owner(d, by_id))       # Base and its revisions: one checklist (#103)
+                owners[sh['id']] = sh
+                if not done:
+                    sh['checks'] = {}
+                    continue
+                p = overrides.apply(self.parsed(d['id']) or {}, sh['overrides'])
+                for b in p.get('blocks', []):
+                    ids = block_rows(b)
+                    if b.get('not_priced') and not any(sh['checks'].get(i) for i in ids):
+                        continue
+                    for i in ids:
+                        sh['checks'][i] = True
+                        sh['recheck'].pop(i, None)
+            for sh in owners.values():
+                self._save(sh)
+            out = []
+            for d in docs:
+                sh = owners[self.owner(d, by_id)['id']]
+                pr = progress(overrides.apply(self.parsed(d['id']) or {}, sh['overrides']), sh['checks'])
+                out.append(dict(id=d['id'], checked=pr['checked'], rows=pr['rows']))
+        return dict(ok=True, docs=out)
 
     def change(self, eid, fn):
         """Run fn(parsed, state) -> dict on one estimate and save its state (overrides and comments, #102: the ops are

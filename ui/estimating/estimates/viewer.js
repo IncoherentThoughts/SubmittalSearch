@@ -3,7 +3,7 @@
  * right column of cells.
  *   Stage   A, stacked document (chosen in #106): every block scrolls in one column under a sticky block header (the
  *           "all" box, name, units, pills, progress); its table's column titles carry the block's I/O totals. The header
- *           bar: back, block prev / next, the title of the block in view and its I/O totals, the document pill
+ *           bar: back, block prev / next, the title of the block in view (no I/O totals), the document pill
  *           (Base R1 CO1), Hide checked, collapse / expand, fullscreen.
  *   TOC     the job's documents, each with its progress, and their blocks (the contents panel button in the header tools).
  *   Right   FIND (while the header box has text: hits in every document of the job), ESTIMATE (header colour), ROW (band
@@ -27,7 +27,7 @@
  *   Viewer.paintBody()                  redraw the <main> only (the Guide, a fold)
  * Hooks left for what comes next (each is the one place it plugs in):
  *   #102 overrides and comments (overrides.js, the Overrides object): val() reads every shown value, ov() marks an
- *        overridden one in the Changed colour; rowActs() estimate vs override, Override / Comment / Revert on the ROW
+ *        overridden one in the Changed colour; rowActs() estimate vs override, the row's fields (editable at once), Comment / Revert on the ROW
  *        cell; rowCells() the Comments cell; marks() Added / Removed and a row's comment marker; blockMarks() a block's.
  *        prep() adds the added rows and flags removed ones (left out of progress). E, C, R and Esc go to Overrides first.
  *   #104 catalog links (parts.js, EstParts): device() renders every device name and notes() every note, linked to the
@@ -62,7 +62,7 @@ window.Viewer = (() => {
     d.state.recheck = d.state.recheck || {};
     d.rows = new Map();
     for (const b of d.parsed.blocks) {
-      b.rows = [...b.points.map(r => ({ ...r, pt: true })), ...Overrides.added(d, b, "point"), ...b.devices.map(r => ({ ...r, pt: false })), ...Overrides.added(d, b, "device")];
+      b.rows = Overrides.rows(d, b);   // #102: added rows in place (Insert row above / below)
       b.rows.forEach(r => { r.b = b; r.removed = Overrides.removed(d, r.id); d.rows.set(r.id, r); });
     }
     // #103: the other loaded documents of the chain take this one's checklist (the newest the server sent)
@@ -98,17 +98,19 @@ window.Viewer = (() => {
   const blockPills = (d, b) => Revisions.blockPills(d, b);       // #103 R / CO chips on a block header
   const blockTail = (d, b, cols) => Revisions.blockTail(d, b, cols);   // #103 rows only in the other document
   const tail = d => Revisions.tail(d);                            // #103 equipment only in a revision or change order
-  const rowActs = (d, r) => Revisions.rowInfo(d, r) + Overrides.rowActs(d, r);   // #103 R / Base lines; #102 Override (E) / Comment (C) / Revert (R)
+  const rowActs = (d, r) => Revisions.rowInfo(d, r) + Overrides.rowActs(d, r);   // #103 R / Base lines; #102 the row's fields, Comment (C) / Revert (R)
   const rowCells = (d, r) => EstParts.cell(r.pt ? val(d, r, "device") : val(d, r, "name"), r, d.summary.id) + Overrides.comments(d, r);   // #104 part card / Pick part, then #102 Comments
   EstParts.init({ paint: () => { if ($("main.est-view")) paintBody(); } });
 
   /* ---------------- small parts ---------------- */
   const pct = (c, n) => (n ? Math.round((100 * c) / n) : 0);
   // the home list's bar (estimates.css .prog), with the count in place of the percentage
-  const bar = (c, n) => `<span class="pr"><span class="prog" title="${c} of ${n} rows checked"><i style="width:${pct(c, n)}%"></i></span><span class="pc">${c}/${n}</span></span>`;
+  // the bar's colour by completion (estimates.css .prog[data-l]): 0 grey, up to a third red, two thirds yellow, then green,
+  // every row checked blue (Selection)
+  const level = (c, n) => { const p = n ? (100 * c) / n : 0; return !c ? "0" : c >= n ? "done" : p <= 100 / 3 ? "lo" : p <= 200 / 3 ? "mid" : "hi"; };
+  const bar = (c, n) => `<span class="pr"><span class="prog" data-l="${level(c, n)}" title="${c} of ${n} rows checked"><i style="width:${pct(c, n)}%"></i></span><span class="pc">${c}/${n}</span></span>`;
   const units = q => (q === null || q === undefined || q === "" ? "" : `${esc(q)} ${q === 1 ? "unit" : "units"}`);
   const types = d => d.parsed.io_types || [];
-  const ios = (d, io) => types(d).filter(t => +io[t]).map(t => `<span class="io"><i>${t}</i>${esc(io[t])}</span>`).join("");
   const words = () => S.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   function mark(s) {
     s = s == null ? "" : String(s);
@@ -125,6 +127,8 @@ window.Viewer = (() => {
   const kb = k => `<span class="kbd">${k}</span>`;
   const label = s => (s ? s.label || "Base" : "");
   const typeText = s => (s.type === "revision" ? `Revision of ${label(JOB && JOB.docs.find(x => x.id === s.of)) || "Base"}` : s.type === "change" ? "Change order" : "Base");
+  // the ESTIMATE card's Type: the kind and the document's label, each once ("Base", not "Base · Base")
+  const typeLine = s => [...new Set([typeText(s), label(s)])].join(" · ");
   // a device with qty 0 (or none written) was listed, not priced: greyed
   const grey = r => !r.pt && !(+r.qty > 0) && !(typeof r.qty === "string" && r.qty.trim());
   const KIND = { controller: "controller", enclosure: "enclosure", power: "power supply" };
@@ -157,7 +161,11 @@ window.Viewer = (() => {
   function blockHTML(d, b, i, P) {
     const [c, n] = P.blocks[b.id], shut = S.shut.has(b.id);
     const all = `<input type="checkbox" class="all" data-all="${esc(b.id)}"${n && c === n ? " checked" : ""}${n ? "" : " disabled"} aria-label="Check all of ${esc(b.name)}" title="Check all of ${esc(b.name)}">`;
-    const head = `<div class="bh">${all}<button type="button" class="bt" data-act="bfold" data-b="${esc(b.id)}" aria-expanded="${!shut}" title="${shut ? "Expand" : "Collapse"} ${esc(b.name)}"><b>${ov(d, b, "name", esc(val(d, b, "name")))}</b><span class="u">${ov(d, b, "qty", units(val(d, b, "qty")))}</span></button>
+    // the name: a click folds the block, a double-click renames it in place (#102: Overrides, the block's name override)
+    const nm = val(d, b, "name"), un = `<span class="dot" aria-hidden="true">·</span><span class="u">${ov(d, b, "qty", units(val(d, b, "qty")))}</span>`;
+    const title = Overrides.renaming(b) ? `<span class="bt ren">${Overrides.renInput(d, b)}${un}</span>`
+      : `<button type="button" class="bt" data-act="bfold" data-b="${esc(b.id)}" aria-expanded="${!shut}" title="${shut ? "Expand" : "Collapse"} ${esc(nm)} · double-click the name to rename"><b>${ov(d, b, "name", esc(nm))}</b>${un}</button>`;
+    const head = `<div class="bh">${all}${title}
       ${b.not_priced ? `<span class="epill np" title="Every device in this block is at qty 0: listed, not priced">Not priced</span>` : ""}${blockPills(d, b)}${Overrides.blockMarks(d, b)}<span class="sp"></span>${bar(c, n)}</div>`;
     if (shut) return `<section class="eblk${b.not_priced ? " np" : ""}" id="eb${i}" data-b="${esc(b.id)}">${head}</section>`;
     const T = types(d), pts = b.rows.filter(r => r.pt && visible(d, r)), devs = b.rows.filter(r => !r.pt && visible(d, r));
@@ -174,7 +182,7 @@ window.Viewer = (() => {
     return d.parsed.blocks.map((b, i) => blockHTML(d, b, i, P)).join("") + tail(d);
   }
   function curBlock(d) { return d.parsed.blocks.find(b => b.id === S.cur) || d.parsed.blocks[0]; }
-  const titleHTML = (d, b) => (b ? `<b class="ell" id="ttl">${esc(val(d, b, "name"))} <span class="muted">${units(val(d, b, "qty"))}</span></b><span class="ios" id="ttlio">${ios(d, val(d, b, "io"))}</span>` : `<b>No blocks</b>`);
+  const titleHTML = (d, b) => (b ? `<span class="ttl" id="ttl"><b class="ell">${esc(val(d, b, "name"))}</b><span class="dot" aria-hidden="true">·</span><span class="u">${units(val(d, b, "qty"))}</span></span>` : `<b>No blocks</b>`);
   function barHTML(d) {
     const docs = JOB ? JOB.docs : [];
     return `<div class="ch">${ib("back", "home", "Estimates (Esc)")}${ib("prev", "bprev", "Previous block")}${ib("next", "bnext", "Next block")}
@@ -202,16 +210,16 @@ window.Viewer = (() => {
     const H = hits(), n = H.length;
     const ctl = `<span class="fc">${n ? `${S.hit + 1 > 0 ? S.hit + 1 + " / " : ""}${n}` : "0"}</span>${ib("prev", "hprev", "Previous hit (Shift+Enter)", n ? "" : "disabled")}${ib("next", "hnext", "Next hit (Enter)", n ? "" : "disabled")}`;
     return `<div class="cell pad efind${folded("find")}" id="efind">${Shell.foldHd("find", "Find", !FOLD.find, ctl)}<div class="fbody">${n ? `<div class="hits">${H.slice(0, 300).map((h, i) =>
-      `<button type="button" class="hit${i === S.hit ? " on" : ""}" data-hit="${i}"><span class="lab ell">${esc(h.label)} · ${esc(h.b.name)}</span><span class="ell">${h.r.pt ? mark(h.r.name) + (h.r.device ? ` <span class="mono sm">${mark(h.r.device)}</span>` : "") : `<span class="muted">device</span> <span class="mono sm">${mark(h.r.name)}</span>`}</span>${h.r.pt && h.r.notes && words().some(w => h.r.notes.toLowerCase().includes(w)) ? `<span class="muted sm ell">${mark(h.r.notes)}</span>` : ""}</button>`).join("")}${n > 300 ? `<p class="muted sm">${n - 300} more: narrow the search.</p>` : ""}</div>` : `<p class="muted sm">Nothing matches in ${JOB && JOB.docs.length > 1 ? "this job's documents" : "this estimate"}.</p>`}</div></div>`;
+      `<button type="button" class="hit${i === S.hit ? " on" : ""}" data-hit="${i}"><span class="lab ell">${esc(h.label)} · ${esc(doc(h.id) ? val(doc(h.id), h.b, "name") : h.b.name)}</span><span class="ell">${h.r.pt ? mark(h.r.name) + (h.r.device ? ` <span class="mono sm">${mark(h.r.device)}</span>` : "") : `<span class="muted">device</span> <span class="mono sm">${mark(h.r.name)}</span>`}</span>${h.r.pt && h.r.notes && words().some(w => h.r.notes.toLowerCase().includes(w)) ? `<span class="muted sm ell">${mark(h.r.notes)}</span>` : ""}</button>`).join("")}${n > 300 ? `<p class="muted sm">${n - 300} more: narrow the search.</p>` : ""}</div>` : `<p class="muted sm">Nothing matches in ${JOB && JOB.docs.length > 1 ? "this job's documents" : "this estimate"}.</p>`}</div></div>`;
   }
   function estHTML(d) {
     const s = d.summary, P = progress(d), jp = jobProg(), many = JOB && JOB.docs.length > 1;
     const name = s.job ? s.job.name : s.project || s.file;
     return `<div class="cell hd pad${folded("est")}" id="estcard">${Shell.foldHd("est", "Estimate", !FOLD.est)}<h2 class="dname">${esc(name)}</h2><dl class="kv">
-      ${s.job ? `<dt>Job no.</dt><dd>${s.job.number ? cp(s.job.number) : `<span class="muted">none</span>`}</dd>` : `<dt>Job</dt><dd>No job yet</dd>`}
+      ${s.job ? `<dt>Job no.</dt><dd class="jno">${s.job.number ? cp(s.job.number) : `<span class="muted">none</span>`}<a class="jlink" href="/jobs/#${encodeURIComponent(s.job.id)}" title="Open in Submittals: the job's drawings">Drawings${Shell.svgI("next")}</a></dd>` : `<dt>Job</dt><dd>No job yet</dd>`}
       <dt>Estimator</dt><dd><input class="fld" data-ef="estimator" value="${esc(s.estimator)}" placeholder="${s.author ? esc(s.author) + "?" : "Not set"}" aria-label="Estimator">${!s.estimator && s.author ? `<button type="button" class="link" data-act="use-author">Use ${esc(s.author)}?</button>` : ""}</dd>
-      <dt>File</dt><dd class="mono sm">${esc(s.file)}</dd>
-      <dt>Type</dt><dd>${esc(label(s))} · ${esc(typeText(s))}</dd>
+      <dt>File</dt><dd class="mono sm"><button type="button" class="link fopen" data-act="open-file" title="Open in Excel">${esc(s.file)}</button>${FILE_MSG[s.id] ? `<span class="fmsg" role="alert">${esc(FILE_MSG[s.id])}</span>` : ""}</dd>
+      <dt>Type</dt><dd>${esc(typeLine(s))}</dd>
       <dt>Template</dt><dd>${s.template === "old" ? "old (.xlsm)" : "2026"}</dd>
       <span class="sep"></span>
       <dt>${many ? esc(label(s)) : "Progress"}</dt><dd>${bar(P.checked, P.rows)}</dd>
@@ -221,14 +229,11 @@ window.Viewer = (() => {
   function rowHTMLCard(d) {
     const r = S.sel && d.rows.get(S.sel);
     if (!r) return `<div class="cell band pad${folded("row")}" id="rowcard">${Shell.foldHd("row", "Row", !FOLD.row)}<dl class="kv"></dl><p class="hint">Select a point or device. ${kb("↑")} ${kb("↓")} move, ${kb("Space")} ticks it.</p></div>`;
-    const pt = r.pt, io = pt ? val(d, r, "io") : {}, t = types(d).filter(k => +io[k] || (typeof io[k] === "string" && io[k].trim()));
-    const dev = pt ? val(d, r, "device") : val(d, r, "name"), dq = pt ? val(d, r, "device_qty") : val(d, r, "qty");
-    return `<div class="cell band pad${folded("row")}" id="rowcard">${Shell.foldHd("row", pt ? "Point" : "Device", !FOLD.row)}<h2 class="dname">${pt ? ov(d, r, "name", esc(val(d, r, "name"))) : ov(d, r, "name", esc(dev))}</h2><dl class="kv">
-      <dt>Block</dt><dd>${ov(d, r.b, "name", esc(val(d, r.b, "name")))}${r.b.not_priced ? " · Not priced" : ""}</dd>
-      ${pt ? `<dt>I/O</dt><dd class="mono">${t.length ? t.map(k => ov(d, r, "io." + k, `${k} ${esc(io[k])}`)).join(", ") : "none"}</dd>
-        <dt>Device</dt><dd>${dev ? `${ov(d, r, "device_qty", esc(dq ?? ""))} × ${ov(d, r, "device", device(dev))}` : `<span class="muted">none</span>`}</dd>
-        ${val(d, r, "notes") ? `<dt>Notes</dt><dd>${ov(d, r, "notes", notes(val(d, r, "notes")))}</dd>` : ""}`
-      : `<dt>Qty</dt><dd class="mono">${ov(d, r, "qty", esc(dq ?? ""))}${grey(r) ? " · not priced" : ""}</dd>${KIND[r.kind] ? `<dt>Kind</dt><dd>${KIND[r.kind]}</dd>` : ""}`}
+    const pt = r.pt;
+    // the row's values are the ROW card's fields (Overrides.rowActs, editable at once): here only what they don't show
+    return `<div class="cell band pad${folded("row")}" id="rowcard">${Shell.foldHd("row", pt ? "Point" : "Device", !FOLD.row)}<h2 class="dname">${ov(d, r, "name", esc(val(d, r, "name")))}</h2><dl class="kv">
+      <dt>Block</dt><dd>${ov(d, r.b, "name", esc(val(d, r.b, "name")))}${r.b.not_priced ? " · Not priced" : ""}${!pt && grey(r) ? " · not priced" : ""}</dd>
+      ${!pt && KIND[r.kind] ? `<dt>Kind</dt><dd>${KIND[r.kind]}</dd>` : ""}
       <dt>Sheet row</dt><dd class="mono sm">${r.added ? "added, not in the workbook" : `${esc(d.parsed.sheet || "")} · ${esc(r.row)}`}</dd>
       <dt>Checked</dt><dd>${checked(d, r.id) ? "Yes" : "No"}</dd>
       </dl>${rowActs(d, r)}</div>${rowCells(d, r)}`;
@@ -249,6 +254,7 @@ window.Viewer = (() => {
   function paintBody() {
     const m = $("main.body"); if (!m) return A.paint();
     const keep = ["#stg", ".toccell", ".ecol"].map(s => { const el = $(s); return el ? el.scrollTop : 0; });
+    Overrides.before();   // #102: the field being typed in (or the cell edited in place) carries over
     m.outerHTML = body();
     ["#stg", ".toccell", ".ecol"].forEach((s, i) => { const el = $(s); if (el) el.scrollTop = keep[i]; });
     painted();
@@ -256,7 +262,7 @@ window.Viewer = (() => {
   // after the <main> is drawn (app.js calls it after a full paint): follow the scroll; go where open() was asked to
   function painted() {
     const st = $("#stg");
-    if (st) st.addEventListener("scroll", track, { passive: true });
+    if (st) { st.addEventListener("scroll", track, { passive: true }); track(); }
     if (S.go && doc(S.id)) { const g = S.go; S.go = null; if (g.row) showRow(g.row); else if (g.block) toBlock(g.block); }
     EstParts.painted();
     Overrides.painted();
@@ -271,6 +277,9 @@ window.Viewer = (() => {
     // a block jumped to (TOC, prev / next) that can't reach the top, because the document ends: it stays current
     if (st.scrollTop < st.scrollHeight - st.clientHeight - 1) S.pin = null;
     else if (S.pin && blockEl(S.pin)) cur = S.pin;
+    // the scrollbar track beside the sticky header takes its colour (a Not priced block's is greyed, viewer.css)
+    const top = $$(".eblk", st).find(el => el.getBoundingClientRect().bottom > st.getBoundingClientRect().top);
+    st.classList.toggle("np", !!top && top.classList.contains("np"));
     if (cur === S.cur) return;
     S.cur = cur;
     const t = $(".stagecell .ch .t"); if (t) t.innerHTML = titleHTML(d, curBlock(d));
@@ -330,6 +339,19 @@ window.Viewer = (() => {
       d.summary.estimator = out.estimator; S.err = "";
       const j = JOB && JOB.docs.find(x => x.id === out.id); if (j) j.estimator = out.estimator;
     } catch (e) { S.err = `Not saved: ${e.message || e}`; }
+    if (doc(S.id) === d) paintBody();
+  }
+  // the FILE row opens the workbook in Excel: the server opens a read-only copy of the stored upload (routes.py › open)
+  const FILE_MSG = {};
+  async function openFile() {
+    const d = doc(S.id); if (!d) return;
+    const id = d.summary.id;
+    try {
+      const res = await fetch(`${API}/${id}/open`, { method: "POST" });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(out.message || `Error ${res.status}`);
+      delete FILE_MSG[id];
+    } catch (e) { FILE_MSG[id] = `Not opened: ${e.message || e}`; }
     if (doc(S.id) === d) paintBody();
   }
   function toggleRow(id) { const d = doc(S.id); if (d && d.rows.has(id) && !d.rows.get(id).removed) setChecks([id], !checked(d, id)); }
@@ -429,7 +451,13 @@ window.Viewer = (() => {
       case "home": A.home(JOB && JOB.key); return true;
       case "toc": toggleToc(); return true;
       case "hide": toggleHide(); return true;
-      case "bfold": { const id = d.b; if (S.shut.has(id)) S.shut.delete(id); else S.shut.add(id); paintBody(); return true; }
+      case "bfold": {   // on the name, the fold waits a moment: a double-click there renames the block instead
+        const id = d.b, go = () => { if (S.shut.has(id)) S.shut.delete(id); else S.shut.add(id); paintBody(); };
+        clearTimeout(S.ft);
+        if (!e.target.closest("b")) { go(); return true; }
+        if (e.detail >= 2) { Overrides.rename(id); return true; }
+        S.ft = setTimeout(go, 240); return true;
+      }
       case "foldall": foldAll(); return true;
       case "bprev": stepBlock(-1); return true;
       case "bnext": stepBlock(1); return true;
@@ -437,6 +465,7 @@ window.Viewer = (() => {
       case "fold": fold(t); return true;
       case "hprev": stepHit(-1); return true;
       case "hnext": stepHit(1); return true;
+      case "open-file": openFile(); return true;
       case "use-author": { const x = doc(S.id); if (x) setEstimator(x.summary.author); return true; }
     }
     if (t.matches("tr[data-r]")) { if (!e.target.closest("[data-copy],a,button")) select(d.r); return true; }
@@ -493,6 +522,6 @@ window.Viewer = (() => {
   });
   return {
     init(ctx) { A = ctx; }, open, close, body, tools, painted, paintBody, click, key, input, qKey, change, fieldKey,
-    q: () => S.q, placeholder: "Find points, devices, notes",
+    q: () => S.q, placeholder: "Find points, devices, notes", level,
   };
 })();

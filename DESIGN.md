@@ -137,6 +137,8 @@ layouts, A Fetch / B Column / C Banner, plus a palette tweak panel). Layout A wo
   shape catalog, tags, synonym queue and build report.
 
 **Page background (decided 2026-12-17, same prototype)**: a dot grid under the whole Jobs page, behind everything.
+- Shared from the shell (`ui/shell/dots.js`, `dots.css`): the Estimates tab (home list and viewer) has it too; only the
+  Jobs list drives the parallax, so elsewhere the grid stays put.
 - Dots every 22px, drawn on a canvas. At rest: cream at 15% on dark, ink at 16% on light.
 - Pointer light: dots within 150px of the pointer brighten softly (to 38% dark / 32% light), only over empty page:
   never over a job card, a list row, a panel, a control or the sheet.
@@ -173,14 +175,14 @@ layouts, A Fetch / B Column / C Banner, plus a palette tweak panel). Layout A wo
 | Panels | `#fefbf9` | `#342e29` | cells; text `#1f1d1e` / `#f0e8da` |
 | Accent | `#ad5130` | `#b85a36` | active tab, hit counts |
 | Card label | `#7d4c1f` | `#7d4c1f` | filled name area of job cards |
-| Headers | `#7d4c1f` | `#7d4c1f` | header cells |
+| Headers | `#5e4434` | `#5e4434` | header cells: Jobs details, the ESTIMATE card, estimate block headers (2026-12-18: a deeper, less orange brown than the card label) |
 | Bands | `#ad5130` | `#b85a36` | highlight cells |
 | Mate | `#3e778e` | `#3d6888` | mate bar, mate highlight on the sheet |
 | Selection | `#2f5f86` | `#4f80a8` | selected shapes, the selection bar (#66; the Steel blue pair, the darker one in dark mode so it shows on the sheet's paper) |
-| Changed | `#b273ac` | `#cf94c9` | overridden estimate values and their row's edge mark (E14, #102); text on it `#1c1714` |
+| Changed | `#3e778e` | `#3d6888` | overridden estimate values: the ring round a changed cell or field, chips on coloured cells (E14, #102). The Mate blue since 2026-12-18 (was mauve, which clashed with the band); as text and lines on the dark panel a lighter step, `#7fa6c4` |
 | Parts 1–5 | `#c47455` `#8b933e` `#0fa196` `#618dce` `#b273ac` | `#e19678` `#aab266` `#54bfb4` `#83adea` `#cf94c9` | search part chips and hit boxes |
 
-  Text on the accent, card label, header, band and mate colours is cream `#f7efe3`; on part colours `#1c1714`.
+  Text on the accent, card label, header, band, mate and changed colours is cream `#f7efe3`; on part colours `#1c1714`.
 - Thumbnails: light mode shows them dark (dark-theme panel colour, linework inverted to light); dark mode shows them
   on light paper, dimmed. Full sheets in dark mode are dimmed, not inverted.
 - Logo: the app mark, an accent-orange figure in a stone cog (`#ad5130` on `#aaa4a0`; dark `#b85a36` on `#5e564f`).
@@ -325,7 +327,20 @@ where the estimate turns out wrong. Numbers in brackets (E1…) refer to this in
   `state.json` (checks, overrides, comments). Estimates stay loaded between sessions; nothing is re-uploaded.
 - An estimate can be filed under **No job yet**: it shows on the home list by the workbook's project name, else its
   file name, and can be attached to a library job later from its info card.
-- **Delete** (info card, with a confirm) moves the folder to `estimating/trash/`, recoverable by hand.
+- **Delete** (the home list's row menu, 2026-12-18, see Layout) moves the folder to `estimating/trash/`, recoverable by
+  hand.
+- Job picker (2026-12-18): every Job field (a drop row, an info card) is a text box with a dropdown right under it, the
+  box's width and left edge (panel colour, `line2` border, 6px corners, a shadow; job numbers in mono above the name).
+  The library list is fetched once and filtered in the page as you type: every word in the job number or name, any
+  case, the matched text marked; the job number's matches first, then newest. `↑` `↓` move, Enter or a click picks,
+  Tab completes to the highlighted job (else the first), Esc puts the box back. **No matching jobs** when nothing
+  matches; **No job yet** heads the unfiltered list, and an empty box picks it. Leaving the box with text that names no
+  job puts it back, unsaved. A pick saves at once, as before. Replaces the browser's datalist.
+- A linked job opens on the Submittals Jobs tab (`/jobs/#<library id>`, its drawings) from the selected job's name on
+  the home list's right panel, and from **Drawings** beside the job number on the viewer's Estimate card (the number
+  stays click-to-copy).
+- The home list's right panel: the count cell shows only the count (no `jobs · documents` line); with nothing
+  selected nothing follows it (the keys are in the Guide).
 
 **Several documents per job (E13, E18, E19)**
 - A job opens on its **Base** estimate. Base, its revisions and change orders are each viewable on their own.
@@ -341,8 +356,27 @@ where the estimate turns out wrong. Numbers in brackets (E1…) refer to this in
 **Overrides and comments (E6, E14, E15)**
 - Every field of a row can be overridden: equipment name and qty, point name, I/O counts, device, device qty, notes.
   Rows can be added (marked Added) and removed (kept, struck through, marked Removed). The workbook is never edited.
-- Overridden values show in a new **Changed** colour role (mauve, `#b273ac` light / `#cf94c9` dark), with a mark at the
-  row's edge. Hover shows the estimate's value; the row card shows estimate vs override with **Revert**.
+- Overridden values show in the **Changed** colour role (the Mate blue since 2026-12-18; was mauve): the changed table
+  cell, or the row card's field, is ringed in it (no bar at the row's or field's edge), with a dot by a changed field's
+  label. Hover shows the estimate's value; the row card shows estimate vs override with **Revert**.
+- Editing needs no Override step (2026-12-18): a selected row's fields (and its block's name and units) are editable in
+  the row card at once; Enter or leaving a field saves it, Esc puts it back. Double-clicking a table cell edits it in
+  place, through the same override: Enter or leaving saves, Esc cancels, Tab / Shift+Tab save and move to the next /
+  previous editable cell. A changed field is marked in the Changed colour once saved.
+- Inserting rows (2026-12-18): a right click on a table row (or the menu key) selects it and opens a small menu, as in
+  Excel: **Insert row above**, **Insert row below**, then Comment…, Revert (Delete row on an added row) and Remove /
+  Restore. Revert, Delete row and Remove act at once, no confirm (2026-12-18), from the menu and from the row card's
+  buttons alike; only the `R` key still asks first. An inserted row is blank (no name, no values), marked Added, and sits exactly where it was inserted (stored
+  as the row it follows, `after`; the end of its list when that row is gone). It is a point row, or a block-device row
+  when inserted next to one. Its name cell opens in place to type in; Esc on it while still blank takes it out again.
+  The row card's **+ point** / **+ device** links are gone; the block header's **+** still adds a blank point at the
+  block's end.
+- Renaming equipment (2026-12-18): double-click a block header's name to edit it in place (Enter or leaving saves, Esc
+  cancels; a single click on the name still folds the block, a moment later), or right-click the header for
+  **Rename**, **Revert name** (when renamed) and **Insert row** (a blank point at the block's end). It is the block's
+  `name` override, the same as the row card's Equipment field; the TOC, the header bar's title and find show the new
+  name. On the header an overridden value is ringed in a lighter step of the Changed blue (cream text), readable on
+  the brown in light and dark.
 - Comments attach to a block or a row, any number each: text, an optional source (document and page or sheet, plain
   text, e.g. where the evidence was found) and a date. A marker on the row; the comments in the right panel; an
   **All comments** list per estimate.
@@ -364,8 +398,20 @@ suggestion to confirm, else blank; always editable there. The Submittals Jobs de
 panels.
 - Estimates home: the list of jobs with estimates (name, number, estimator, documents, overall progress), newest first,
   filtered as you type.
+- Home list rows (2026-12-18): a click selects a job (its documents' info cards on the right: job, type, estimator; no
+  Open or Delete buttons there any more); a click on the selected row opens its Base, and so does the **Open** button
+  that fades and slides in at the far right of the selected row. A right click (or the menu key) opens the row's menu:
+  **Mark completed** (every row of every document of the job ticked, 100%; a Not priced block only if already started),
+  **Reset** (every tick cleared, 0%; shown for any job with progress) and **Delete…** in red. Each opens a confirm
+  dialog centred over the whole page on a scrim (Cancel / the action; Reset and Delete in red): they overwrite or remove
+  and can't be undone from the app. Delete lists a job's documents, all ticked, so one can be kept.
+  The menu and dialog are one shared module (`ui/shell/menu.js`, `menu.css`): panel colour, 6px corners, shadow; arrows,
+  Home / End, Enter, Esc; closes on a click outside, a scroll or a resize.
+- A click on empty space (the blank list under the rows, the page, the empty right column) clears the selection, as
+  Esc does.
 - Left panel: TOC of documents (Base, R1, CO1, each with progress) and their blocks; **hidden by default** (`T`).
-- Centre header bar: block prev / next, title (`AHU-1 · 3 units`), I/O totals, document chips (`Base · R1 · CO1`);
+- Centre header bar: block prev / next, title (`AHU-1 · 3 units`), document chips (`Base · R1 · CO1`); no I/O totals
+  (2026-12-18: they sit in each block's column titles);
   Hide checked, expand / collapse, fullscreen.
 - Right column of collapsible cards: **FIND** (while searching), **ESTIMATE** (job, number, estimator, file, type,
   progress, All comments), **ROW** (the selected point or device: part card, estimate vs override with Revert,
@@ -384,10 +430,13 @@ panels.
 - Checkboxes are plain squares: an outline, filled with the text colour and a thin tick when checked (no coloured,
   emoji-like boxes). The selected row is a solid fill in the Selection colour, with no bar at its edge.
 - Document chips: one pill of `Base` `R1` `CO1`, the open one filled in the accent, no dots between them.
-- Progress bars in the Selection colour (`--blue` in dark mode); cream on header- and band-coloured cells.
-- Key hints show as faint squares (`.kbd`), as in the Guide: Hide checked `H`, Override `E`, Comment `C`, Revert `R`.
+- Progress bars coloured by completion (2026-12-18), the same bar everywhere (home list, ESTIMATE card, block headers):
+  none checked, the grey track only; up to a third red (`#b34a3c` / dark `#d8705c`); up to two thirds yellow (`#c2962c` /
+  `#d6b052`); then green (`#6c8f3c` / `#9cba64`); every row checked the Selection colour (`--blue` in dark mode). On header-
+  and band-coloured cells a brighter set: `#f08a76` `#f0c766` `#b4d47a`, done `#a9cbe8`.
+- Key hints (2026-12-18): buttons carry their key in the tooltip only (Comment `C`, Revert `R`); the one chip left on a control is Hide checked `H` (`.kbd`, as in the Guide).
 - Right column as solid cells, like the Jobs details: **ESTIMATE** in the header colour, **ROW** in the band colour
-  (type, device, notes, R / CO chips, estimate vs override with Revert, Override and Comment), then the part laid out
+  (block, R / CO chips, estimate vs override with Revert, the row's fields editable in place, Comment), then the part laid out
   as on the Parts tab (header-colour cell with the part number and its blue `STANDARD` tag, the standard-part cell in
   the mate colour), or **Pick part** when the device isn't a catalog part, then **Comments** on the panel colour.
   Each folds like the Jobs details. The column keeps room for the cells' shadows (a scroll box must not clip them).
@@ -399,8 +448,8 @@ panels.
 - `/` focuses the open tab's search box, on every tab of both sections. In Estimating: on the home list it filters
   (job name, number, estimator); inside an estimate it finds point names, devices and notes across its documents,
   Enter / Shift+Enter step through the hits.
-- Inside an estimate: `↑` `↓` rows, `Space` check, `E` override the selected field, `C` comment, `R` revert (with a
-  confirm), `T` TOC, `H` hide checked, `Esc` up. All listed in the Guide.
+- Inside an estimate: `↑` `↓` rows, `Space` check, `E` edit the selected field (the focus in the row card's field of the cell last clicked), `C` comment, `R` revert (with a
+  confirm; the Revert button and menu item act at once), `T` TOC, `H` hide checked, `Esc` up. All listed in the Guide.
 
 ## Build order (Q27)
 

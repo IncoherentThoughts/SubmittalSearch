@@ -1,4 +1,4 @@
-/* Jobs page background (dots.js; DESIGN.md › UI › Page background): the dot grid sits under the whole page. */
+/* Page background for Jobs and Estimates (dots.js; DESIGN.md › UI › Page background): the dot grid sits under the whole page. */
 #dots{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
 #app{position:relative;z-index:1}
 :root{--halo:drop-shadow(0 0 1px var(--page)) drop-shadow(0 0 3px var(--page)) drop-shadow(0 0 6px var(--page)) drop-shadow(0 0 10px var(--page))}
